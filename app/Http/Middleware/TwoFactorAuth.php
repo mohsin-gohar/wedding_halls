@@ -29,7 +29,10 @@ class TwoFactorAuth
             return $next($request);
         }
 
-        if ($request->session()->get('2fa_verified')) {
+        // The cleared challenge is bound to the authenticated user id (F11).
+        // A boolean flag would survive an account switch inside the same
+        // browser session and unlock the new user without a second factor.
+        if ($request->session()->get('2fa_verified') === $user->id) {
             return $next($request);
         }
 

@@ -1,0 +1,137 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Booking;
+use App\Models\ServiceBooking;
+use Database\Seeders\AnalyticsDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+/**
+ * Phase 3 — Database & data-integrity regression coverage.
+ *
+ * F1  historical utility backfill date handling
+ * F7  booking reference collision safety
+ * F20 financial foreign keys actually enforced (restrict) instead of skipped
+ * F22 analytics seeder must never run in production
+ */
+class DatabaseIntegrityPhase3Test extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    /* ------------------------------------------------------------------ F1 */
+
+    public function test_utility_backfill_resolves_dates_safely(): void
+    {
+        $migration = require base_path('database/migrations/2026_12_22_000003_backfill_utility_expense_links.php');
+
+        $method = new \ReflectionMethod($migration, 'resolveExpenseDate');
+        $method->setAccessible(true);
+
+        // Raw DB rows deliver created_at as a string.
+        $this->assertSame('2026-11-05', $method->invoke($migration, '2026-11-05 10:00:00'));
+        $this->assertSame('2026-11-05', $method->invoke($migration, '2026-11-05'));
+
+        // Null / empty / garbage must fall back to today, never crash.
+        $this->assertSame(now()->toDateString(), $method->invoke($migration, null));
+        $this->assertSame(now()->toDateString(), $method->invoke($migration, ''));
+        $this->assertSame(now()->toDateString(), $method->invoke($migration, 'not-a-date'));
+    }
+
+    /* ------------------------------------------------------------------ F7 */
+
+    public function test_booking_references_are_unique_and_well_formed(): void
+    {
+        $references = [];
+
+        for ($i = 0; $i < 200; $i++) {
+            $references[] = Booking::generateReference();
+        }
+
+        $this->assertSame(count($references), count(array_unique($references)));
+        $this->assertMatchesRegularExpression('/^BK-[0-9]{6}-[0-9A-F]{6}$/', $references[0]);
+    }
+
+    public function test_service_booking_references_are_unique(): void
+    {
+        $references = [];
+
+        for ($i = 0; $i < 200; $i++) {
+            $references[] = ServiceBooking::generateReference();
+        }
+
+        $this->assertSame(count($references), count(array_unique($references)));
+        $this->assertMatchesRegularExpression('/^RG-SB-[0-9A-F]{6}$/', $references[0]);
+    }
+
+    /* ----------------------------------------------------------------- F20 */
+
+    public function test_financial_foreign_keys_are_enforced_as_restrict(): void
+    {
+        $rules = DB::select(
+            'SELECT rc.TABLE_NAME, rc.CONSTRAINT_NAME, rc.DELETE_RULE
+             FROM information_schema.REFERENTIAL_CONSTRAINTS rc
+             WHERE rc.CONSTRAINT_SCHEMA = DATABASE()
+               AND rc.CONSTRAINT_NAME IN (?, ?, ?, ?)',
+            [
+                'payments_booking_id_foreign',
+                'payments_tenant_id_foreign',
+                'service_payments_service_booking_id_foreign',
+                'expenses_tenant_id_foreign',
+            ]
+        );
+
+        $this->assertNotEmpty($rules, 'Expected financial foreign keys to exist after migration.');
+
+        foreach ($rules as $rule) {
+            $this->assertSame(
+                'RESTRICT',
+                strtoupper($rule->DELETE_RULE),
+                "{$rule->TABLE_NAME}.{$rule->CONSTRAINT_NAME} must be RESTRICT on delete."
+            );
+        }
+    }
+
+    /* ----------------------------------------------------------------- F22 */
+
+    public function test_analytics_seeder_refuses_to_run_in_production(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('AnalyticsDataSeeder is for local/staging QA only');
+
+        (new AnalyticsDataSeeder)->run();
+    }
+
+    /* ------------------------------------------------- migration sanity */
+
+    public function test_no_pending_migrations_remain(): void
+    {
+        Artisan::call('migrate:status');
+        $output = Artisan::output();
+
+        $this->assertStringNotContainsStringIgnoringCase('Pending', $output);
+    }
+
+    public function test_core_financial_tables_exist_with_expected_columns(): void
+    {
+        foreach (['payments', 'service_payments', 'expenses', 'purchase_orders', 'staff_payrolls'] as $table) {
+            $this->assertTrue(Schema::hasTable($table), "Missing table {$table}");
+        }
+
+        $this->assertTrue(Schema::hasColumn('payments', 'transaction_reference'));
+        $this->assertTrue(Schema::hasColumn('expenses', 'payment_method'));
+        $this->assertTrue(Schema::hasColumn('utility_logs', 'expense_id'));
+    }
+}

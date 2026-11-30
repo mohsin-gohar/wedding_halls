@@ -17,6 +17,13 @@ class AnalyticsDataSeeder extends Seeder
 {
     public function run(): void
     {
+        // This seeder fabricates historical bookings, payments and utility rows
+        // for dashboards. It must never run against a production database
+        // (F22): real analytics have to come from real records.
+        if (app()->environment('production')) {
+            throw new \RuntimeException('AnalyticsDataSeeder is for local/staging QA only and is disabled in production.');
+        }
+
         $tenant = Tenant::first();
         if (! $tenant) {
             return;

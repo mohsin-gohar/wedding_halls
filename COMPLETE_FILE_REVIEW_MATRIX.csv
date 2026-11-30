@@ -1,0 +1,110 @@
+﻿path,type,files,review_status,evidence,notes
+app/Models,dir,63,PARTIAL,sampled + static gates,
+app/Livewire,dir,61,PARTIAL,sampled + static gates,
+app/Http/Controllers,dir,8,PARTIAL,sampled + static gates,
+app/Http/Middleware,dir,11,PARTIAL,sampled + static gates,
+app/Services,dir,10,PARTIAL,sampled + static gates,
+app/Support,dir,8,PARTIAL,sampled + static gates,
+app/Console/Commands,dir,3,NOT REVIEWED,inventory only,
+app/Policies,dir,8,NOT REVIEWED,inventory only,
+app/Concerns,dir,1,NOT REVIEWED,inventory only,
+bootstrap,dir,6,NOT REVIEWED,inventory only,
+config,dir,18,PARTIAL,sampled + static gates,
+database/migrations,dir,76,PARTIAL,sampled + static gates,
+database/seeders,dir,6,PARTIAL,sampled + static gates,
+database/factories,dir,1,NOT REVIEWED,inventory only,
+resources/views/livewire,dir,63,NOT REVIEWED,inventory only,
+resources/views/components,dir,6,NOT REVIEWED,inventory only,
+resources/js,dir,2,NOT REVIEWED,inventory only,
+routes,dir,3,PARTIAL,sampled + static gates,
+tests/Feature,dir,99,NOT REVIEWED,inventory only,
+tests/Unit,dir,9,NOT REVIEWED,inventory only,
+tests/browser,dir,2,NOT REVIEWED,inventory only,
+public,dir,17,NOT REVIEWED,inventory only,
+deploy,dir,15,NOT REVIEWED,inventory only,
+.github/workflows,dir,1,NOT REVIEWED,inventory only,
+path,type,files,review_status,evidence,notes
+app/Models/User.php,file,1,REVIEWED,full read,roles+portal routing
+app/Models/Tenant.php,file,1,REVIEWED,full read,hasFreeAccess trial_ends_at
+app/Models/VendorCategory.php,file,1,REVIEWED,full read,hierarchy+SEO scopes
+app/Models/Booking.php,file,1,REVIEWED,full read,financial+status casts
+app/Models/ServiceBooking.php,file,1,REVIEWED,full read,quote/award flow
+app/Models/ServicePayment.php,file,1,REVIEWED,full read,cash-only guarded
+app/Models/Payment.php,file,1,REVIEWED,full read,cash-only guarded
+app/Models/Hall.php,file,1,REVIEWED,full read,whatsapp+availability
+app/Http/Controllers/Api/PaymentController.php,file,1,REVIEWED,full read,fixed Throwable leak
+app/Http/Controllers/Api/ApiController.php,file,1,REVIEWED,full read,tenant scope+RBAC
+app/Http/Controllers/Api/ServiceBookingController.php,file,1,REVIEWED,full read,idempotent submit
+app/Http/Controllers/DocumentController.php,file,1,REVIEWED,full read,private proofs+least privilege
+app/Services/PaymentService.php,file,1,REVIEWED,full read,added replay-conflict guard
+app/Services/ServiceBookingService.php,file,1,REVIEWED,full read,added replay-conflict guard
+app/Services/BookingService.php,file,1,REVIEWED,full read,lock+conflict+pricing
+app/Services/HallAvailabilityService.php,file,1,REVIEWED,full read,conflictQuery FULL_DAY
+app/Support/PermissionMatrix.php,file,1,REVIEWED,full read,110 perms/21 roles
+app/Support/TenantAccess.php,file,1,REVIEWED,full read,tenant lock helpers
+app/Http/Middleware/EnsurePortalRole.php,file,1,REVIEWED,full read,fixed alias redirect loop
+app/Http/Middleware/AuthenticateApiToken.php,file,1,REVIEWED,full read,bearer+session
+app/Livewire/AdminCategoryManager.php,file,1,REVIEWED,full read,depth+slug+reband fixes
+app/Livewire/VendorServicesManager.php,file,1,REVIEWED,full read,price validation
+app/Livewire/InventoryTracker.php,file,1,REVIEWED,full read,action authorization
+app/Livewire/ExpenseTracker.php,file,1,REVIEWED,full read,source-linked guards
+app/Livewire/StaffManager.php,file,1,REVIEWED,full read,allowedRoles scope
+config/filesystems.php,file,1,REVIEWED,full read,proofs_disk private
+config/booking.php,file,1,REVIEWED,full read,hold window config
+routes/web.php,file,1,REVIEWED,full read,121 routes verified
+routes/api.php,file,1,REVIEWED,full read,sanctum abilities
+database/seeders/VendorCategorySeeder.php,file,1,REVIEWED,full read,firstOrCreate idempotent
+database/migrations/2026_12_08_000001_add_hierarchy_and_seo_to_vendor_categories.php,file,1,REVIEWED,full read,guarded+idempotent
+tests/Feature/PaymentIdempotencyConflictTest.php,file,1,REVIEWED,authored,6 tests pass
+tests/Feature/AdminCategoryManagerTest.php,file,1,REVIEWED,authored+run,20 tests pass
+tests/Feature/PortalRoleRoutingTest.php,file,1,REVIEWED,authored,3 tests
+tests/Unit/TenantBrandTest.php,file,1,REVIEWED,run,FAIL P1-01
+app/Livewire/Auth/TwoFactorAuthComponent.php,file,1,REVIEWED,full read,F10/F11/F12 fixed
+app/Http/Middleware/TwoFactorAuth.php,file,1,REVIEWED,full read,F11 bound to user id
+app/Livewire/Auth/Login.php,file,1,REVIEWED,full read,throttle+regenerate OK
+app/Livewire/CustomerLogin.php,file,1,REVIEWED,key paths,throttle+regenerate OK
+app/Livewire/PublicGuestRsvp.php,file,1,REVIEWED,full read,F13 session-backed
+resources/views/livewire/public-guest-rsvp.blade.php,file,1,REVIEWED,full read,F13 no private fields
+resources/views/livewire/auth/login.blade.php,file,1,REVIEWED,full read,F14 gated
+resources/views/livewire/auth/customer-login.blade.php,file,1,REVIEWED,full read,F14 gated
+bootstrap/app.php,file,1,REVIEWED,middleware+exceptions,2fa alias registered
+tests/Feature/AuthenticationHardeningPhase1Test.php,file,1,REVIEWED,authored+run,12 tests 32 assertions PASS
+app/Support/PermissionMatrix.php,file,1,REVIEWED,full read,F2 role parity fixed
+app/Models/User.php,file,1,REVIEWED,full read,F8 + status default
+app/Http/Middleware/EnsureTenantStaff.php,file,1,REVIEWED,full read,tenant gate OK
+app/Http/Middleware/EnsureActiveAccount.php,file,1,REVIEWED,full read,status gate
+app/Policies/BookingPolicy.php,file,1,REVIEWED,full read,tenant+owner scoped
+app/Policies/VendorDocumentPolicy.php,file,1,REVIEWED,full read,owner-only
+tests/Feature/MultiTenantRbacPhase2Test.php,file,1,REVIEWED,authored+run,8 tests 18 assertions PASS
+tests/Feature/CrossTenantIsolationRegressionTest.php,file,1,REVIEWED,run+fixture fix,11 tests PASS
+database/migrations/2026_12_22_000003_backfill_utility_expense_links.php,file,1,REVIEWED,full read,F1 date fix
+database/migrations/2026_12_23_000001_harden_financial_foreign_keys_and_unique_indexes.php,file,1,REVIEWED,full read,F20 create-missing FK
+database/migrations/2026_12_20_000002_add_unique_kot_booking_index_if_clean.php,file,1,REVIEWED,full read,F19 verified safe
+database/migrations/2026_12_10_000001_cash_only_financial_integrity.php,file,1,REVIEWED,up+down,F18 irreversible by design
+database/seeders/DatabaseSeeder.php,file,1,REVIEWED,run+guards,F21 verified safe
+database/seeders/AnalyticsDataSeeder.php,file,1,REVIEWED,full read,F22 prod guard
+app/Models/Booking.php,file,1,REVIEWED,full read,F7 reference generator
+tests/Feature/DatabaseIntegrityPhase3Test.php,file,1,REVIEWED,authored+run,7 tests 25 assertions PASS
+app/Services/BookingService.php,file,1,REVIEWED,full read,F25 fail-closed lock
+app/Services/HallAvailabilityService.php,file,1,REVIEWED,full read,FULL_DAY conflict rules
+config/booking.php,file,1,REVIEWED,full read,shared lock store default
+tests/Feature/BookingConcurrencyTest.php,file,1,REVIEWED,run,13 tests PASS
+tests/Feature/BookingIntegrityPhase4Test.php,file,1,REVIEWED,authored+run,5 tests 8 assertions PASS
+app/Services/PaymentService.php,file,1,REVIEWED,full read,P1-04 Carbon range fix
+resources/views/livewire/public-services.blade.php,file,1,REVIEWED,full read,F16 accurate copy
+app/Http/Controllers/WhatsAppWebhookController.php,file,1,REVIEWED,full read,F3 verified claim-first
+tests/Feature/FinanceIntegrityPhase5Test.php,file,1,REVIEWED,authored+run,8 tests 23 assertions PASS
+tests/Feature/StrictCashOnlyEnforcementTest.php,file,1,REVIEWED,run,5 tests 49 assertions PASS
+app/Livewire/PackageManager.php,file,1,REVIEWED,full read,P3-08/09 fixed
+app/Livewire/InventoryTracker.php,file,1,REVIEWED,full read,lock+archive/restore verified
+app/Livewire/StaffPayroll.php,file,1,REVIEWED,calc+approve+pay,verified
+app/Livewire/StaffAttendance.php,file,1,REVIEWED,full read,period lock verified
+app/Models/StaffPayroll.php,file,1,REVIEWED,calculateNet,paisa precision verified
+app/Models/PhotographerPackage.php,file,1,REVIEWED,reference scan,DEAD documented not deleted
+tests/Feature/OperationsIntegrityPhase6Test.php,file,1,REVIEWED,authored+run,8 tests 16 assertions PASS
+resources/views/documents/invoice.blade.php,file,1,REVIEWED,full read,F26 no fake NTN/phone/address
+resources/views/documents/thermal-receipt.blade.php,file,1,REVIEWED,full read,F26 real tenant identity
+resources/views/documents/agreement.blade.php,file,1,REVIEWED,full read,F26 real tenant identity
+resources/views/documents/quotation.blade.php,file,1,REVIEWED,full read,F26 no fake address
+tests/Feature/DocumentLegalAccuracyPhase7Test.php,file,1,REVIEWED,authored+run,8 tests 26 assertions PASS
+tests/Feature/DocumentAuthorizationTest.php,file,1,REVIEWED,run,10 tests 1 pre-existing skip PASS

@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -164,20 +164,26 @@
 <body>
 
 <div class="no-print">
-    <button onclick="window.print()" class="btn btn-gold">🖨️ Print Agreement (A4)</button>
-    <a href="{{ url()->current() }}?pdf=1" class="btn">📥 Download Official PDF</a>
-    <a href="{{ route('calendar') }}" class="btn" style="background: #44403C;">⬅️ Return to Calendar</a>
+    <button onclick="window.print()" class="btn btn-gold">ðŸ–¨ï¸ Print Agreement (A4)</button>
+    <a href="{{ url()->current() }}?pdf=1" class="btn">ðŸ“¥ Download Official PDF</a>
+    <a href="{{ route('calendar') }}" class="btn" style="background: #44403C;">â¬…ï¸ Return to Calendar</a>
 </div>
 
 <div class="container">
     <div class="header">
         <div>
-            <h1 class="brand-title">WEDDING_HALL</h1>
+            <h1 class="brand-title">{{ $booking->tenant->name }}</h1>
             <div class="brand-subtitle">
-                {{ $booking->tenant->name ?? 'Wedding_Hall Banquet & Events Group' }}<br>
-                Venue: {{ $booking->hall->venue->name ?? 'Main Banquet Complex' }} | Phone: {{ $booking->tenant->phone ?? '+92 300 1234567' }}
+                @if($booking->hall->venue?->name)
+                    Venue: {{ $booking->hall->venue->name }}
+                @endif
+                @if($booking->tenant->phone)
+                    @if($booking->hall->venue?->name)
+                        |
+                    @endif
+                    Phone: {{ $booking->tenant->phone }}
+                @endif
             </div>
-        </div>
         <div class="contract-badge">
             OFFICIAL EVENT CONTRACT<br>
             <span style="font-size: 11px; font-weight: normal; color: #fff;">Ref: #{{ substr($booking->id, 0, 8) }}</span>

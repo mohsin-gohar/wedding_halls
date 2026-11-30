@@ -24,7 +24,15 @@ class Booking extends Model
 
     public static function generateReference(): string
     {
-        return 'BK-'.strtoupper(now()->format('Ym')).'-'.strtoupper(substr(uniqid(), -5));
+        // `uniqid()` is time-derived and can repeat within the same second.
+        // Use random bytes and re-check, so a unique index violation is the
+        // last line of defence rather than the first (F7).
+        do {
+            $reference = 'BK-'.strtoupper(now()->format('Ym')).'-'
+                .strtoupper(substr(bin2hex(random_bytes(4)), 0, 6));
+        } while (static::query()->where('booking_reference', $reference)->exists());
+
+        return $reference;
     }
 
     protected $fillable = [

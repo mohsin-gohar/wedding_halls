@@ -143,7 +143,8 @@
             </a>
         </div>
 
-        <!-- Discreet Demo Quick-Fill for Testing -->
+        @if(! app()->isProduction())
+        <!-- Demo Quick-Fill: local and staging only. Never rendered in production. -->
         <div class="pt-1 text-center">
             <details class="text-[11px] text-stone-400 dark:text-stone-500 cursor-pointer group">
                 <summary class="hover:text-[#8F7239] dark:hover:text-[#C6A15B] transition-colors py-0.5 select-none inline-flex items-center gap-1 font-sans text-[10px]">
@@ -163,6 +164,7 @@
                 </div>
             </details>
         </div>
+        @endif
 
     </div>
 </div>

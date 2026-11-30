@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Auth\Login;
+use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -19,7 +20,7 @@ class AuthenticationSecurityRegressionTest extends TestCase
 
     public function test_pending_account_is_logged_out_of_an_existing_session(): void
     {
-        $user = \App\Models\User::factory()->create([
+        $user = User::factory()->create([
             'role' => 'ROLE_CUSTOMER',
             'status' => 'PENDING',
         ]);

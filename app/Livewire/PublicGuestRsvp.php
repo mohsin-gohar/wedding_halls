@@ -13,8 +13,13 @@ class PublicGuestRsvp extends Component
 {
     public string $phone = '';
 
+    /**
+     * Only the id is kept client-side. The invitation model itself is resolved
+     * server-side from the session on demand, so a phone lookup can never ship
+     * another guest's name, event or venue to the browser (F13).
+     */
     #[Locked]
-    public ?GuestRsvp $foundRsvp = null;
+    public ?string $foundRsvpId = null;
 
     public int $attendingGuests = 2;
 
@@ -24,10 +29,37 @@ class PublicGuestRsvp extends Component
 
     public bool $isSubmitted = false;
 
+    /**
+     * Server-side only (computed properties are never serialised to the client).
+     */
+    public function getFoundRsvpProperty(): ?GuestRsvp
+    {
+        $id = $this->foundRsvpId;
+
+        if (! $id || (string) session('rsvp.found_id') !== (string) $id) {
+            return null;
+        }
+
+        return GuestRsvp::with('booking.hall.venue')->find($id);
+    }
+
+    /** Masked phone for display, e.g. 03001234567 -> 0300•••567. */
+    public function getMaskedPhoneProperty(): string
+    {
+        $digits = $this->normalizePhone($this->phone);
+
+        if (strlen($digits) < 4) {
+            return '';
+        }
+
+        return substr($digits, 0, 4).'•••'.substr($digits, -3);
+    }
+
     public function searchInvitation()
     {
         $this->feedbackMessage = null;
-        $this->foundRsvp = null;
+        $this->foundRsvpId = null;
+        session()->forget('rsvp.found_id');
 
         $throttleKey = 'rsvp-search:'.request()->ip();
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
@@ -52,8 +84,10 @@ class PublicGuestRsvp extends Component
         }
 
         if ($invitation instanceof GuestRsvp) {
-            $this->foundRsvp = $invitation;
-            $this->attendingGuests = max(1, $invitation->attending_count);
+            // Persist the selection server-side; only the id is exposed.
+            session(['rsvp.found_id' => $invitation->id]);
+            $this->foundRsvpId = (string) $invitation->id;
+            $this->attendingGuests = max(1, (int) $invitation->attending_count);
 
             return;
         }
@@ -137,8 +171,9 @@ class PublicGuestRsvp extends Component
         // entered number to stop ID tampering from changing another guest's reply.
         $verified = $this->resolveInvitation();
 
-        if (! $verified instanceof GuestRsvp || $verified->id !== $this->foundRsvp->id) {
-            $this->foundRsvp = null;
+        if (! $verified instanceof GuestRsvp || $verified->id !== $this->foundRsvp?->id) {
+            $this->foundRsvpId = null;
+            session()->forget('rsvp.found_id');
             $this->feedbackMessage = 'Your invitation could not be verified. Please search again.';
 
             return;
@@ -154,13 +189,17 @@ class PublicGuestRsvp extends Component
                 : 'Online RSVP: Regret, cannot attend',
         ]);
 
-        $this->foundRsvp = $verified;
+        $this->foundRsvpId = (string) $verified->id;
+        session(['rsvp.found_id' => $verified->id]);
         $this->isSubmitted = true;
         $this->feedbackMessage = 'Your RSVP has been recorded successfully! We look forward to welcoming you.';
     }
 
     public function render()
     {
-        return view('livewire.public-guest-rsvp');
+        return view('livewire.public-guest-rsvp', [
+            'foundRsvp' => $this->foundRsvp,
+            'maskedPhone' => $this->maskedPhone,
+        ]);
     }
 }

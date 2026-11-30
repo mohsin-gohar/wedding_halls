@@ -1,7 +1,7 @@
-<div class="bg-[#F8F5EF] dark:bg-[#171513] text-[#171513] dark:text-[#F8F5EF] min-h-screen">
+﻿<div class="bg-[#F8F5EF] dark:bg-[#171513] text-[#171513] dark:text-[#F8F5EF] min-h-screen">
 
     <!-- ===================================================================
-         SECTION 1: HERO — SERVICES RIWAJ GRAND PROVIDES TO HALL OWNERS
+         SECTION 1: HERO â€” SERVICES RIWAJ GRAND PROVIDES TO HALL OWNERS
          =================================================================== -->
     <section class="parallax-window relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-75" data-parallax="0.25"
@@ -13,15 +13,15 @@
         <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 text-center">
             <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#C6A15B]/40 bg-[#171513]/90 text-[#C6A15B] text-[11px] font-semibold tracking-[0.16em] uppercase font-sans">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C6A15B]"></span>
-                <span>100% Free Launch Access — Zero Rent & Zero Listing Charges</span>
+                <span>100% Free Launch Access â€” Zero Rent & Zero Listing Charges</span>
             </div>
 
             <h1 class="font-serif-luxury text-4xl sm:text-6xl text-white font-normal max-w-4xl mx-auto leading-tight">
-                Register Your Hall For Free — Goes Live Upon Admin Approval
+                Register Your Hall For Free â€” Goes Live Upon Admin Approval
             </h1>
 
             <p class="text-sm sm:text-base text-stone-300 max-w-2xl mx-auto font-light leading-relaxed">
-                Riwaj Grand is currently 100% complimentary for wedding hall and marquee owners across Pakistan — Riwayat bhi, Jiddat bhi. Register in under 2 minutes with zero platform rent. The moment our administration team approves your venue, your hall goes LIVE on our public marketplace for thousands of prospective clients to explore and book.
+                Riwaj Grand is currently 100% complimentary for wedding hall and marquee owners across Pakistan â€” Riwayat bhi, Jiddat bhi. Register in under 2 minutes with zero platform rent. The moment our administration team approves your venue, your hall goes LIVE on our public marketplace for thousands of prospective clients to explore and book.
             </p>
 
             <div class="flex flex-wrap items-center justify-center gap-4 pt-4">
@@ -62,7 +62,7 @@
                 </div>
                 <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Dedicated Public Website</h3>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    Every registered hall gets its own shareable website page — with your photo gallery, 4K video tour, capacity &amp; rent details, services catalog, catering menus, live shift calendar, and 24/7 AI concierge chatbot. Share one link with clients and start receiving bookings.
+                    Every registered hall gets its own shareable website page â€” with your photo gallery, 4K video tour, capacity &amp; rent details, services catalog, catering menus, live shift calendar, and 24/7 AI concierge chatbot. Share one link with clients and start receiving bookings.
                 </p>
                 <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                     Free With Every Subscription
@@ -76,7 +76,7 @@
                 </div>
                 <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Private Rent Admin Dashboard</h3>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    A fully isolated back-office for your hall only: bookings &amp; CRM pipeline, sales charts, customer records, payments, printable A4 agreements, quotations, invoices and thermal receipts — with strict multi-tenant data privacy.
+                    A fully isolated back-office for your hall only: bookings &amp; CRM pipeline, sales charts, customer records, payments, printable A4 agreements, quotations, invoices and thermal receipts â€” with strict multi-tenant data privacy.
                 </p>
                 <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                     Role-Based Staff Access
@@ -90,7 +90,7 @@
                 </div>
                 <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Zero Double-Booking Calendar</h3>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    Your hall's 3-shift matrix (Afternoon, Evening, Night) is protected by distributed locks and ACID row-level locking. Once a date-shift is confirmed — online, on phone, or walk-in — no second customer can ever overlap it.
+                    Your hall's 3-shift matrix (Afternoon, Evening, Night) is protected by distributed locks and ACID row-level locking. Once a date-shift is confirmed â€” online, on phone, or walk-in â€” no second customer can ever overlap it.
                 </p>
                 <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                     Concurrency Safe by Design
@@ -113,7 +113,7 @@
                     Run Every Department From One Panel
                 </h2>
                 <p class="text-xs text-stone-600 dark:text-stone-300 font-sans">
-                    Kitchen, inventory, staff, money, and guest communication — the full ERP modules included free during our launch period.
+                    Kitchen, inventory, staff, money, and guest communication â€” the full ERP modules included free during our launch period.
                 </p>
             </div>
 
@@ -169,7 +169,7 @@
                     </div>
                     <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Expense &amp; Generator Fuel Register</h3>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                        Log diesel refuels with run-hours and per-litre rates, WAPDA electricity units, decor, salaries, and miscellaneous kharcha — then see category-wise expense reports for your hall.
+                        Log diesel refuels with run-hours and per-litre rates, WAPDA electricity units, decor, salaries, and miscellaneous kharcha â€” then see category-wise expense reports for your hall.
                     </p>
                     <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                         Per-Event Utility Costing
@@ -197,7 +197,7 @@
                     </div>
                     <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Seating &amp; Floor Plan Designer</h3>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                        Design table layouts for each function — stage, dance floor, VIP sofas, and round tables — so your floor staff knows exactly where every family sits before the Barat walk-in.
+                        Design table layouts for each function â€” stage, dance floor, VIP sofas, and round tables â€” so your floor staff knows exactly where every family sits before the Barat walk-in.
                     </p>
                     <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                         Saved Per Booking
@@ -222,7 +222,7 @@
                 </h2>
             </div>
             <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
-                Everything around the booking — paperwork, marketing, and data protection
+                Everything around the booking â€” paperwork, marketing, and data protection
             </p>
         </div>
 
@@ -231,7 +231,7 @@
                 <span class="text-xs font-sans font-semibold text-[#8F7239] dark:text-[#C6A15B] uppercase tracking-wider">Printable Documents</span>
                 <h4 class="font-serif-luxury text-xl text-[#171513] dark:text-white">A4 Contracts, Invoices &amp; Receipts</h4>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    Generate official booking agreements, quotations, tax invoices, thermal payment receipts, chef KOT slips, and staff salary slips — printable or downloadable as PDF, always on your letterhead.
+                    Generate official booking agreements, quotations, tax invoices, thermal payment receipts, chef KOT slips, and staff salary slips â€” printable or downloadable as PDF, always on your letterhead.
                 </p>
             </div>
 
@@ -239,7 +239,7 @@
                 <span class="text-xs font-sans font-semibold text-[#8F7239] dark:text-[#C6A15B] uppercase tracking-wider">Free Marketplace Exposure</span>
                 <h4 class="font-serif-luxury text-xl text-[#171513] dark:text-white">Listed on the Public Marketplace</h4>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    Your hall appears in Riwaj Grand's public venue discovery, live availability checker, gallery, and search — in front of every couple actively comparing verified banquets in your city.
+                    Your hall appears in Riwaj Grand's public venue discovery, live availability checker, gallery, and search â€” in front of every couple actively comparing verified banquets in your city.
                 </p>
             </div>
 
@@ -261,7 +261,7 @@
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 text-center">
             <div class="space-y-2">
                 <span class="text-[11px] font-sans uppercase tracking-[0.16em] text-[#8F7239] dark:text-[#C6A15B] font-semibold block">
-                    Zero Rent • Zero Commission • Instant Marketplace Launch
+                    Zero Listing Fee &bull; No Setup Cost &bull; Instant Marketplace Launch
                 </span>
                 <h3 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
                     How Free Hall Registration &amp; Live Approval Works
@@ -310,10 +310,10 @@
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 text-xs font-sans font-medium text-stone-700 dark:text-stone-300">
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">✓ 100% Free Launch Access</div>
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">✓ Free Public Showcase</div>
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">✓ Zero Double-Booking Tech</div>
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">✓ Dedicated Rent Admin ERP</div>
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ 100% Free Launch Access</div>
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Free Public Showcase</div>
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Zero Double-Booking Tech</div>
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Dedicated Rent Admin ERP</div>
             </div>
         </div>
     </section>
@@ -332,7 +332,7 @@
                     Put Your Hall on Riwaj Grand Today
                 </h3>
                 <p class="text-xs text-stone-300 font-light max-w-xl">
-                    Join the platform where couples check availability, send booking requests and confirm details with venues — while you manage everything, including manual cash advances, from one dashboard.
+                    Join the platform where couples check availability, send booking requests and confirm details with venues â€” while you manage everything, including manual cash advances, from one dashboard.
                 </p>
             </div>
 

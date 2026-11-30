@@ -13,6 +13,7 @@ use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
 use Carbon\Carbon;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
@@ -88,7 +89,7 @@ class BookingService
         // store is configurable (BOOKING_LOCK_STORE) and defaults to the shared
         // database store so the mutex is honoured by every application instance.
         $lockKey = "lock:hall:{$hallId}:date:{$eventDate}";
-        $lock = Cache::store(config('booking.lock_store'))->lock($lockKey, 600);
+        $lock = $this->reservationLock($lockKey);
 
         try {
             // Attempt to acquire lock; wait up to 5 seconds for mutex
@@ -392,6 +393,28 @@ class BookingService
      * A FULL_DAY booking occupies every shift, while a new FULL_DAY booking
      * conflicts with any active individual shift on that date.
      */
+    /**
+     * Build the reservation mutex.
+     *
+     * An `array` lock store is per-process, so two web nodes would each hold a
+     * different lock and could reserve the same hall/date concurrently. Outside
+     * local/testing that configuration must fail closed rather than silently
+     * allow a double booking (F25).
+     */
+    private function reservationLock(string $lockKey): Lock
+    {
+        $store = (string) config('booking.lock_store');
+
+        if ($store === 'array' && ! app()->isLocal() && ! app()->runningUnitTests()) {
+            throw new \RuntimeException(
+                'Reservation locking requires a shared cache store. '
+                .'Set BOOKING_LOCK_STORE to database or redis before accepting bookings.'
+            );
+        }
+
+        return Cache::store($store)->lock($lockKey, 600);
+    }
+
     private function slotConflictQuery(string $hallId, string $eventDate, string $slotType)
     {
         // Delegated to the read-only authority so public availability displays
@@ -466,7 +489,7 @@ class BookingService
         }
 
         $lockKey = "lock:hall:{$hall->id}:date:{$eventDate}";
-        $lock = Cache::store(config('booking.lock_store'))->lock($lockKey, 600);
+        $lock = $this->reservationLock($lockKey);
 
         try {
             $lock->block(5);

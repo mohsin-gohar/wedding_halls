@@ -55,6 +55,16 @@ class User extends Authenticatable
     ];
 
     /**
+     * Mirrors the `users.status` column default so a freshly created instance
+     * is ACTIVE in memory as well as in the database. Without this, a model
+     * built before its first save carries `status = null` and is treated as
+     * inactive by EnsureActiveAccount.
+     */
+    protected $attributes = [
+        'status' => 'ACTIVE',
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -203,7 +213,9 @@ class User extends Authenticatable
 
     public function isBookingManager(): bool
     {
-        return $this->role === 'ROLE_BOOKING_MANAGER';
+        // Family-aware: a Spatie-assigned ROLE_BOOKING_MANAGER must be recognised
+        // even when the legacy `role` column holds a different value (F8).
+        return $this->isRoleFamily('ROLE_BOOKING_MANAGER');
     }
 
     public function isStaffMember(): bool

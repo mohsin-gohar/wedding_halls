@@ -196,7 +196,7 @@ class PermissionMatrix
             'rfq.view', 'rfq.bid', 'rfq.award', 'rfq.close',
             'quotations.view', 'quotations.create', 'quotations.approve', 'quotations.revise',
             'contracts.view', 'contracts.create', 'contracts.manage', 'contracts.approve',
-            'payments.view', 'payments.record', 'payments.verify',
+            'payments.view', 'payments.record', 'payments.verify', 'payments.refund',
             'invoices.view', 'invoices.manage',
             'payouts.view', 'payouts.request', 'wallet.view',
             'commissions.view', 'reconciliation.view',
@@ -235,7 +235,7 @@ class PermissionMatrix
             'reviews.view', 'reports.view', 'customers.view',
         ],
         'ROLE_VENDOR_ACCOUNTANT' => [
-            'dashboard.view', 'staff.attendance',
+            'dashboard.view',
             'bookings.view', 'service-bookings.view',
             'payments.view', 'payments.record',
             'invoices.view', 'invoices.manage',
@@ -244,6 +244,7 @@ class PermissionMatrix
             'expenses.view', 'expenses.manage',
             'payroll.view', 'payroll.manage',
             'reports.view', 'reports.financial', 'reports.export',
+            'inventory.view',
         ],
         'ROLE_BOOKING_MANAGER' => [
             'dashboard.view',
@@ -270,7 +271,6 @@ class PermissionMatrix
             'events.view',
         ],
         'ROLE_CATERING_STAFF' => [
-            'dashboard.view',
             'kitchen.view', 'kitchen.manage', 'inventory.view',
             'bookings.view', 'service-bookings.view',
         ],

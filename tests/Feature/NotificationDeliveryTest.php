@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Notification;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -196,7 +197,7 @@ class NotificationDeliveryTest extends TestCase
 
     public function test_notification_inherits_the_recipient_tenant_when_omitted(): void
     {
-        $tenant = \App\Models\Tenant::create([
+        $tenant = Tenant::create([
             'name' => 'Notification Tenant',
             'slug' => 'notification-'.uniqid(),
             'email' => 'notification-'.uniqid().'@example.test',
@@ -223,7 +224,7 @@ class NotificationDeliveryTest extends TestCase
 
     public function test_notification_cannot_be_written_to_another_tenant_context(): void
     {
-        $tenant = \App\Models\Tenant::create([
+        $tenant = Tenant::create([
             'name' => 'Notification Tenant',
             'slug' => 'notification-'.uniqid(),
             'email' => 'notification-'.uniqid().'@example.test',

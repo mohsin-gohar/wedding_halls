@@ -10,6 +10,8 @@ use App\Models\RfqTarget;
 use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\VendorCategory;
+use App\Models\VendorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -275,7 +277,7 @@ class VendorErpBoardsTest extends TestCase
         $owner = $this->vendorOwner($vendor);
         $categoryId = (int) $vendor->vendor_category_id;
 
-        \App\Models\VendorCategory::query()->whereKey($categoryId)->update(['is_active' => false]);
+        VendorCategory::query()->whereKey($categoryId)->update(['is_active' => false]);
 
         Livewire::actingAs($owner)
             ->test(VendorServicesManager::class)
@@ -306,7 +308,7 @@ class VendorErpBoardsTest extends TestCase
             ->call('saveService')
             ->assertHasErrors(['serviceName', 'serviceDescription']);
 
-        $this->assertSame(0, \App\Models\VendorService::query()
+        $this->assertSame(0, VendorService::query()
             ->where('tenant_id', $vendor->id)
             ->where('name', str_repeat('S', 151))
             ->count());

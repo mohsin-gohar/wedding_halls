@@ -1,9 +1,9 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Official Tax Invoice - #{{ $booking->booking_reference ?? substr($booking->id, 0, 8) }} - {{ $booking->tenant->name }}</title>
+    <title>{{ $booking->tenant->ntn_number ? "Tax Invoice" : "Invoice" }} - #{{ $booking->booking_reference ?? substr($booking->id, 0, 8) }} - {{ $booking->tenant->name }}</title>
     <style>
         @page { size: A4 portrait; margin: 15mm; }
         body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: #171513; line-height: 1.4; font-size: 12px; margin: 0; padding: 0; background: #fff; }
@@ -26,19 +26,28 @@
     <div class="container">
         <div class="no-print">
             <button onclick="window.print()" style="padding: 8px 16px; background: #171513; color: #C6A15B; border: 1px solid #C6A15B; cursor: pointer; font-weight: bold;">
-                Print Official Invoice / PDF
+                Print Invoice / PDF
             </button>
         </div>
 
         <div class="header">
             <div>
                 <h1 class="brand-title">{{ $booking->tenant->name }}</h1>
-                <div class="brand-subtitle">{{ $booking->tenant->address ?? 'Main Boulevard, Lahore' }} • Phone: {{ $booking->tenant->phone }}</div>
-                <div class="brand-subtitle">NTN / STRN: {{ $booking->tenant->ntn_number ?? '4209182-7' }} • Provincial PRA/SRB Registered</div>
-            </div>
-            <div class="badge">
-                Official Tax Invoice<br>
-                <small style="font-size: 9px; color: #fff;">Invoice #: INV-{{ $booking->booking_reference ?? substr($booking->id, 0, 8) }}</small>
+                <div class="brand-subtitle">
+                    {{ $booking->tenant->address }}
+                    @if($booking->tenant->phone)
+                        &bull; Phone: {{ $booking->tenant->phone }}
+                    @endif
+                </div>
+                @if($booking->tenant->ntn_number)
+                    <div class="brand-subtitle">NTN / STRN: {{ $booking->tenant->ntn_number }}</div>
+                @endif
+                @if($booking->tenant->ntn_number)
+                    Official Tax Invoice
+                @else
+                    Invoice
+                @endif
+                <br>
             </div>
         </div>
 
@@ -91,7 +100,7 @@
                 <tr>
                     <td><strong>Hospitality &amp; Decor Add-ons</strong></td>
                     <td>Selected Extras</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right">{{ number_format($booking->addons_total) }}</td>
                 </tr>
                 @endif
@@ -99,7 +108,7 @@
                 <tr>
                     <td style="color: #171513;"><strong>Concession / Discount</strong></td>
                     <td>1 Event</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right" style="color: #171513;">- {{ number_format($booking->discount_amount) }}</td>
                 </tr>
                 @endif
@@ -107,7 +116,7 @@
                 <tr>
                     <td><strong>Provincial Services Sales Tax</strong></td>
                     <td>Applicable %</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right">{{ number_format($booking->tax_amount) }}</td>
                 </tr>
                 @endif

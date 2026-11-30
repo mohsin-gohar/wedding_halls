@@ -3,6 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -122,12 +123,22 @@ return new class extends Migration
     {
         $constraint = "{$table}_{$column}_foreign";
 
-        if (! $this->foreignKeyExists($table, $constraint)) {
+        if ($this->foreignKeyExists($table, $constraint)) {
+            Schema::table($table, function (Blueprint $blueprint) use ($column, $referenceTable, $constraint): void {
+                $blueprint->dropForeign($constraint);
+                $blueprint->foreign($column)
+                    ->references('id')
+                    ->on($referenceTable)
+                    ->restrictOnDelete();
+            });
+
             return;
         }
 
-        Schema::table($table, function (Blueprint $blueprint) use ($column, $referenceTable, $constraint): void {
-            $blueprint->dropForeign($constraint);
+        // No existing constraint: create the protective foreign key instead of
+        // silently skipping it (F20). Orphaned rows now surface as a loud
+        // migration failure rather than an unprotected column.
+        Schema::table($table, function (Blueprint $blueprint) use ($column, $referenceTable): void {
             $blueprint->foreign($column)
                 ->references('id')
                 ->on($referenceTable)
@@ -150,6 +161,14 @@ return new class extends Migration
 
             return count($result) > 0;
         } catch (Throwable $e) {
+            // Never fail silently: report and let the caller create the
+            // constraint so protection is not skipped unnoticed.
+            Log::warning('Foreign-key existence check failed; attempting to create the constraint.', [
+                'table' => $table,
+                'constraint' => $constraint,
+                'error' => $e->getMessage(),
+            ]);
+
             return false;
         }
     }

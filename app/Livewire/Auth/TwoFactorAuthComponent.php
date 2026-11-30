@@ -7,6 +7,7 @@ use Endroid\QrCode\Builder\Builder;
 use Endroid\QrCode\ErrorCorrectionLevel;
 use Endroid\QrCode\Writer\SvgWriter;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -153,6 +154,32 @@ class TwoFactorAuthComponent extends Component
             abort(403);
         }
 
+        // Throttle enrolment attempts so a stolen session cannot brute-force a
+        // TOTP code into a new secret.
+        $enrolKey = '2fa-enable:'.$user->id.'|'.request()->ip();
+
+        if (RateLimiter::tooManyAttempts($enrolKey, 5)) {
+            $this->errorMessage = 'Too many attempts. Please try again in '
+                .RateLimiter::availableIn($enrolKey).' seconds.';
+
+            return;
+        }
+
+        // Re-enrolment rotates an existing second factor. A session alone must
+        // never be enough to replace it: the current password is mandatory.
+        if ($user->two_factor_enabled) {
+            $this->validate([
+                'password' => ['required', 'string'],
+            ]);
+
+            if (! Hash::check($this->password, $user->password)) {
+                RateLimiter::hit($enrolKey, 300);
+                $this->errorMessage = 'Your password is incorrect.';
+
+                return;
+            }
+        }
+
         $this->validate([
             'code' => 'required|string|min:6|max:6',
         ]);
@@ -160,10 +187,13 @@ class TwoFactorAuthComponent extends Component
         $google2fa = new Google2FA;
 
         if (! $google2fa->verifyKey($this->secret, $this->code)) {
+            RateLimiter::hit($enrolKey, 300);
             $this->errorMessage = 'Invalid verification code. Please try again.';
 
             return;
         }
+
+        RateLimiter::clear($enrolKey);
 
         // Recovery codes are stored hashed — the plain values are shown once.
         $hashed = array_map(fn (string $plain) => hash('sha256', $plain), $this->recoveryCodes);
@@ -175,12 +205,14 @@ class TwoFactorAuthComponent extends Component
             'two_factor_confirmed_at' => now(),
         ]);
 
-        session()->put('2fa_verified', true);
+        // Bind the cleared challenge to this exact user id (F11).
+        session()->put('2fa_verified', $user->id);
 
         $this->feedbackMessage = 'Two-factor authentication has been enabled successfully.';
         $this->errorMessage = null;
         $this->setupMode = false;
         $this->code = '';
+        $this->password = '';
     }
 
     public function verifyTwoFactor(): void
@@ -216,7 +248,7 @@ class TwoFactorAuthComponent extends Component
         if (str_contains($code, '-')) {
             if ($this->consumeRecoveryCode($user, $code)) {
                 RateLimiter::clear($throttleKey);
-                session()->put('2fa_verified', true);
+                session()->put('2fa_verified', $user->id);
                 $this->redirect($this->intended, navigate: true);
 
                 return;
@@ -232,7 +264,7 @@ class TwoFactorAuthComponent extends Component
 
         if ($google2fa->verifyKey($user->two_factor_secret, $code)) {
             RateLimiter::clear($throttleKey);
-            session()->put('2fa_verified', true);
+            session()->put('2fa_verified', $user->id);
             $this->redirect($this->intended, navigate: true);
         } else {
             RateLimiter::hit($throttleKey, 600);
@@ -242,20 +274,27 @@ class TwoFactorAuthComponent extends Component
 
     /**
      * Consume a single-use recovery code.
+     *
+     * The read-check-write runs inside a transaction with a row lock, so two
+     * concurrent submissions of the same code cannot both succeed (F12).
      */
     private function consumeRecoveryCode(User $user, string $plain): bool
     {
-        $codes = $user->two_factor_recovery_codes ?: [];
         $hash = hash('sha256', $plain);
 
-        if (! in_array($hash, $codes, true)) {
-            return false;
-        }
+        return DB::transaction(function () use ($user, $hash): bool {
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $codes = $locked->two_factor_recovery_codes ?: [];
 
-        $remaining = array_values(array_filter($codes, fn ($c) => ! hash_equals($c, $hash)));
-        $user->update(['two_factor_recovery_codes' => $remaining]);
+            if (! in_array($hash, $codes, true)) {
+                return false;
+            }
 
-        return true;
+            $remaining = array_values(array_filter($codes, fn ($c) => ! hash_equals($c, $hash)));
+            $locked->update(['two_factor_recovery_codes' => $remaining]);
+
+            return true;
+        });
     }
 
     public function disableTwoFactor(): void
@@ -284,6 +323,8 @@ class TwoFactorAuthComponent extends Component
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
         ]);
+
+        session()->forget('2fa_verified');
 
         $this->feedbackMessage = 'Two-factor authentication has been disabled.';
         $this->errorMessage = null;

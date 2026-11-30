@@ -301,11 +301,13 @@ class PaymentService
                 $query->whereDate('created_at', $now->toDateString());
                 break;
             case 'WEEKLY':
-                $query->whereBetween('created_at', [$now->startOfWeek(), $now->endOfWeek()]);
+                // Carbon is mutable: startOfWeek() and endOfWeek() on the same
+                // instance would leave both bounds at the end of the week.
+                $query->whereBetween('created_at', [$now->copy()->startOfWeek(), $now->copy()->endOfWeek()]);
                 break;
             case 'MONTHLY':
             default:
-                $query->whereBetween('created_at', [$now->startOfMonth(), $now->endOfMonth()]);
+                $query->whereBetween('created_at', [$now->copy()->startOfMonth(), $now->copy()->endOfMonth()]);
                 break;
             case 'YEARLY':
                 $query->whereYear('created_at', $now->year);

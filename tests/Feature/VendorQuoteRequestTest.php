@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorCategory;
 use App\Models\VendorService;
+use App\Policies\RFQPolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -147,7 +148,7 @@ class VendorQuoteRequestTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
-        $policy = new \App\Policies\RFQPolicy();
+        $policy = new RFQPolicy;
 
         $this->assertTrue($policy->bid($targetOwner, $rfq));
         $this->assertFalse($policy->bid($otherOwner, $rfq));

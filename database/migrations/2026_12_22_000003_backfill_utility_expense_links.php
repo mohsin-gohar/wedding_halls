@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -37,7 +38,7 @@ return new class extends Migration
                             ? 'GENERATOR_DIESEL' : 'WAPDA_ELECTRICITY',
                         'title' => 'Historical utility reconciliation',
                         'amount' => $total,
-                        'expense_date' => optional($log->created_at)->format('Y-m-d') ?? now()->toDateString(),
+                        'expense_date' => $this->resolveExpenseDate($log->created_at ?? null),
                         'payment_method' => 'CASH',
                         'notes' => 'Backfilled link from utility log '.$log->id.'. Original values unchanged.',
                         'created_at' => now(),
@@ -52,5 +53,23 @@ return new class extends Migration
     public function down(): void
     {
         // Deliberately irreversible: backfilled expenses are financial history.
+    }
+
+    /**
+     * Raw DB rows carry `created_at` as a string, so `optional(...)->format()`
+     * would call format() on a string and abort the whole migration on any
+     * populated database. Parse defensively and fall back to today.
+     */
+    private function resolveExpenseDate(mixed $createdAt): string
+    {
+        if (is_string($createdAt) && $createdAt !== '') {
+            try {
+                return Carbon::parse($createdAt)->toDateString();
+            } catch (Throwable) {
+                return now()->toDateString();
+            }
+        }
+
+        return now()->toDateString();
     }
 };

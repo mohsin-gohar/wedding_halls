@@ -174,6 +174,7 @@ class CrossTenantIsolationRegressionTest extends TestCase
             'email' => 'floor.staff.one@example.test',
             'phone' => '+92 300 5551111',
             'role' => 'ROLE_FLOOR_STAFF',
+            'status' => 'ACTIVE',
             'password' => Hash::make('secret123'),
         ]);
 
@@ -183,6 +184,7 @@ class CrossTenantIsolationRegressionTest extends TestCase
             'email' => 'floor.staff.two@example.test',
             'phone' => '+92 300 5552222',
             'role' => 'ROLE_FLOOR_STAFF',
+            'status' => 'ACTIVE',
             'password' => Hash::make('secret123'),
         ]);
 

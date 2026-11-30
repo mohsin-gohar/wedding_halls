@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -75,16 +75,18 @@
 <body>
 
 <div class="no-print">
-    <button onclick="window.print()" class="btn">🖨️ Print 80mm Slip</button>
+    <button onclick="window.print()" class="btn">ðŸ–¨ï¸ Print 80mm Slip</button>
     <a href="{{ url()->current() }}?pdf=1" class="btn" style="background:#555;">PDF</a>
 </div>
 
 <div class="center">
-    <div class="brand">WEDDING_HALL</div>
-    <div>{{ $payment->tenant->name ?? 'Banquet & Convention Center' }}</div>
-    <div>Venue: {{ $payment->booking->hall->venue->name ?? 'Grand Complex' }}</div>
-    <div>Ph: {{ $payment->tenant->phone ?? '+92 300 1234567' }}</div>
-</div>
+    <div class="brand">{{ $payment->tenant->name }}</div>
+@if($payment->booking->hall->venue?->name)
+    <div>Venue: {{ $payment->booking->hall->venue->name }}</div>
+@endif
+@if($payment->tenant->phone)
+    <div>Ph: {{ $payment->tenant->phone }}</div>
+@endif
 
 <div class="divider"></div>
 

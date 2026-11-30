@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -34,7 +34,12 @@
         <div class="header">
             <div>
                 <h1 class="brand-title">{{ $booking->tenant->name }}</h1>
-                <div class="brand-subtitle">{{ $booking->tenant->address ?? 'Main Boulevard, Lahore' }} • Phone: {{ $booking->tenant->phone }}</div>
+                <div class="brand-subtitle">
+                    {{ $booking->tenant->address }}
+                    @if($booking->tenant->phone)
+                        &bull; Phone: {{ $booking->tenant->phone }}
+                    @endif
+                </div>
             </div>
             <div class="badge">
                 Official Estimate / Quotation<br>
@@ -102,7 +107,7 @@
                 <tr>
                     <td><strong>Hospitality &amp; Decor Addons</strong></td>
                     <td>Selected Services</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right">{{ number_format($booking->addons_total) }}</td>
                 </tr>
                 @endif
@@ -110,7 +115,7 @@
                 <tr>
                     <td style="color: #171513;"><strong>Management Courtesy Discount</strong></td>
                     <td>Special Concession</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right" style="color: #171513;">- {{ number_format($booking->discount_amount) }}</td>
                 </tr>
                 @endif
@@ -118,7 +123,7 @@
                 <tr>
                     <td><strong>Provincial Services Sales Tax (PRA / SRB)</strong></td>
                     <td>Statutory Rate</td>
-                    <td class="text-right">—</td>
+                    <td class="text-right">â€”</td>
                     <td class="text-right">{{ number_format($booking->tax_amount) }}</td>
                 </tr>
                 @endif
@@ -144,7 +149,7 @@
         </div>
 
         <div style="margin-top: 35px; border-top: 1px dashed #D6D3D1; padding-top: 15px; font-size: 10px; color: #78716C; text-align: center;">
-            Issued by {{ $booking->tenant->name }} Concierge Terminal • Powered by Riwaj Grand ERP
+            Issued by {{ $booking->tenant->name }} Concierge Terminal â€¢ Powered by Riwaj Grand ERP
         </div>
     </div>
 </body>

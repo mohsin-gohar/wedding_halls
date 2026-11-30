@@ -16,7 +16,9 @@ class PublicPageLockedContextTest extends TestCase
         foreach ([
             PublicHallDetails::class => ['hall'],
             PublicVendorProfile::class => ['vendor', 'category'],
-            PublicGuestRsvp::class => ['foundRsvp'],
+            // The RSVP component no longer exposes the invitation model at all;
+            // only the locked id is client-side (Phase 1 / F13).
+            PublicGuestRsvp::class => ['foundRsvpId'],
         ] as $componentClass => $propertyNames) {
             $reflection = new ReflectionClass($componentClass);
 

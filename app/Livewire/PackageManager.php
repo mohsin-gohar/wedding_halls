@@ -225,7 +225,7 @@ class PackageManager extends Component
     // ==========================================
     public function savePackage()
     {
-        $this->authorizePackageAction($this->isEditing ? 'packages.manage' : 'packages.manage');
+        $this->authorizePackageAction('packages.manage');
         $tenantId = $this->targetTenantId();
 
         $this->validate([
@@ -318,7 +318,6 @@ class PackageManager extends Component
         $this->authorizePackageAction('packages.manage');
         $tenantId = $this->targetTenantId();
 
-        $user = Auth::user();
         $package = Package::where('tenant_id', $tenantId)->findOrFail($packageId);
 
         $activeBookingsCount = $package->bookings()->whereIn('status', ['HOLD', 'CONFIRMED'])->count();
@@ -334,7 +333,7 @@ class PackageManager extends Component
         AuditLog::log(
             'PACKAGE_DELETED',
             "Deleted Catering Package [{$name}].",
-            $user->tenant_id,
+            $tenantId,
             'Package',
             $packageId
         );
