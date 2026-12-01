@@ -22,14 +22,17 @@ class NotificationDeliveryTest extends TestCase
         Mail::fake();
     }
 
-    public function test_notification_preferences_default_to_enabled(): void
+    public function test_notification_preferences_default_to_opt_in(): void
     {
         $user = User::factory()->create();
 
         $fresh = $user->fresh();
 
+        // Email is a low-risk channel and stays on; SMS is opt-in and has no
+        // consent record until the user explicitly agrees (F23).
         $this->assertTrue($fresh->email_notifications_enabled);
-        $this->assertTrue($fresh->sms_notifications_enabled);
+        $this->assertFalse($fresh->sms_notifications_enabled);
+        $this->assertNull($fresh->sms_consent_at);
     }
 
     public function test_log_driver_does_not_mark_sms_as_sent(): void
@@ -256,6 +259,8 @@ class NotificationDeliveryTest extends TestCase
             'phone' => '03001234567',
             'email_notifications_enabled' => false,
             'sms_notifications_enabled' => true,
+            // Explicit consent is required before any SMS leaves the app (F23).
+            'sms_consent_at' => now(),
         ]);
     }
 }

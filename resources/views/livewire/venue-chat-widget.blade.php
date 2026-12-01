@@ -328,10 +328,16 @@
             stream.scrollTo({ top: stream.scrollHeight, behavior: 'smooth' });
         }
     }
-    window.addEventListener('chatOpened', () => setTimeout(scrollVenueChat, 100));
-    window.addEventListener('messageSent', () => setTimeout(scrollVenueChat, 80));
+    // Bind once per page load; this widget re-renders on every message and a
+    // fresh binding would duplicate the listeners (F27).
+    if (!window.__riwajVenueChatBound) {
+        window.__riwajVenueChatBound = true;
 
-    document.addEventListener('livewire:navigated', () => {
-        setTimeout(scrollVenueChat, 150);
-    });
+        window.addEventListener('chatOpened', () => setTimeout(scrollVenueChat, 100));
+        window.addEventListener('messageSent', () => setTimeout(scrollVenueChat, 80));
+
+        document.addEventListener('livewire:navigated', () => {
+            setTimeout(scrollVenueChat, 150);
+        });
+    }
 </script>

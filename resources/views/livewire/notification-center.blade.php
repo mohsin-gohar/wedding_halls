@@ -1,4 +1,4 @@
-<div class="min-h-full py-6 sm:px-6 lg:px-8">
+﻿<div class="min-h-full py-6 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between mb-6">
         <h2 class="text-2xl font-extrabold text-[#171513] tracking-tight">Notifications</h2>
         <div class="flex items-center gap-3">
@@ -7,6 +7,27 @@
                 Mark All as Read
             </button>
         </div>
+    </div>
+
+    <!-- Notification preferences: SMS is opt-in and revocable (F23) -->
+    <div class="bg-white dark:bg-[#171513] rounded-xl border border-[#E7E5E4] dark:border-white/10 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+            <p class="text-sm font-bold text-[#171513] dark:text-white">SMS notifications</p>
+            <p class="text-xs text-stone-500 dark:text-stone-400">
+                @if($smsConsentGiven && $smsEnabled)
+                    Enabled — you agreed to receive text messages.
+                @elseif($smsConsentGiven)
+                    Consent recorded but delivery is paused.
+                @else
+                    Off — we never send texts without your explicit consent.
+                @endif
+            </p>
+        </div>
+        @if($smsConsentGiven && $smsEnabled)
+            <button wire:click="disableSmsNotifications" class="tbtn tbtn-outline px-4 py-2 text-xs">Disable SMS</button>
+        @else
+            <button wire:click="enableSmsNotifications" class="tbtn tbtn-gold px-4 py-2 text-xs">Enable SMS</button>
+        @endif
     </div>
 
     <!-- Existing component filters, now exposed in the UI -->

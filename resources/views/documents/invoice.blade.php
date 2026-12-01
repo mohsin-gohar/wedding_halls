@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -100,7 +100,7 @@
                 <tr>
                     <td><strong>Hospitality &amp; Decor Add-ons</strong></td>
                     <td>Selected Extras</td>
-                    <td class="text-right">â€”</td>
+                    <td class="text-right">—</td>
                     <td class="text-right">{{ number_format($booking->addons_total) }}</td>
                 </tr>
                 @endif
@@ -108,7 +108,7 @@
                 <tr>
                     <td style="color: #171513;"><strong>Concession / Discount</strong></td>
                     <td>1 Event</td>
-                    <td class="text-right">â€”</td>
+                    <td class="text-right">—</td>
                     <td class="text-right" style="color: #171513;">- {{ number_format($booking->discount_amount) }}</td>
                 </tr>
                 @endif
@@ -116,7 +116,7 @@
                 <tr>
                     <td><strong>Provincial Services Sales Tax</strong></td>
                     <td>Applicable %</td>
-                    <td class="text-right">â€”</td>
+                    <td class="text-right">—</td>
                     <td class="text-right">{{ number_format($booking->tax_amount) }}</td>
                 </tr>
                 @endif

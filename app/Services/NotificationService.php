@@ -41,7 +41,9 @@ class NotificationService
             $this->sendEmailNotification($notification, $user);
         }
 
-        if ($user && $user->sms_notifications_enabled && $user->phone) {
+        // SMS is opt-in: the flag alone is not consent (F23). A message is only
+        // sent when the user explicitly agreed and a phone number is on file.
+        if ($user && $user->sms_notifications_enabled && $user->sms_consent_at !== null && $user->phone) {
             $this->sendSmsNotification($notification, $user);
         }
 

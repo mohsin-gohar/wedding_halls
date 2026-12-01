@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 class Hall extends Model
@@ -56,6 +57,11 @@ class Hall extends Model
                 $hall->slug = $slug;
             }
         });
+
+        // The homepage caches its featured halls; drop that entry whenever a
+        // hall changes so the marketplace never serves a stale listing.
+        static::saved(fn () => Cache::forget('home.featured.v3'));
+        static::deleted(fn () => Cache::forget('home.featured.v3'));
     }
 
     protected $fillable = [

@@ -1,7 +1,7 @@
-const CACHE_NAME = 'eventhub-pwa-v1';
+const CACHE_NAME = 'riwaj-grand-pwa-v2';
 const PRECACHE_ASSETS = [
     '/manifest.webmanifest',
-    '/images/eventhub-logo.png'
+    '/images/riwaj-grand-mark-192.png'
 ];
 
 self.addEventListener('install', (event) => {

@@ -80,7 +80,10 @@ class VerifyEmail extends Component
             return;
         }
 
-        $user->update(['email_verified_at' => now()]);
+        // `email_verified_at` is deliberately not mass-assignable (a user must
+        // never self-certify). This is a trusted server-side write after the
+        // signed-link + token checks, so forceFill is required to persist it.
+        $user->forceFill(['email_verified_at' => now()])->save();
 
         $this->verified = true;
         $this->feedbackMessage = 'Your email has been verified successfully! You can now log in.';

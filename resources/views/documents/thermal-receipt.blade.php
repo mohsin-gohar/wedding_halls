@@ -75,7 +75,7 @@
 <body>
 
 <div class="no-print">
-    <button onclick="window.print()" class="btn">ðŸ–¨ï¸ Print 80mm Slip</button>
+    <button onclick="window.print()" class="btn"> Print 80mm Slip</button>
     <a href="{{ url()->current() }}?pdf=1" class="btn" style="background:#555;">PDF</a>
 </div>
 

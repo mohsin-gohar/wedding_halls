@@ -37,6 +37,7 @@ class User extends Authenticatable
         'base_salary',
         'email_notifications_enabled',
         'sms_notifications_enabled',
+        'sms_consent_at',
         'two_factor_enabled',
         'two_factor_secret',
         'two_factor_recovery_codes',
@@ -78,6 +79,7 @@ class User extends Authenticatable
             'base_salary' => 'decimal:2',
             'email_notifications_enabled' => 'boolean',
             'sms_notifications_enabled' => 'boolean',
+            'sms_consent_at' => 'datetime',
             'two_factor_enabled' => 'boolean',
             'two_factor_confirmed_at' => 'datetime',
             // The TOTP secret is encrypted at rest, never in plain text.

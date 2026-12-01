@@ -18,7 +18,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn('users', 'sms_notifications_enabled')) {
-                $table->boolean('sms_notifications_enabled')->default(true)->after('email_notifications_enabled');
+                $table->boolean('sms_notifications_enabled')->default(false)->after('email_notifications_enabled');
             }
         });
     }

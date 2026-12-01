@@ -49,6 +49,34 @@ class NotificationCenter extends Component
         session()->flash('message', 'Notification deleted.');
     }
 
+    /**
+     * Explicit SMS opt-in (F23). The timestamp is the consent record; without
+     * it no SMS is ever sent, regardless of the legacy flag.
+     */
+    public function enableSmsNotifications(): void
+    {
+        $user = Auth::user();
+
+        $user->update([
+            'sms_notifications_enabled' => true,
+            'sms_consent_at' => now(),
+        ]);
+
+        session()->flash('message', 'SMS notifications enabled. You can revoke this at any time.');
+    }
+
+    public function disableSmsNotifications(): void
+    {
+        $user = Auth::user();
+
+        $user->update([
+            'sms_notifications_enabled' => false,
+            'sms_consent_at' => null,
+        ]);
+
+        session()->flash('message', 'SMS notifications disabled.');
+    }
+
     public function render()
     {
         $user = Auth::user();
@@ -84,6 +112,8 @@ class NotificationCenter extends Component
             'notifications' => $notifications,
             'types' => $types,
             'unreadCount' => $unreadCount,
+            'smsConsentGiven' => $user->sms_consent_at !== null,
+            'smsEnabled' => (bool) $user->sms_notifications_enabled,
         ]);
     }
 }

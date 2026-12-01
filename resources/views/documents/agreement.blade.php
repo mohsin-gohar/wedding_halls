@@ -164,8 +164,8 @@
 <body>
 
 <div class="no-print">
-    <button onclick="window.print()" class="btn btn-gold">ðŸ–¨ï¸ Print Agreement (A4)</button>
-    <a href="{{ url()->current() }}?pdf=1" class="btn">ðŸ“¥ Download Official PDF</a>
+    <button onclick="window.print()" class="btn btn-gold"> Print Agreement (A4)</button>
+    <a href="{{ url()->current() }}?pdf=1" class="btn"> Download Official PDF</a>
     <a href="{{ route('calendar') }}" class="btn" style="background: #44403C;">â¬…ï¸ Return to Calendar</a>
 </div>
 

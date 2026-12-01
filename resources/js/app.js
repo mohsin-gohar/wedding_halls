@@ -16,6 +16,13 @@ document.addEventListener('livewire:navigated', () => {
     initScrollEngine();
 });
 
+// Livewire re-runs initScrollEngine() on every navigation. Keep the handler
+// references so the previous listeners/observer are removed first; otherwise
+// each navigation would add another scroll listener (F28).
+let scrollProgressHandler = null;
+let parallaxHandler = null;
+let revealObserver = null;
+
 function initScrollEngine() {
     // Auth pages (login, register) are compact forms and do not require heavy scroll/parallax listeners
     if (document.querySelector('.auth-page-content')) {
@@ -44,7 +51,12 @@ function initScrollProgress() {
         progressBar.style.width = `${progress}%`;
     };
 
-    window.addEventListener('scroll', updateProgress, { passive: true });
+    if (scrollProgressHandler) {
+        window.removeEventListener('scroll', scrollProgressHandler);
+    }
+
+    scrollProgressHandler = updateProgress;
+    window.addEventListener('scroll', scrollProgressHandler, { passive: true });
     updateProgress();
 }
 
@@ -75,6 +87,13 @@ function initScrollReveal() {
         rootMargin: '0px 0px -40px 0px'
     });
 
+    // Drop the previous observer so detached nodes are not retained.
+    if (revealObserver) {
+        revealObserver.disconnect();
+    }
+
+    revealObserver = observer;
+
     revealElements.forEach(el => observer.observe(el));
 }
 
@@ -97,7 +116,12 @@ function initParallaxEngine() {
         }
     };
 
-    window.addEventListener('scroll', onScroll, { passive: true });
+    if (parallaxHandler) {
+        window.removeEventListener('scroll', parallaxHandler);
+    }
+
+    parallaxHandler = onScroll;
+    window.addEventListener('scroll', parallaxHandler, { passive: true });
     updateParallax(parallaxElements);
 }
 

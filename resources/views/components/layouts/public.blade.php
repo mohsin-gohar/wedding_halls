@@ -42,6 +42,27 @@
     <link rel="icon" type="image/png" href="{{ asset('images/riwaj-grand-mark.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/riwaj-grand-mark-192.png') }}">
 
+    <!-- Structured data: Organization + WebSite (SEO) -->
+    <script type="application/ld+json">{!! json_encode([
+        '@context' => 'https://schema.org',
+        '@graph' => [
+            [
+                '@type' => 'Organization',
+                '@id' => url('/#organization'),
+                'name' => 'Riwaj Grand',
+                'url' => url('/'),
+                'logo' => asset('images/riwaj-grand-mark.png'),
+            ],
+            [
+                '@type' => 'WebSite',
+                '@id' => url('/#website'),
+                'name' => 'Riwaj Grand',
+                'url' => url('/'),
+                'publisher' => ['@id' => url('/#organization')],
+            ],
+        ],
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+
     <!-- Google Fonts: Preconnect & Asynchronous Loading (High Performance & Zero Render-Blocking) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -7,10 +7,18 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
 
 class Package extends Model
 {
     use HasFactory, HasUuids;
+
+    protected static function booted(): void
+    {
+        // Keep the cached homepage package list in sync with edits.
+        static::saved(fn () => Cache::forget('home.featured.v3'));
+        static::deleted(fn () => Cache::forget('home.featured.v3'));
+    }
 
     protected $fillable = [
         'tenant_id',

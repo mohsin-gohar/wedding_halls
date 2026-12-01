@@ -46,14 +46,20 @@ class HostingerDeployCommand extends Command
         }
 
         if (! file_exists($publicLink)) {
-            try {
-                Artisan::call('storage:link');
-                $this->line('<info>✅</info> Public storage symlink created: '.$publicLink);
-            } catch (\Throwable $e) {
-                $this->warn('! Symlink creation failed, trying relative link or copy: '.$e->getMessage());
+            // Artisan::call() returns an exit code instead of throwing, so a
+            // failed symlink must be detected explicitly. Reporting success
+            // with a broken public/storage link is a silent production outage.
+            $exit = Artisan::call('storage:link');
+
+            if ($exit !== 0 || ! file_exists($publicLink)) {
+                $this->error('Public storage symlink creation failed: '.trim(Artisan::output()));
+
+                return self::FAILURE;
             }
+
+            $this->line('Public storage symlink created: '.$publicLink);
         } else {
-            $this->line('<info>✅</info> Public storage symlink already exists');
+            $this->line('Public storage symlink already exists');
         }
 
         // 3. Database Migration

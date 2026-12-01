@@ -275,7 +275,7 @@
                         <div>
                             <!-- Opulent 4:3 Image Banner with subtle frame -->
                             <div class="relative aspect-[4/3] overflow-hidden bg-stone-900">
-                                <img src="{{ $coverImg }}" 
+                                <img loading="lazy" src="{{ $coverImg }}"
                                      alt="{{ $hall->name }}" 
                                      loading="lazy"
                                      decoding="async"
@@ -434,7 +434,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <!-- Lahore -->
                 <a href="{{ route('public.venues', ['city' => 'Lahore']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop"
                          alt="Lahore Wedding Venues" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -447,7 +447,7 @@
 
                 <!-- Islamabad -->
                 <a href="{{ route('public.venues', ['city' => 'Islamabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=800&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=800&auto=format&fit=crop"
                          alt="Islamabad Wedding Venues" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -460,7 +460,7 @@
 
                 <!-- Karachi -->
                 <a href="{{ route('public.venues', ['city' => 'Karachi']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop"
                          alt="Karachi Wedding Venues" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -473,7 +473,7 @@
 
                 <!-- Faisalabad / Multan -->
                 <a href="{{ route('public.venues', ['city' => 'Faisalabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop"
                          alt="Faisalabad Wedding Venues" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -706,7 +706,7 @@
             <!-- Gallery Mosaic -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop"
                          alt="Crystal Chandeliers" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
@@ -717,7 +717,7 @@
                 </div>
 
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop"
                          alt="Royal Stage Decor" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
@@ -728,7 +728,7 @@
                 </div>
 
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=1000&auto=format&fit=crop" 
+                    <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=1000&auto=format&fit=crop"
                          alt="Imperial Dining Setup" 
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>

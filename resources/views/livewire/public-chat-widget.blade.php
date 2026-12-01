@@ -1,15 +1,6 @@
-<div id="riwaj-grand-public-ai-chatbot"
+﻿<div id="riwaj-grand-public-ai-chatbot"
      x-data="{
          open: false,
-         init() {
-             window.addEventListener('publicChatOpened', () => {
-                 this.open = true;
-                 setTimeout(scrollPublicChat, 100);
-             });
-             window.addEventListener('publicChatUpdated', () => {
-                 setTimeout(scrollPublicChat, 80);
-             });
-         },
          openChat() {
              this.open = true;
              setTimeout(scrollPublicChat, 100);
@@ -18,6 +9,8 @@
              this.open = false;
          }
      }"
+     x-on:publicChatOpened.window="open = true; setTimeout(scrollPublicChat, 100)"
+     x-on:publicChatUpdated.window="setTimeout(scrollPublicChat, 80)"
      class="font-sans">
 
     <!-- =====================================================================
@@ -103,22 +96,22 @@
                     <button type="button" 
                             wire:click="askQuickQuestion('Top verified venues in Lahore')"
                             class="px-2.5 py-1 rounded-full bg-white dark:bg-[#1f1b17] border border-[#C6A15B]/40 hover:border-[#C6A15B] text-[11px] text-[#171513] dark:text-stone-200 transition shadow-xs cursor-pointer">
-                        🏛️ Top Venues
+                         Top Venues
                     </button>
                     <button type="button" 
                             wire:click="askQuickQuestion('Shift timings aur single-host exclusivity kya hai?')"
                             class="px-2.5 py-1 rounded-full bg-white dark:bg-[#1f1b17] border border-[#C6A15B]/40 hover:border-[#C6A15B] text-[11px] text-[#171513] dark:text-stone-200 transition shadow-xs cursor-pointer">
-                        📅 Shift Timings
+                         Shift Timings
                     </button>
                     <button type="button" 
                             wire:click="askQuickQuestion('Catering packages aur per head rate kya hai?')"
                             class="px-2.5 py-1 rounded-full bg-white dark:bg-[#1f1b17] border border-[#C6A15B]/40 hover:border-[#C6A15B] text-[11px] text-[#171513] dark:text-stone-200 transition shadow-xs cursor-pointer">
-                        🍽️ Catering Menu
+                         Catering Menu
                     </button>
                     <button type="button" 
                             wire:click="askQuickQuestion('Apna wedding hall kaise register karein?')"
                             class="px-2.5 py-1 rounded-full bg-white dark:bg-[#1f1b17] border border-[#C6A15B]/40 hover:border-[#C6A15B] text-[11px] text-[#171513] dark:text-stone-200 transition shadow-xs cursor-pointer">
-                        📝 Register Hall
+                         Register Hall
                     </button>
                 </div>
             </div>
@@ -138,7 +131,7 @@
                                 @if($msg['sender'] === 'user')
                                     You (Guest)
                                 @else
-                                    🤖 Riwaj Grand AI Concierge
+                                     Riwaj Grand AI Concierge
                                 @endif
                             </span>
                             <span>{{ $msg['time'] }}</span>

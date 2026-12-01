@@ -42,7 +42,8 @@ class TwoFactorChallengeHttpTest extends TestCase
             'code' => $google2fa->getCurrentOtp($secret),
         ])->assertOk();
 
-        $this->assertTrue(session('2fa_verified'));
+        // The cleared challenge is bound to the authenticated user id (F11).
+        $this->assertSame($user->id, session('2fa_verified'));
 
         // No longer locked out.
         $this->get('/account/api-tokens')->assertOk();
@@ -59,7 +60,7 @@ class TwoFactorChallengeHttpTest extends TestCase
             ->call('verifyTwoFactor')
             ->assertRedirect('/');
 
-        $this->assertTrue(session('2fa_verified'));
+        $this->assertSame($user->id, session('2fa_verified'));
     }
 
     public function test_other_livewire_components_stay_gated_during_the_challenge(): void

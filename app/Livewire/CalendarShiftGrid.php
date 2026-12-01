@@ -528,7 +528,7 @@ class CalendarShiftGrid extends Component
             'visibleDays' => $visibleDays,
             'bookings' => $bookings,
             'monthTitle' => $startOfMonth->format('F Y'),
-            'rangeTitle' => $rangeStart->format('d M').' â€“ '.$rangeEnd->format('d M Y'),
+            'rangeTitle' => $rangeStart->format('d M').' – '.$rangeEnd->format('d M Y'),
             'shiftWindows' => ShiftWindows::normalize($selectedHall?->tenant?->shift_windows),
             'shiftBuffer' => (int) ($selectedHall?->tenant?->shift_buffer_minutes ?? 0),
             'canRefundPayments' => PermissionMatrix::userCan(Auth::user(), 'payments.refund'),

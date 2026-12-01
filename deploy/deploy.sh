@@ -41,7 +41,9 @@ php artisan view:cache
 php artisan event:cache
 
 echo "==> [7/8] Ensuring storage link + permissions"
-php artisan storage:link || true
+# No "|| true": a failed storage:link must abort the deploy instead of
+# reporting success with a broken public/storage symlink.
+php artisan storage:link
 chown -R www-data:www-data storage bootstrap/cache
 chmod -R ug+rwx storage bootstrap/cache
 

@@ -359,9 +359,16 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', scrollChatToBottom);
-    window.addEventListener('livewire-navigated', scrollChatToBottom);
-    window.addEventListener('messageSent', () => {
-        setTimeout(scrollChatToBottom, 80);
-    });
+    // Bind once per page load. This component re-renders on every Livewire
+    // update, so binding here unconditionally would accumulate duplicate
+    // listeners on each message (F27).
+    if (!window.__riwajHallChatBound) {
+        window.__riwajHallChatBound = true;
+
+        document.addEventListener('DOMContentLoaded', scrollChatToBottom);
+        window.addEventListener('livewire-navigated', scrollChatToBottom);
+        window.addEventListener('messageSent', () => {
+            setTimeout(scrollChatToBottom, 80);
+        });
+    }
 </script>
