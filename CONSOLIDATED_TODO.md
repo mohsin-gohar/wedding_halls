@@ -29,6 +29,7 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 | 14 | Final Audit & Release Approval | **DONE** | 0 open P0/P1; staging approved, prod blocked |
 | 15 | Production Readiness & Release Closure | **DONE** | MySQL 8 verified; infra blockers documented; CONDITIONALLY READY |
 | 15b | CSV + PDF Report Exports | **DONE** | tenant-scoped, reports.export fixed, 11 tests |
+| A | Exhaustive File-by-File Audit | **PARTIAL** | 96/595 fully read (16.1%); 475 unread — resume next session |
 
 ---
 
