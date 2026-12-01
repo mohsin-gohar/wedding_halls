@@ -621,16 +621,24 @@ Route::middleware('auth')->prefix('documents')->name('documents.')->group(functi
 
 /*
 |--------------------------------------------------------------------------
-| 6b. Report Exports (CSV) — permission-checked and tenant-scoped
+| 6b. Report Exports (CSV + PDF) - permission-checked and tenant-scoped
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth', RequirePortalPermission::class.':reports.export'])
+Route::middleware('auth')
     ->get('/reports/payments.csv', [ReportExportController::class, 'payments'])
     ->name('reports.payments.export');
 
-Route::middleware(['auth', RequirePortalPermission::class.':reports.export'])
+Route::middleware('auth')
     ->get('/reports/bookings.csv', [ReportExportController::class, 'bookings'])
     ->name('reports.bookings.export');
+
+Route::middleware('auth')
+    ->get('/reports/payments.pdf', [ReportExportController::class, 'paymentsPdf'])
+    ->name('reports.payments.pdf');
+
+Route::middleware('auth')
+    ->get('/reports/bookings.pdf', [ReportExportController::class, 'bookingsPdf'])
+    ->name('reports.bookings.pdf');
 
 /*
 |--------------------------------------------------------------------------

@@ -156,3 +156,10 @@ PHASE_15_TEST_EVIDENCE.md,file,1,REVIEWED,authored,MySQL8 8.4.9 + MariaDB eviden
 PRODUCTION_READINESS_REPORT.md,file,1,REVIEWED,authored,blockers listed
 FINAL_RELEASE_CHECKLIST.md,file,1,REVIEWED,authored,checklist
 DEPLOYMENT_RUNBOOK.md,file,1,REVIEWED,authored,runbook
+app/Http/Controllers/ReportExportController.php,file,1,REVIEWED,full read,CSV+PDF tenant-scoped
+resources/views/documents/payments-export.blade.php,file,1,REVIEWED,authored,PDF view
+resources/views/documents/bookings-export.blade.php,file,1,REVIEWED,authored,PDF view
+tests/Feature/ReportExportTest.php,file,1,REVIEWED,authored+run,11 tests 21 assertions PASS
+app/Support/PermissionMatrix.php,file,1,REVIEWED,full read,reports.export added to owner+manager
+PHASE_15_EXPORTS_AUDIT.md,file,1,REVIEWED,authored,exports audit
+PHASE_15_EXPORTS_TEST_EVIDENCE.md,file,1,REVIEWED,authored,evidence

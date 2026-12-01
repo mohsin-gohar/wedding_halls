@@ -139,7 +139,7 @@ class PermissionMatrix
             'leads.view', 'leads.manage',
             'messages.view', 'messages.send',
             'reviews.view', 'reviews.reply',
-            'reports.view', 'reports.financial',
+            'reports.view', 'reports.financial', 'reports.export',
             'customers.view', 'subscription.manage', 'settings.manage',
         ],
         'ROLE_MANAGER' => [
@@ -216,7 +216,7 @@ class PermissionMatrix
             'leads.view', 'leads.manage',
             'messages.view', 'messages.send',
             'reviews.view', 'reviews.reply',
-            'reports.view', 'reports.financial',
+            'reports.view', 'reports.financial', 'reports.export',
             'customers.view', 'subscription.manage', 'settings.manage',
         ],
         'ROLE_VENDOR_MANAGER' => [
