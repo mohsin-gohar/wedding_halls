@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\RequirePortalPermission;
 use App\Livewire\AdminCategoryManager;
@@ -617,6 +618,19 @@ Route::middleware('auth')->prefix('documents')->name('documents.')->group(functi
     Route::get('/salary-slip/{id}', [DocumentController::class, 'salarySlip'])->name('salary-slip');
     Route::get('/vendor-payment-proof/{id}', [DocumentController::class, 'vendorPaymentProof'])->name('vendor-payment-proof');
 });
+
+/*
+|--------------------------------------------------------------------------
+| 6b. Report Exports (CSV) — permission-checked and tenant-scoped
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', RequirePortalPermission::class.':reports.export'])
+    ->get('/reports/payments.csv', [ReportExportController::class, 'payments'])
+    ->name('reports.payments.export');
+
+Route::middleware(['auth', RequirePortalPermission::class.':reports.export'])
+    ->get('/reports/bookings.csv', [ReportExportController::class, 'bookings'])
+    ->name('reports.bookings.export');
 
 /*
 |--------------------------------------------------------------------------
