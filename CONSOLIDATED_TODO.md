@@ -26,7 +26,8 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 | 11 | Admin, Analytics & Reporting | **DONE** | F17 verified + tests; export gap documented |
 | 12 | Testing & QA | **DONE** | 706 tests green; P1-06 + P2-07 + P1-01 fixed |
 | 13 | Production Infrastructure & Deployment | **DONE** | P1-07/P1-08 fixed; ClamAV gap documented; not deployed |
-| 14 | Final Audit & Release Approval | **DONE** | 0 open P0/P1; release NOT APPROVED (staging only) |
+| 14 | Final Audit & Release Approval | **DONE** | 0 open P0/P1; staging approved, prod blocked |
+| 15 | Production Readiness & Release Closure | **DONE** | MySQL 8 verified; infra blockers documented; CONDITIONALLY READY |
 
 ---
 
@@ -139,6 +140,18 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 | P1-08 | P1 | `hostinger:setup` reported success on symlink failure | **FIXED (P13)** |
 | P3-24 | P3 | ClamAV not integrated (no virus scanning) | documented (gap) |
 | P3-25 | P3 | `php-fpm` runs as root in supervisor.conf | documented (minor) |
+
+## Phase 15 — closure
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| — | Info | "54 uncommitted entries" claim was stale | corrected (tree clean) |
+| — | Info | Test total clarified | 706 unique (21+685) |
+| — | Info | MySQL 8 compatibility | **VERIFIED 8.4.9** (1 transient lock) |
+| P1-09 | P1 | Production backups not automated | **BLOCKED (owner)** |
+| P1-10 | P1 | No error monitoring | **BLOCKED (owner)** |
+| P1-11 | P1 | ClamAV absent | **BLOCKED (owner)** |
+| P1-12 | P1 | SMTP/Redis unprovisioned | **BLOCKED (owner)** |
 
 ---
 

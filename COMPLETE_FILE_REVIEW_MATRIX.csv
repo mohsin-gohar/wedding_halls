@@ -150,3 +150,9 @@ PHASE_14_AUDIT.md,file,1,REVIEWED,authored,release decision NOT APPROVED
 RIWAJ_GRAND_COMPLETE_AUDIT_REPORT.md,file,1,REVIEWED,authored,consolidated report
 RIWAJ_GRAND_REMAINING_GAPS.md,file,1,REVIEWED,authored,gaps list
 RIWAJ_GRAND_TEST_EVIDENCE.md,file,1,REVIEWED,authored,evidence summary
+PHASE_15_AUDIT.md,file,1,REVIEWED,authored,release CONDITIONALLY READY
+PHASE_15_FIXES.md,file,1,REVIEWED,authored,no code change; reports corrected
+PHASE_15_TEST_EVIDENCE.md,file,1,REVIEWED,authored,MySQL8 8.4.9 + MariaDB evidence
+PRODUCTION_READINESS_REPORT.md,file,1,REVIEWED,authored,blockers listed
+FINAL_RELEASE_CHECKLIST.md,file,1,REVIEWED,authored,checklist
+DEPLOYMENT_RUNBOOK.md,file,1,REVIEWED,authored,runbook
