@@ -108,3 +108,45 @@ resources/views/documents/agreement.blade.php,file,1,REVIEWED,full read,F26 real
 resources/views/documents/quotation.blade.php,file,1,REVIEWED,full read,F26 no fake address
 tests/Feature/DocumentLegalAccuracyPhase7Test.php,file,1,REVIEWED,authored+run,8 tests 26 assertions PASS
 tests/Feature/DocumentAuthorizationTest.php,file,1,REVIEWED,run,10 tests 1 pre-existing skip PASS
+app/Services/NotificationService.php,file,1,REVIEWED,full read,F23 consent gate
+resources/views/livewire/notification-center.blade.php,file,1,REVIEWED,full read,consent card added
+app/Livewire/NotificationCenter.php,file,1,REVIEWED,full read,enable/disable consent
+database/migrations/2026_12_24_000001_add_sms_consent_to_users_table.php,file,1,REVIEWED,authored+run,sms_consent_at added
+tests/Feature/NotificationConsentPhase8Test.php,file,1,REVIEWED,authored+run,7 tests 15 assertions PASS
+tests/Feature/NotificationDeliveryTest.php,file,1,REVIEWED,updated+run,10 tests opt-in aligned PASS
+resources/js/app.js,file,1,REVIEWED,full read,F28 listener lifecycle fixed
+resources/views/livewire/hall-chat.blade.php,file,1,REVIEWED,script block,F27 guard added
+resources/views/livewire/venue-chat-widget.blade.php,file,1,REVIEWED,script block,F27 guard added
+resources/views/livewire/public-chat-widget.blade.php,file,1,REVIEWED,full read,F27 Alpine .window
+resources/views/welcome.blade.php,file,1,REVIEWED,full read,F24 verified real DB data
+tests/browser/responsive-proof.spec.ts,file,1,REVIEWED,run,1 passed 7 viewports x 7 routes
+tests/browser/website.spec.ts,file,1,REVIEWED,run,7 passed personas+RBAC
+public/sw.js,file,1,REVIEWED,full read,F30 cache v2 + brand asset
+public/manifest.webmanifest,file,1,REVIEWED,full read,valid UTF-8 Riwaj Grand
+resources/views/components/layouts/public.blade.php,file,1,REVIEWED,head,Organization+WebSite JSON-LD
+resources/views/welcome.blade.php,file,1,REVIEWED,full read,8 images lazy-loaded
+app/Models/Hall.php,file,1,REVIEWED,booted,home cache invalidation
+app/Models/Package.php,file,1,REVIEWED,booted,home cache invalidation
+tests/browser/responsive-proof.spec.ts,file,1,REVIEWED,run,1 passed after Phase 10
+app/Support/PlatformMetrics.php,file,1,REVIEWED,full read,F17 verified real DB metrics
+resources/views/livewire/admin-dashboard.blade.php,file,1,REVIEWED,listing,metrics wiring
+app/Http/Middleware/EnsureSuperAdmin.php,file,1,REVIEWED,full read,hard 403 gate
+tests/Feature/AnalyticsIntegrityPhase11Test.php,file,1,REVIEWED,authored+run,5 tests 6 assertions PASS
+tests/Feature/SuperAdminProvisionAndServicesCatalogTest.php,file,1,REVIEWED,run,4 tests 23 assertions PASS
+tests/Unit/TenantBrandTest.php,file,1,REVIEWED,authored+run,P1-01 fixed 21 tests PASS
+app/Livewire/Auth/VerifyEmail.php,file,1,REVIEWED,full read,P1-06 forceFill fix
+tests/Feature/EmailVerificationSignedLinkTest.php,file,1,REVIEWED,run,2 tests 6 assertions PASS
+tests/Feature/TwoFactorChallengeHttpTest.php,file,1,REVIEWED,updated+run,P3-22 4 tests PASS
+tests/Feature/PublicMarketplaceSeoTest.php,file,1,REVIEWED,run,P2-07 4 tests 33 assertions PASS
+resources/views/welcome.blade.php,file,1,REVIEWED,full read,P2-07 mojibake cleaned
+resources/views/livewire/public-chat-widget.blade.php,file,1,REVIEWED,full read,P2-07 mojibake cleaned
+deploy/deploy.sh,file,1,REVIEWED,full read,P1-07 storage:link no || true
+app/Console/Commands/HostingerDeployCommand.php,file,1,REVIEWED,full read,P1-08 exit-code check
+deploy/production-smoke.sh,file,1,REVIEWED,full read,HTTPS+headers verified
+deploy/backup-docker.sh,file,1,REVIEWED,full read,encrypted+offsite verified
+Dockerfile,file,1,REVIEWED,full read,multi-stage non-root
+docker-compose.yml,file,1,REVIEWED,full read,MySQL8+Redis+healthchecks
+PHASE_14_AUDIT.md,file,1,REVIEWED,authored,release decision NOT APPROVED
+RIWAJ_GRAND_COMPLETE_AUDIT_REPORT.md,file,1,REVIEWED,authored,consolidated report
+RIWAJ_GRAND_REMAINING_GAPS.md,file,1,REVIEWED,authored,gaps list
+RIWAJ_GRAND_TEST_EVIDENCE.md,file,1,REVIEWED,authored,evidence summary

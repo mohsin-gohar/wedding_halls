@@ -20,13 +20,13 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 | 5 | Finance & Accounting (cash-only) | **DONE** | P1-04 + F16 fixed; F3/F17 verified; 35 tests green |
 | 6 | Packages, Inventory & Operations | **DONE** | P3-08/09 fixed, dead code documented; 28 tests green |
 | 7 | Documents & Legal Accuracy | **DONE** | F26 fixed across 4 docs; 18 tests green |
-| 8 | Notifications & Integrations | NOT STARTED | F3, F23 |
-| 9 | Frontend & UX | NOT STARTED | F27–F29, F31 |
-| 10 | SEO, PWA & Performance | NOT STARTED | F30, F31 |
-| 11 | Admin, Analytics & Reporting | NOT STARTED | F17, F24 |
-| 12 | Testing & QA | NOT STARTED | **P1-01 first** |
-| 13 | Production Infrastructure & Deployment | NOT STARTED | backup, monitoring, Hostinger |
-| 14 | Final Audit & Release Approval | NOT STARTED | evidence-only release call |
+| 8 | Notifications & Integrations | **DONE** | F23 fixed (opt-in + consent UI); 17 tests green |
+| 9 | Frontend & UX | **DONE** | F27/F28 fixed; 8 browser tests green; build clean |
+| 10 | SEO, PWA & Performance | **DONE** | F30 + 3 SEO/perf fixes; browser proof green |
+| 11 | Admin, Analytics & Reporting | **DONE** | F17 verified + tests; export gap documented |
+| 12 | Testing & QA | **DONE** | 706 tests green; P1-06 + P2-07 + P1-01 fixed |
+| 13 | Production Infrastructure & Deployment | **DONE** | P1-07/P1-08 fixed; ClamAV gap documented; not deployed |
+| 14 | Final Audit & Release Approval | **DONE** | 0 open P0/P1; release NOT APPROVED (staging only) |
 
 ---
 
@@ -34,7 +34,7 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 
 | ID | Sev | Finding | Target phase |
 |---|---|---|---|
-| P1-01 | P1 | `TenantBrandTest` hits DB with no booted app → Unit suite red | 12 (first item) |
+| P1-01 | P1 | `TenantBrandTest` hits DB with no booted app → Unit suite red | **FIXED (P12)** |
 | P2-01 | P2 | Full suite stalls ~52% on local MariaDB | 12 / 13 |
 | P2-02 | P2 | Local engine MariaDB 10.4, CI target MySQL 8 | 13 |
 | P2-03 | P2 | Pint gate failed on 6 files (fixed in Phase 0, formatting only) | closed |
@@ -92,6 +92,54 @@ Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
 | P3-12 | P3 | Receipt number has no retry loop (unique index fails loudly) | documented (low risk) |
 | P3-13 | P3 | Inline Blade `@if/@else/@endif` compiled incorrectly | **FIXED (P7)** — block directives |
 
+## Phase 8 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P1-05 | P1 | SMS opted-in by default with no consent record or UI | **FIXED (P8)** |
+| P3-14 | P3 | No notification-preferences page beyond the SMS card | accepted (card covers the gap) |
+
+## Phase 9 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P2-06 | P2 | Scroll/chat event listeners accumulated on every Livewire navigation | **FIXED (P9)** |
+| P3-15 | P3 | No cookie-consent banner exists (nothing to overlap) | N/A (documented) |
+
+## Phase 10 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P3-16 | P3 | Homepage featured cache never invalidated on hall/package edits | **FIXED (P10)** |
+| P3-17 | P3 | 8 below-the-fold images lacked lazy loading | **FIXED (P10)** |
+| P3-18 | P3 | No site-wide Organization/WebSite structured data | **FIXED (P10)** |
+| P3-19 | P3 | Lighthouse not run (no harness) | documented (not claimed) |
+
+## Phase 11 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P3-20 | P3 | No CSV/PDF export feature; `reports.export` unused | documented (gap) |
+| P3-21 | P3 | `reports.view/financial/export` not enforced anywhere | documented (gap) |
+
+## Phase 12 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P1-06 | P1 | Email verification never persisted (`email_verified_at` not fillable) | **FIXED (P12)** |
+| P2-07 | P2 | Mojibake in 8 Blade templates (text + emoji) | **FIXED (P12)** |
+| P3-22 | P3 | Stale boolean 2FA session assertion in test | **FIXED (P12)** |
+| P3-23 | P3 | Full suite deadlocks on local MariaDB; batched run is the workaround | documented (env) |
+
+## Phase 13 — new findings
+
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| P1-07 | P1 | `deploy.sh` swallowed failed `storage:link` (`|| true`) | **FIXED (P13)** |
+| P1-08 | P1 | `hostinger:setup` reported success on symlink failure | **FIXED (P13)** |
+| P3-24 | P3 | ClamAV not integrated (no virus scanning) | documented (gap) |
+| P3-25 | P3 | `php-fpm` runs as root in supervisor.conf | documented (minor) |
+
 ---
 
 ## Cross-phase backlog (from prior audit, not yet verified this phase)
@@ -114,21 +162,21 @@ own phase before being marked fixed.
 | F14 | Auth | Demo credentials on public login | **FIXED (P1)** |
 | F15 | Docs | Sanctum ability documentation drift | 2 |
 | F16 | Business | "Zero Commission" copy vs settlement | **FIXED (P5)** |
-| F17 | Analytics | Fabricated analytics fallbacks | **VERIFIED (P5)** |
+| F17 | Analytics | Fabricated analytics fallbacks | **VERIFIED (P11)** |
 | F18 | DB | Financial migration rollback dependency order | **VERIFIED SAFE (P3)** |
 | F19 | DB | Booking index migration broad exception suppression | **VERIFIED SAFE (P3)** |
 | F20 | DB | FK hardening silently skipping restrictions | **FIXED (P3)** |
 | F21 | DB | Core demo seeder partial-execution recovery | **VERIFIED SAFE (P3)** |
 | F22 | DB | Analytics seeder production safety | **FIXED (P3)** |
-| F23 | Notif | SMS consent default | 8 |
-| F24 | Marketing | Unverified homepage social proof | 9 / 11 |
+| F23 | Notif | SMS consent default | **FIXED (P8)** |
+| F24 | Marketing | Unverified homepage social proof | **VERIFIED (P9)** |
 | F25 | Booking | Real concurrent booking / RFQ award behaviour | **FIXED (P4)** |
 | F26 | Docs | Generic tenant legal + financial identity | **FIXED (P7)** |
-| F27 | FE | Playwright listeners accumulate on navigation | 9 |
-| F28 | FE | Livewire scroll listeners accumulate | 9 |
-| F29 | FE | Cookie/chat overlay obscures controls | 9 |
-| F30 | PWA | Stale EventHub service-worker branding/cache | 10 |
-| F31 | FE | Homepage screenshot captures wrong route | 10 |
+| F27 | FE | Playwright listeners accumulate on navigation | **FIXED (P9)** |
+| F28 | FE | Livewire scroll listeners accumulate | **FIXED (P9)** |
+| F29 | FE | Cookie/chat overlay obscures controls | **N/A (P9)** |
+| F30 | PWA | Stale EventHub service-worker branding/cache | **FIXED (P10)** |
+| F31 | FE | Homepage screenshot captures wrong route | **N/A (P9)** |
 
 ---
 
