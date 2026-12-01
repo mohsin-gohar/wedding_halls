@@ -499,7 +499,7 @@
 "tests/Feature/ComprehensiveDashboardCrudAuditTest.php","php","413","INVENTORY ONLY","no","","","","","",""
 "tests/Feature/ConciergeChatbotTest.php","php","224","INVENTORY ONLY","no","","","","","",""
 "tests/Feature/CoordinatorHardeningRegressionTest.php","php","70","INVENTORY ONLY","no","","","","","",""
-"tests/Feature/CrossTenantIsolationRegressionTest.php","php","439","INVENTORY ONLY","no","","","","","",""
+"tests/Feature/CrossTenantIsolationRegressionTest.php","php","439","REVIEWED","FULLY READ","cross-tenant document & financial records access","","","","P1","PHASE_B_AUDIT.md",""
 "tests/Feature/CustomerEventWorkspaceTest.php","php","434","INVENTORY ONLY","no","","","","","",""
 "tests/Feature/CustomerProfileTest.php","php","73","INVENTORY ONLY","no","","","","","",""
 "tests/Feature/CustomerQuotesPortalTest.php","php","330","INVENTORY ONLY","no","","","","","",""

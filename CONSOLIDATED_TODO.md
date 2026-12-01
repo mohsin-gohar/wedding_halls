@@ -1,7 +1,7 @@
 # CONSOLIDATED TODO — Riwaj Grand (15-phase roadmap)
 
 **Updated:** 2026-11-30 · Phase 0 complete
-**Branch:** `audit/riwaj-grand-repair-20261126` · **HEAD:** `da49fc9`
+**Branch:** `audit/riwaj-grand-repair-20261126` · **HEAD:** `80a0f6bc9988834a417d13207e9d2cfa467e72c4`
 **Rule:** one phase at a time; a phase is closed only on evidence.
 
 Legend: `DONE` · `PARTIAL` · `OPEN` · `BLOCKED` · `NOT STARTED`
