@@ -185,8 +185,8 @@ test.describe('Authentication and RBAC', () => {
   });
 
   for (const persona of [
-    { name: 'Super Admin', email: 'admin@riwajgrand.pk', password: 'admin1235', routes: ['/admin', '/dashboard'] },
-    { name: 'Tenant Owner', email: 'owner@riwajgrand.pk', password: 'password', routes: ['/dashboard', '/staff', '/staff/payroll', '/calendar'] },
+    { name: 'Super Admin', email: 'admin@riwajgrand.com', password: 'admin1235', routes: ['/admin', '/dashboard'] },
+    { name: 'Tenant Owner', email: 'owner@riwajgrand.com', password: 'password', routes: ['/dashboard', '/staff', '/staff/payroll', '/calendar'] },
     { name: 'Customer', email: 'customer@example.com', password: 'password', routes: ['/customer/dashboard', '/customer/events'] },
   ]) {
     test(`${persona.name} can login and open authorized dashboards`, async ({ page }) => {

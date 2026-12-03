@@ -184,6 +184,7 @@
                     Phone: {{ $booking->tenant->phone }}
                 @endif
             </div>
+        </div>
         <div class="contract-badge">
             OFFICIAL EVENT CONTRACT<br>
             <span style="font-size: 11px; font-weight: normal; color: #fff;">Ref: #{{ substr($booking->id, 0, 8) }}</span>

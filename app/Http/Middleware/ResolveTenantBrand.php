@@ -30,8 +30,8 @@ class ResolveTenantBrand
         if (config('platform.white_label_enabled', true)) {
             $host = $request->getHost();
 
-            // Get the root domain from config (e.g. riwajgrand.pk)
-            $rootDomain = strtolower(config('platform.root_domain', 'riwajgrand.pk'));
+            // Get the root domain from config (e.g. riwajgrand.com)
+            $rootDomain = strtolower(config('platform.root_domain', 'riwajgrand.com'));
 
             // Validate host: must not be empty, must not be the root domain itself,
             // and must end with the root domain (i.e., be a subdomain)

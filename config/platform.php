@@ -33,12 +33,12 @@ return [
     // White-label vendor websites.
     //
     // Each vendor may publish its own branded microsite on a subdomain of
-    // the platform root domain (e.g. nawabcaterers.riwajgrand.pk/site).
+    // the platform root domain (e.g. nawabcaterers.riwajgrand.com/site).
     // Set WHITE_LABEL_ENABLED=false to serve the standard platform branding
     // everywhere.
     // --------------------------------------------------------------------
     'white_label_enabled' => env('WHITE_LABEL_ENABLED', true),
 
-    'root_domain' => env('ROOT_DOMAIN', 'riwajgrand.pk'),
+    'root_domain' => env('ROOT_DOMAIN', 'riwajgrand.com'),
 
 ];

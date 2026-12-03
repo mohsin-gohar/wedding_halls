@@ -87,6 +87,7 @@
 @if($payment->tenant->phone)
     <div>Ph: {{ $payment->tenant->phone }}</div>
 @endif
+</div>
 
 <div class="divider"></div>
 

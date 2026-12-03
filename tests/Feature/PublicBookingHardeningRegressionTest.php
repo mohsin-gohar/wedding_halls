@@ -36,7 +36,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $tenant = Tenant::create([
             'name' => 'Approved Hardening Tenant '.$suffix,
             'slug' => 'approved-hardening-'.$suffix,
-            'email' => 'approved-'.$suffix.'@riwajgrand.pk',
+            'email' => 'approved-'.$suffix.'@riwajgrand.com',
             'city' => 'Lahore',
             'verification_status' => Tenant::VERIFICATION_STATUS_APPROVED,
             'is_active' => true,
@@ -107,7 +107,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $pendingTenant = Tenant::create([
             'name' => 'Pending Hardening Tenant',
             'slug' => 'pending-hardening',
-            'email' => 'pending@riwajgrand.pk',
+            'email' => 'pending@riwajgrand.com',
             'city' => 'Lahore',
             'verification_status' => 'PENDING',
             'is_active' => true,
@@ -267,7 +267,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $staff = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'Front Desk Member',
-            'email' => 'frontdesk-'.$tenant->id.'@riwajgrand.pk',
+            'email' => 'frontdesk-'.$tenant->id.'@riwajgrand.com',
             'phone' => '+92 300 8880000',
             'role' => 'ROLE_FRONT_DESK',
             'password' => Hash::make('password123'),
@@ -316,7 +316,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $owner = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'Chat Hall Owner',
-            'email' => 'chat-owner-'.$tenant->id.'@riwajgrand.pk',
+            'email' => 'chat-owner-'.$tenant->id.'@riwajgrand.com',
             'phone' => '+92 300 7770000',
             'role' => 'ROLE_TENANT_OWNER',
             'password' => Hash::make('password123'),

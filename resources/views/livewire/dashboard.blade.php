@@ -284,9 +284,11 @@
                         </p>
                     </div>
                 </div>
+                @if($kitchenEnabled ?? config('platform.kitchen_module_enabled'))
                 <a href="{{ route('kitchen.board') }}" class="w-full py-2 rounded-lg bg-[#F8F5EF] dark:bg-[#1f1c18] border border-[#E7E5E4] dark:border-white/10 hover:border-[#C6A15B] text-[#171513] dark:text-[#C6A15B] text-center text-xs font-sans font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5">
                     <span>Chef KOT Board ↗</span>
                 </a>
+                @endif
             </div>
             @endif
 

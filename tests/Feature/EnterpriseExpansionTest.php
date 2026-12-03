@@ -597,16 +597,16 @@ class EnterpriseExpansionTest extends TestCase
         $vendor = $this->cateringVendor();
         $vendor->update(['subdomain' => 'nawabcaterers']);
 
-        $brand = TenantBrand::resolveFromHost('nawabcaterers.riwajgrand.pk', 'riwajgrand.pk');
+        $brand = TenantBrand::resolveFromHost('nawabcaterers.riwajgrand.com', 'riwajgrand.com');
 
         $this->assertNotNull($brand);
         $this->assertSame($vendor->id, $brand->tenant->id);
-        $this->assertStringContainsString('nawabcaterers.riwajgrand.pk', $brand->siteUrl());
+        $this->assertStringContainsString('nawabcaterers.riwajgrand.com', $brand->siteUrl());
 
         // The platform root domain must never resolve to a tenant brand.
-        $this->assertNull(TenantBrand::resolveFromHost('riwajgrand.pk', 'riwajgrand.pk'));
-        $this->assertNull(TenantBrand::resolveFromHost('unknown.riwajgrand.pk', 'riwajgrand.pk'));
-        $this->assertNull(TenantBrand::resolveFromHost('evil.example.com', 'riwajgrand.pk'));
+        $this->assertNull(TenantBrand::resolveFromHost('riwajgrand.com', 'riwajgrand.com'));
+        $this->assertNull(TenantBrand::resolveFromHost('unknown.riwajgrand.com', 'riwajgrand.com'));
+        $this->assertNull(TenantBrand::resolveFromHost('evil.example.com', 'riwajgrand.com'));
     }
 
     public function test_brand_uses_the_tenant_website_settings_overrides(): void

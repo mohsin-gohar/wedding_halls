@@ -58,7 +58,7 @@ class AuthenticationHardeningPhase1Test extends TestCase
 
         $this->get('/login')
             ->assertOk()
-            ->assertDontSee('admin@riwajgrand.pk')
+            ->assertDontSee('admin@riwajgrand.com')
             ->assertDontSee('admin1235')
             ->assertDontSee('customer@example.com');
     }
@@ -69,7 +69,7 @@ class AuthenticationHardeningPhase1Test extends TestCase
 
         $this->get('/login')
             ->assertOk()
-            ->assertSee('admin@riwajgrand.pk');
+            ->assertSee('admin@riwajgrand.com');
     }
 
     public function test_customer_login_page_also_hides_demo_credentials_in_production(): void
@@ -78,7 +78,7 @@ class AuthenticationHardeningPhase1Test extends TestCase
 
         $this->get('/customer/login')
             ->assertOk()
-            ->assertDontSee('admin@riwajgrand.pk');
+            ->assertDontSee('admin@riwajgrand.com');
     }
 
     /* ------------------------------------------------------------------ F11 */

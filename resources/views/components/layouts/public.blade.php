@@ -271,7 +271,7 @@
                     <div class="pt-2 text-xs text-stone-400 space-y-1">
                         <p><strong class="text-white">Headquarters:</strong> Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan</p>
                         <p><strong class="text-white">Direct Phone:</strong> +92 42 35789000 (UAN Helpline)</p>
-                        <p><strong class="text-white">Inquiries:</strong> inquiries@riwajgrand.pk</p>
+                        <p><strong class="text-white">Inquiries:</strong> inquiries@riwajgrand.com</p>
                     </div>
                 </div>
 

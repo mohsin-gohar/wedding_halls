@@ -9,7 +9,7 @@ use App\Services\SubscriptionService;
  * White-label brand resolution for vendor microsites.
  *
  * A vendor can publish their own branded website on their own subdomain
- * (e.g. `nawabcaterers.riwajgrand.pk`). The tenant's own colours, logo and
+ * (e.g. `nawabcaterers.riwajgrand.com`). The tenant's own colours, logo and
  * copy override the platform defaults — without forking the application.
  */
 class TenantBrand
@@ -137,7 +137,7 @@ class TenantBrand
         // route path so the URL cannot point at a non-existent /site endpoint.
         $path = route('public.vendor-site', ['slug' => $this->tenant->slug], false);
         $subdomain = $this->tenant->subdomain;
-        $rootDomain = (string) config('platform.root_domain', 'riwajgrand.pk');
+        $rootDomain = (string) config('platform.root_domain', 'riwajgrand.com');
 
         if ($subdomain) {
             return 'https://'.$subdomain.'.'.$rootDomain.$path;

@@ -130,7 +130,7 @@ class DatabaseSeeder extends Seeder
             'name' => 'Riwaj Grand Hospitality Group',
             'slug' => 'riwaj-grand',
             'subdomain' => 'riwaj-grand',
-            'email' => 'management@riwajgrand.pk',
+            'email' => 'management@riwajgrand.com',
             'phone' => '+92 42 35789000',
             'address' => 'Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan',
             'subscription_plan' => 'ENTERPRISE',
@@ -149,7 +149,7 @@ class DatabaseSeeder extends Seeder
         $adminUser = User::create([
             'tenant_id' => null,
             'name' => 'Sheikh Ahsan (Platform Director)',
-            'email' => 'admin@riwajgrand.pk',
+            'email' => 'admin@riwajgrand.com',
             'phone' => '+92 42 35789000',
             'role' => 'ROLE_SUPER_ADMIN',
             'password' => Hash::make($this->demoPassword('DEMO_ADMIN_PASSWORD', 'admin1235')),
@@ -159,7 +159,7 @@ class DatabaseSeeder extends Seeder
         $ownerUser = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'Chaudhry Tariq (Hall Owner)',
-            'email' => 'owner@riwajgrand.pk',
+            'email' => 'owner@riwajgrand.com',
             'phone' => '+92 300 7654321',
             'role' => 'ROLE_TENANT_OWNER',
             'password' => Hash::make($this->demoPassword()),
@@ -179,7 +179,7 @@ class DatabaseSeeder extends Seeder
         $frontDeskUser = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'Usman Tariq (Front Desk)',
-            'email' => 'reception@riwajgrand.pk',
+            'email' => 'reception@riwajgrand.com',
             'phone' => '+92 321 4455667',
             'role' => 'ROLE_FRONT_DESK',
             'password' => Hash::make($this->demoPassword()),
@@ -189,7 +189,7 @@ class DatabaseSeeder extends Seeder
         $chefUser = User::create([
             'tenant_id' => $tenant->id,
             'name' => 'Ustad Niaz Bawarchi (Head Chef)',
-            'email' => 'chef@riwajgrand.pk',
+            'email' => 'chef@riwajgrand.com',
             'phone' => '+92 333 9988776',
             'role' => 'ROLE_CHEF',
             'password' => Hash::make($this->demoPassword()),
@@ -205,7 +205,7 @@ class DatabaseSeeder extends Seeder
             'area' => 'Gulberg III / Cantt',
             'address' => 'Main Boulevard, Gulberg III, Lahore',
             'phone' => '+92 42 35789000',
-            'email' => 'info@riwajgrand.pk',
+            'email' => 'info@riwajgrand.com',
             'description' => 'Flagship 5-star wedding banqueting complex with state-of-the-art climate control and dedicated parking.',
             'is_active' => true,
         ]);
