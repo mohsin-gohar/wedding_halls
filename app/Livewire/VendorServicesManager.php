@@ -8,6 +8,7 @@ use App\Support\PermissionMatrix;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -176,15 +177,52 @@ class VendorServicesManager extends Component
             abort(403);
         }
 
-        $this->validate([
-            'serviceName' => ['required', 'string', 'min:3', 'max:150'],
-            'serviceDescription' => ['nullable', 'string', 'max:2000'],
-            'pricingType' => ['required', Rule::in(['FIXED', 'PER_HEAD', 'HOURLY', 'DAY', 'PROJECT', 'CONSULT'])],
-            'priceFrom' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'priceTo' => ['nullable', 'numeric', 'min:0', 'max:9999999999.99'],
-            'serviceUnit' => ['required', 'string', 'max:60'],
-            'vendorCategoryId' => ['nullable', 'integer', Rule::exists('vendor_categories', 'id')->where('is_active', true)],
-        ]);
+        try {
+            $this->validate([
+                'serviceName' => ['required', 'string', 'min:3', 'max:150'],
+                'serviceDescription' => ['nullable', 'string', 'max:2000'],
+                'pricingType' => ['required', Rule::in(['FIXED', 'PER_HEAD', 'HOURLY', 'DAY', 'PROJECT', 'CONSULT'])],
+                'priceFrom' => [function ($attribute, $value, $fail) {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    $num = $value;
+                    if (is_string($num)) {
+                        $num = trim($num);
+                        if ($num === '') {
+                            return;
+                        }
+                    }
+                    if (! is_numeric($num) || ! is_finite((float) $num)) {
+                        $fail('The :attribute must be a finite number.');
+                    }
+                }],
+                'priceTo' => [function ($attribute, $value, $fail) {
+                    if ($value === null || $value === '') {
+                        return;
+                    }
+                    $num = $value;
+                    if (is_string($num)) {
+                        $num = trim($num);
+                        if ($num === '') {
+                            return;
+                        }
+                    }
+                    if (! is_numeric($num) || ! is_finite((float) $num)) {
+                        $fail('The :attribute must be a finite number.');
+                    }
+                }],
+                'serviceUnit' => ['required', 'string', 'max:60'],
+                'vendorCategoryId' => ['nullable', 'integer', Rule::exists('vendor_categories', 'id')->where('is_active', true)],
+            ]);
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $field => $messages) {
+                foreach ($messages as $message) {
+                    $this->addError($field, $message);
+                }
+            }
+            return;
+        }
 
         $normalizedName = trim($this->serviceName);
 

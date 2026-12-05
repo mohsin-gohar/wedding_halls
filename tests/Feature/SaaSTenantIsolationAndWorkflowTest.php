@@ -41,10 +41,11 @@ class SaaSTenantIsolationAndWorkflowTest extends TestCase
         $this->assertTrue($pendingTenant->isPending());
         $this->assertFalse($pendingTenant->isApproved());
 
-        // 2. Super admin logs in
+        // 2. Super admin logs in (unique email — the default admin@riwajgrand.com
+        //    already exists in the database seeder and must not collide).
         $admin = User::create([
             'name' => 'Super Administrator',
-            'email' => 'admin@riwajgrand.com',
+            'email' => 'superadmin.saa@riwajgrand.com',
             'phone' => '+92 300 8888888',
             'role' => 'ROLE_SUPER_ADMIN',
             'password' => Hash::make('password123'),

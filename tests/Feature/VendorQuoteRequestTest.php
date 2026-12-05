@@ -134,9 +134,13 @@ class VendorQuoteRequestTest extends TestCase
             ->assertSet('submitted', true);
 
         $rfq = RFQ::query()->where('client_id', $customer->id)->firstOrFail();
-        // Model a category-wide request whose access is controlled by explicit
-        // tenant targets rather than a single owning vendor.
-        $rfq->update(['tenant_id' => null]);
+        // tenant_id is NOT NULL, so model a category-wide request whose access
+        // is controlled by explicit tenant targets (not ownership) by assigning
+        // ownership to a third vendor and targeting only the intended vendor.
+        $thirdVendor = $this->marketplaceVendor('decoration');
+        $rfq->update(['tenant_id' => $thirdVendor->id]);
+        RfqTarget::query()->where('rfq_id', $rfq->id)->delete();
+        RfqTarget::create(['rfq_id' => $rfq->id, 'tenant_id' => $targetVendor->id]);
         $targetOwner = User::factory()->create([
             'tenant_id' => $targetVendor->id,
             'role' => 'ROLE_TENANT_OWNER',
