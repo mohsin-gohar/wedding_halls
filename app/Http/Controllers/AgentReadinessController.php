@@ -140,7 +140,7 @@ class AgentReadinessController extends Controller
             'documentationUrl' => $base.'/llms.txt',
             'transport' => [
                 'type' => 'streamable-http',
-                'endpoint' => $base.'/mcp',
+                'endpoint' => '/mcp',
             ],
             'capabilities' => [
                 'tools' => new \stdClass(),
@@ -162,7 +162,7 @@ class AgentReadinessController extends Controller
     /**
      * Minimal stateless, read-only Streamable HTTP MCP endpoint.
      */
-    public function mcp(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
+    public function mcp(Request $request): \Symfony\Component\HttpFoundation\Response
     {
         $payload = $request->json()->all();
 
