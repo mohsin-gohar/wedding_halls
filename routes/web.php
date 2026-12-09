@@ -126,9 +126,16 @@ Route::get('/.well-known/mcp/server-card.json', [\App\Http\Controllers\AgentRead
     ->middleware('throttle:public-pages')
     ->name('agent.mcp-card');
 
-Route::options('/mcp', function () {
+Route::options('/mcp', function (Request $request) {
+    $origin = trim((string) $request->header('Origin'));
+    $sameOrigin = rtrim($request->getSchemeAndHttpHost(), '/');
+
+    if ($origin !== '' && ! hash_equals(strtolower($sameOrigin), strtolower($origin))) {
+        return response('', 403);
+    }
+
     return response('', 204, [
-        'Access-Control-Allow-Origin' => '*',
+        'Access-Control-Allow-Origin' => $sameOrigin,
         'Access-Control-Allow-Methods' => 'POST, OPTIONS',
         'Access-Control-Allow-Headers' => 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version',
         'Access-Control-Max-Age' => '86400',
