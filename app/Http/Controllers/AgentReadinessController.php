@@ -164,6 +164,25 @@ class AgentReadinessController extends Controller
      */
     public function mcp(Request $request): \Symfony\Component\HttpFoundation\Response
     {
+        $contentType = strtolower((string) $request->header('Content-Type'));
+        $accept = strtolower((string) $request->header('Accept'));
+
+        if (! str_contains($contentType, 'application/json')) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => ['code' => -32600, 'message' => 'Content-Type must be application/json.'],
+            ], 415, ['Access-Control-Allow-Origin' => '*']);
+        }
+
+        if (! str_contains($accept, 'application/json') || ! str_contains($accept, 'text/event-stream')) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => null,
+                'error' => ['code' => -32600, 'message' => 'Accept must allow application/json and text/event-stream.'],
+            ], 406, ['Access-Control-Allow-Origin' => '*']);
+        }
+
         $payload = $request->json()->all();
 
         if (! is_array($payload) || ($payload['jsonrpc'] ?? null) !== '2.0') {
@@ -177,10 +196,24 @@ class AgentReadinessController extends Controller
         $method = $payload['method'] ?? null;
         $id = $payload['id'] ?? null;
         $params = is_array($payload['params'] ?? null) ? $payload['params'] : [];
+        $protocolVersion = $method === 'initialize'
+            ? null
+            : (string) $request->header('MCP-Protocol-Version', '2025-03-26');
+
+        if ($protocolVersion !== null && ! in_array($protocolVersion, ['2025-06-18', '2025-03-26'], true)) {
+            return response()->json([
+                'jsonrpc' => '2.0',
+                'id' => $id,
+                'error' => ['code' => -32600, 'message' => 'Unsupported MCP-Protocol-Version.'],
+            ], 400, ['Access-Control-Allow-Origin' => '*']);
+        }
 
         // JSON-RPC notifications do not receive a response body.
         if (is_string($method) && str_starts_with($method, 'notifications/')) {
-            return response('', 202, ['Access-Control-Allow-Origin' => '*']);
+            return response('', 202, [
+                'Access-Control-Allow-Origin' => '*',
+                'MCP-Protocol-Version' => $protocolVersion ?? '2025-06-18',
+            ]);
         }
 
         if (! is_string($method) || ! array_key_exists('id', $payload)) {
@@ -207,7 +240,7 @@ class AgentReadinessController extends Controller
                     'version' => '1.0.0',
                 ],
                 'instructions' => 'Read-only public discovery. Never use this server to attempt account access, booking mutations or payment operations.',
-            ]);
+            ], $protocolVersion);
         }
 
         if ($method === 'ping') {
@@ -217,7 +250,7 @@ class AgentReadinessController extends Controller
         if ($method === 'tools/list') {
             return $this->mcpResult($id, [
                 'tools' => $this->toolDefinitions(),
-            ]);
+            ], $protocolVersion);
         }
 
         if ($method === 'tools/call') {
@@ -231,7 +264,7 @@ class AgentReadinessController extends Controller
                         'text' => json_encode($this->businessInformation(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                     ]],
                     'isError' => false,
-                ]);
+                ], $protocolVersion);
             }
 
             if ($toolName === 'search_public_venues') {
@@ -243,7 +276,7 @@ class AgentReadinessController extends Controller
                         'text' => json_encode($results, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
                     ]],
                     'isError' => false,
-                ]);
+                ], $protocolVersion);
             }
 
             return $this->mcpResult($id, [
@@ -252,7 +285,7 @@ class AgentReadinessController extends Controller
                     'text' => 'Unknown tool. Available tools: get_business_information, search_public_venues.',
                 ]],
                 'isError' => true,
-            ]);
+            ], $protocolVersion);
         }
 
         return response()->json([
@@ -368,6 +401,7 @@ class AgentReadinessController extends Controller
             'result' => $result,
         ], 200, [
             'Access-Control-Allow-Origin' => '*',
+            'MCP-Protocol-Version' => $protocolVersion ?? '2025-06-18',
             'Cache-Control' => 'no-store',
         ]);
     }
