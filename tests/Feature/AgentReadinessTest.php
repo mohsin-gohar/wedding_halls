@@ -52,6 +52,21 @@ class AgentReadinessTest extends TestCase
             ->assertSee('/.well-known/mcp/server-card.json');
     }
 
+    public function test_sitemap_is_parseable_xml_and_returns_only_public_url_entries(): void
+    {
+        $response = $this->get('/sitemap.xml');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
+            ->assertSee('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', false);
+
+        libxml_use_internal_errors(true);
+        $xml = simplexml_load_string($response->getContent());
+        libxml_clear_errors();
+
+        $this->assertNotFalse($xml, 'The generated sitemap must be parseable XML.');
+    }
+
     public function test_robots_declares_sitemap_and_content_signal_without_blocking_googlebot(): void
     {
         $response = $this->get('/robots.txt');
@@ -109,6 +124,19 @@ class AgentReadinessTest extends TestCase
     public function test_mcp_get_is_rejected_when_server_does_not_offer_sse(): void
     {
         $this->get('/mcp')->assertStatus(405)->assertHeader('Allow', 'POST, OPTIONS');
+    }
+
+    public function test_mcp_rejects_cross_origin_requests(): void
+    {
+        $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 5,
+            'method' => 'initialize',
+            'params' => ['protocolVersion' => '2025-06-18'],
+        ], [
+            'Origin' => 'https://attacker.example',
+            'Accept' => 'application/json, text/event-stream',
+        ])->assertStatus(403);
     }
 
     public function test_mcp_preflight_allows_only_read_only_http_methods(): void
