@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Models\\Hall;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
-use Illuminate\\Http\\Response;
+use App\Models\Hall;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class AgentReadinessController extends Controller
 {
@@ -143,7 +143,7 @@ class AgentReadinessController extends Controller
                 'endpoint' => $base.'/mcp',
             ],
             'capabilities' => [
-                'tools' => new \\stdClass(),
+                'tools' => new \stdClass(),
             ],
             'authentication' => [
                 'required' => false,
@@ -162,7 +162,7 @@ class AgentReadinessController extends Controller
     /**
      * Minimal stateless, read-only Streamable HTTP MCP endpoint.
      */
-    public function mcp(Request $request): JsonResponse|Response
+    public function mcp(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
     {
         $payload = $request->json()->all();
 
@@ -200,7 +200,7 @@ class AgentReadinessController extends Controller
 
             return $this->mcpResult($id, [
                 'protocolVersion' => $protocolVersion,
-                'capabilities' => ['tools' => new \\stdClass()],
+                'capabilities' => ['tools' => new \stdClass()],
                 'serverInfo' => [
                     'name' => 'riwaj-grand-public',
                     'title' => 'Riwaj Grand Public Discovery',
@@ -211,7 +211,7 @@ class AgentReadinessController extends Controller
         }
 
         if ($method === 'ping') {
-            return $this->mcpResult($id, new \\stdClass());
+            return $this->mcpResult($id, new \stdClass());
         }
 
         if ($method === 'tools/list') {
@@ -338,7 +338,7 @@ class AgentReadinessController extends Controller
                 'description' => 'Returns public business identity, contact details and important public page URLs.',
                 'inputSchema' => [
                     'type' => 'object',
-                    'properties' => new \\stdClass(),
+                    'properties' => new \stdClass(),
                 ],
                 'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
             ],
@@ -360,7 +360,7 @@ class AgentReadinessController extends Controller
         ];
     }
 
-    private function mcpResult(string|int|null $id, array|\\stdClass $result): JsonResponse
+    private function mcpResult(string|int|null $id, array|\stdClass $result): JsonResponse
     {
         return response()->json([
             'jsonrpc' => '2.0',
@@ -374,6 +374,6 @@ class AgentReadinessController extends Controller
 
     private function homepageLinkHeader(): string
     {
-        return '<'.url('/llms.txt').'>; rel="describedby"; type="text/plain", <'.url('/').'>; rel="alternate"; type="text/markdown";
+        return '<'.url('/llms.txt').'>; rel="describedby"; type="text/plain", <'.url('/').'>; rel="alternate"; type="text/markdown"';
     }
 }
