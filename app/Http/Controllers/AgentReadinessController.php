@@ -239,7 +239,7 @@ class AgentReadinessController extends Controller
 
             return $this->mcpResult($id, [
                 'protocolVersion' => $protocolVersion,
-                'capabilities' => ['tools' => new \stdClass()],
+                'capabilities' => ['tools' => new \stdClass],
                 'serverInfo' => [
                     'name' => 'mohsin-gohar/riwaj-grand-public',
                     'title' => 'Riwaj Grand Public Discovery',
@@ -250,7 +250,7 @@ class AgentReadinessController extends Controller
         }
 
         if ($method === 'ping') {
-            return $this->mcpResult($id, new \stdClass(), $protocolVersion);
+            return $this->mcpResult($id, new \stdClass, $protocolVersion);
         }
 
         if ($method === 'tools/list') {
@@ -377,7 +377,7 @@ class AgentReadinessController extends Controller
                 'description' => 'Returns public business identity, contact details and important public page URLs.',
                 'inputSchema' => [
                     'type' => 'object',
-                    'properties' => new \stdClass(),
+                    'properties' => new \stdClass,
                 ],
                 'annotations' => ['readOnlyHint' => true, 'destructiveHint' => false],
             ],
