@@ -125,6 +125,10 @@ Route::get('/.well-known/mcp/server-card.json', [\App\Http\Controllers\AgentRead
     ->middleware('throttle:public-pages')
     ->name('agent.mcp-card');
 
+Route::get('/mcp/server-card', [\App\Http\Controllers\AgentReadinessController::class, 'serverCard'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.mcp-card.recommended');
+
 Route::options('/mcp', function (\Illuminate\Http\Request $request) {
     $origin = trim((string) $request->header('Origin'));
     $sameOrigin = rtrim($request->getSchemeAndHttpHost(), '/');
