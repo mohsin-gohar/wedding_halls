@@ -110,10 +110,15 @@ class AgentReadinessTest extends TestCase
         $response->assertOk()
             ->assertHeader('Content-Type', 'application/json')
             ->assertHeader('Access-Control-Allow-Origin', '*')
-            ->assertJsonPath('serverInfo.name', 'riwaj-grand-public')
-            ->assertJsonPath('transport.type', 'streamable-http')
-            ->assertJsonPath('transport.endpoint', '/mcp')
-            ->assertJsonPath('authentication.required', false);
+            ->assertJsonPath('name', 'mohsin-gohar/riwaj-grand-public')
+            ->assertJsonPath('version', '1.0.0')
+            ->assertJsonPath('remotes.0.type', 'streamable-http')
+            ->assertJsonPath('remotes.0.url', url('/mcp'))
+            ->assertJsonPath('remotes.0.supportedProtocolVersions.0', '2025-06-18');
+
+        $this->get('/mcp/server-card')
+            ->assertOk()
+            ->assertJsonPath('name', 'mohsin-gohar/riwaj-grand-public');
     }
 
     public function test_mcp_supports_initialize_tools_list_and_business_information(): void
@@ -125,7 +130,7 @@ class AgentReadinessTest extends TestCase
             'params' => ['protocolVersion' => '2025-06-18'],
         ], ['Accept' => 'application/json, text/event-stream'])->assertOk()
             ->assertJsonPath('result.protocolVersion', '2025-06-18')
-            ->assertJsonPath('result.serverInfo.name', 'riwaj-grand-public');
+            ->assertJsonPath('result.serverInfo.name', 'mohsin-gohar/riwaj-grand-public');
 
         $this->postJson('/mcp', [
             'jsonrpc' => '2.0',
