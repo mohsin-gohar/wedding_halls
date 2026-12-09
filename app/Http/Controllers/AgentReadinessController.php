@@ -102,8 +102,8 @@ class AgentReadinessController extends Controller
             '## Machine-readable discovery',
             "- XML sitemap: {$base}/sitemap.xml",
             "- Robots policy: {$base}/robots.txt",
-            "- JSON-LD: homepage and public venue detail pages",
-            "- WebMCP: browser tools are registered when the browser exposes the experimental WebMCP API",
+            '- JSON-LD: homepage and public venue detail pages',
+            '- WebMCP: browser tools are registered when the browser exposes the experimental WebMCP API',
             "- MCP Server Card (recommended): {$base}/mcp/server-card",
             "- Legacy Server Card alias: {$base}/.well-known/mcp/server-card.json",
             "- Read-only MCP HTTP endpoint: {$base}/mcp",
@@ -222,7 +222,7 @@ class AgentReadinessController extends Controller
             ]);
         }
 
-        if (!is_string($method) || ! array_key_exists('id', $payload)) {
+        if (!is_string($method) || !array_key_exists('id', $payload)) {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => $id,
