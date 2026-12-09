@@ -393,7 +393,7 @@ class AgentReadinessController extends Controller
         ];
     }
 
-    private function mcpResult(string|int|null $id, array|\stdClass $result): JsonResponse
+    private function mcpResult(string|int|null $id, array|\stdClass $result, ?string $protocolVersion = '2025-06-18'): JsonResponse
     {
         return response()->json([
             'jsonrpc' => '2.0',
