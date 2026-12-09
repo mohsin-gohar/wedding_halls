@@ -84,7 +84,11 @@ use Illuminate\Support\Str;
 |--------------------------------------------------------------------------
 */
 // Cinematic Homepage (Cached with automatic fallback)
-Route::get('/', function () {
+Route::get('/', function (Request $request) {
+    if (str_contains(strtolower((string) $request->header('Accept')), 'text/markdown')) {
+        return app(\\App\\Http\\Controllers\\AgentReadinessController::class)->homeMarkdown($request);
+    }
+
     [$halls, $packages] = Cache::remember('home.featured.v3', 120, function () {
         $featuredHalls = Hall::with(['venue', 'tenant'])
             ->publicVisible()
@@ -105,8 +109,35 @@ Route::get('/', function () {
         return [$featuredHalls, $featuredPackages];
     });
 
-    return view('welcome', compact('halls', 'packages'));
+    $response = response()->view('welcome', compact('halls', 'packages'));
+    $response->headers->set('Link', '<'.url('/llms.txt').'>; rel="describedby"; type="text/plain", <'.url('/').'>; rel="alternate"; type="text/markdown"');
+    $response->headers->set('Vary', 'Accept');
+
+    return $response;
 })->middleware('throttle:public-pages')->name('home');
+
+// Public machine-readable discovery endpoints. The MCP tools are deliberately
+// read-only and expose only public business information and public venue listings.
+Route::get('/llms.txt', [\\App\\Http\\Controllers\\AgentReadinessController::class, 'llms'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.llms');
+
+Route::get('/.well-known/mcp/server-card.json', [\\App\\Http\\Controllers\\AgentReadinessController::class, 'serverCard'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.mcp-card');
+
+Route::options('/mcp', function () {
+    return response('', 204, [
+        'Access-Control-Allow-Origin' => '*',
+        'Access-Control-Allow-Methods' => 'POST, OPTIONS',
+        'Access-Control-Allow-Headers' => 'Content-Type, Accept, Mcp-Session-Id, Mcp-Protocol-Version',
+        'Access-Control-Max-Age' => '86400',
+    ]);
+});
+
+Route::post('/mcp', [\\App\\Http\\Controllers\\AgentReadinessController::class, 'mcp'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.mcp');
 
 // Dynamic robots.txt so the sitemap URL follows APP_URL/config instead of a
 // hardcoded production hostname.
@@ -114,6 +145,7 @@ Route::get('/robots.txt', function () {
     $lines = [
         'User-agent: *',
         'Allow: /',
+        'Content-Signal: search=yes, ai-train=no',
         'Disallow: /admin',
         'Disallow: /dashboard',
         'Disallow: /vendor/dashboard',
