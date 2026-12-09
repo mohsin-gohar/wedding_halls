@@ -106,6 +106,7 @@ class AgentReadinessController extends Controller
             "- WebMCP: browser tools are registered when the browser exposes the experimental WebMCP API",
             "- MCP Server Card (recommended): {$base}/mcp/server-card",
             "- Legacy Server Card alias: {$base}/.well-known/mcp/server-card.json",
+            "- Read-only MCP HTTP endpoint: {$base}/mcp",
             '',
             '## Crawl guidance',
             '- Prefer public pages listed in the sitemap.',
@@ -144,7 +145,14 @@ class AgentReadinessController extends Controller
             ]],
         ];
 
+        $requestedType = strtolower((string) $request->header('Accept'));
+        $contentType = str_contains($requestedType, 'application/mcp-server-card+json')
+            ? 'application/mcp-server-card+json'
+            : 'application/json';
+
         $response = response()->json($card, 200, [
+            'Content-Type' => $contentType,
+            'Vary' => 'Accept',
             'Access-Control-Allow-Origin' => '*',
             'Access-Control-Allow-Methods' => 'GET',
             'Access-Control-Allow-Headers' => 'Content-Type, If-None-Match',
