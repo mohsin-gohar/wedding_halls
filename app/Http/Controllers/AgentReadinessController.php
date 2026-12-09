@@ -244,7 +244,7 @@ class AgentReadinessController extends Controller
         }
 
         if ($method === 'ping') {
-            return $this->mcpResult($id, new \stdClass());
+            return $this->mcpResult($id, new \stdClass(), $protocolVersion);
         }
 
         if ($method === 'tools/list') {
