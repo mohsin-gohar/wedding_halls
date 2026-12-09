@@ -104,8 +104,8 @@ class AgentReadinessController extends Controller
             "- Robots policy: {$base}/robots.txt",
             "- JSON-LD: homepage and public venue detail pages",
             "- WebMCP: browser tools are registered when the browser exposes the experimental WebMCP API",
-            "- MCP Server Card: {$base}/.well-known/mcp/server-card.json",
-            "- Read-only MCP HTTP endpoint: {$base}/mcp",
+            "- MCP Server Card (recommended): {$base}/mcp/server-card",
+            "- Legacy Server Card alias: {$base}/.well-known/mcp/server-card.json",
             '',
             '## Crawl guidance',
             '- Prefer public pages listed in the sitemap.',
@@ -121,9 +121,9 @@ class AgentReadinessController extends Controller
     }
 
     /**
-     * MCP Server Card discovery document (SEP-1649 / successor draft format).
+     * MCP Server Card discovery document (current SEP-2127 extension schema).
      */
-    public function serverCard(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
+    public function serverCard(Request $request): \Symfony\Component\HttpFoundation\Response
     {
         $base = rtrim(url('/'), '/');
         $card = [
