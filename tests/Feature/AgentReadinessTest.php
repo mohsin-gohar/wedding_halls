@@ -91,6 +91,10 @@ class AgentReadinessTest extends TestCase
         libxml_clear_errors();
 
         $this->assertNotFalse($xml, 'The generated sitemap must be parseable XML.');
+
+        $response->assertSee(route('public.policies.terms'), false)
+            ->assertSee(route('public.policies.privacy'), false)
+            ->assertSee(route('public.policies.cancellation'), false);
     }
 
     public function test_robots_declares_sitemap_and_content_signal_without_blocking_googlebot(): void
