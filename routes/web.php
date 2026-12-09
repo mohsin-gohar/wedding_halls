@@ -135,6 +135,10 @@ Route::options('/mcp', function () {
     ]);
 });
 
+Route::get('/mcp', function () {
+    return response('', 405, ['Allow' => 'POST, OPTIONS']);
+});
+
 Route::post('/mcp', [\App\Http\Controllers\AgentReadinessController::class, 'mcp'])
     ->middleware('throttle:public-pages')
     ->name('agent.mcp');
