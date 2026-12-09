@@ -84,7 +84,7 @@ class AgentReadinessTest extends TestCase
             'id' => 1,
             'method' => 'initialize',
             'params' => ['protocolVersion' => '2025-06-18'],
-        ])->assertOk()
+        ], ['Accept' => 'application/json, text/event-stream'])->assertOk()
             ->assertJsonPath('result.protocolVersion', '2025-06-18')
             ->assertJsonPath('result.serverInfo.name', 'riwaj-grand-public');
 
@@ -92,7 +92,7 @@ class AgentReadinessTest extends TestCase
             'jsonrpc' => '2.0',
             'id' => 2,
             'method' => 'tools/list',
-        ])->assertOk()
+        ], ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2025-06-18'])->assertOk()
             ->assertJsonPath('result.tools.0.name', 'get_business_information')
             ->assertJsonPath('result.tools.1.name', 'search_public_venues');
 
@@ -101,9 +101,14 @@ class AgentReadinessTest extends TestCase
             'id' => 3,
             'method' => 'tools/call',
             'params' => ['name' => 'get_business_information', 'arguments' => (object) []],
-        ])->assertOk()
+        ], ['Accept' => 'application/json, text/event-stream', 'MCP-Protocol-Version' => '2025-06-18'])->assertOk()
             ->assertJsonPath('result.isError', false)
             ->assertSee('+92 42 35789000');
+    }
+
+    public function test_mcp_get_is_rejected_when_server_does_not_offer_sse(): void
+    {
+        $this->get('/mcp')->assertStatus(405)->assertHeader('Allow', 'POST, OPTIONS');
     }
 
     public function test_mcp_preflight_allows_only_read_only_http_methods(): void
