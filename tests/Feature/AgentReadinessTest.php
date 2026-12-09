@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class AgentReadinessTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_homepage_exposes_json_ld_machine_readable_contact_and_link_headers(): void
+    {
+        $response = $this->get('/');
+
+        $response->assertOk()
+            ->assertHeader('Vary', 'Accept')
+            ->assertHeader('Link');
+
+        $response->assertSee('application/ld+json', false)
+            ->assertSee('"@type":"Organization"', false)
+            ->assertSee('"@type":"WebSite"', false)
+            ->assertSee('"@type":"WebPage"', false)
+            ->assertSee('"@type":"Service"', false)
+            ->assertSee('tel:+924235789000', false)
+            ->assertSee('mailto:inquiries@riwajgrand.com', false);
+    }
+
+    public function test_homepage_negotiates_markdown_when_requested(): void
+    {
+        $response = $this->get('/', ['Accept' => 'text/markdown']);
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'text/markdown; charset=UTF-8')
+            ->assertHeader('Vary', 'Accept')
+            ->assertSee('# Riwaj Grand')
+            ->assertSee('/venues')
+            ->assertSee('/policies/privacy');
+    }
+
+    public function test_llms_txt_summarizes_public_pages_and_agent_endpoints(): void
+    {
+        $response = $this->get('/llms.txt');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertSee('# Riwaj Grand')
+            ->assertSee('/about')
+            ->assertSee('/contact')
+            ->assertSee('/policies/terms')
+            ->assertSee('/sitemap.xml')
+            ->assertSee('/.well-known/mcp/server-card.json');
+    }
+
+    public function test_robots_declares_sitemap_and_content_signal_without_blocking_googlebot(): void
+    {
+        $response = $this->get('/robots.txt');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->assertSee('User-agent: *', false)
+            ->assertSee('Content-Signal: search=yes, ai-train=no', false)
+            ->assertSee('Sitemap: '.url('/sitemap.xml'), false)
+            ->assertDontSee("User-agent: Googlebot\nDisallow: /", false);
+    }
+
+    public function test_mcp_server_card_advertises_the_read_only_public_endpoint(): void
+    {
+        $response = $this->get('/.well-known/mcp/server-card.json');
+
+        $response->assertOk()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertHeader('Access-Control-Allow-Origin', '*')
+            ->assertJsonPath('serverInfo.name', 'riwaj-grand-public')
+            ->assertJsonPath('transport.type', 'streamable-http')
+            ->assertJsonPath('transport.endpoint', '/mcp')
+            ->assertJsonPath('authentication.required', false);
+    }
+
+    public function test_mcp_supports_initialize_tools_list_and_business_information(): void
+    {
+        $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'initialize',
+            'params' => ['protocolVersion' => '2025-06-18'],
+        ])->assertOk()
+            ->assertJsonPath('result.protocolVersion', '2025-06-18')
+            ->assertJsonPath('result.serverInfo.name', 'riwaj-grand-public');
+
+        $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 2,
+            'method' => 'tools/list',
+        ])->assertOk()
+            ->assertJsonPath('result.tools.0.name', 'get_business_information')
+            ->assertJsonPath('result.tools.1.name', 'search_public_venues');
+
+        $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 3,
+            'method' => 'tools/call',
+            'params' => ['name' => 'get_business_information', 'arguments' => (object) []],
+        ])->assertOk()
+            ->assertJsonPath('result.isError', false)
+            ->assertSee('+92 42 35789000');
+    }
+
+    public function test_mcp_preflight_allows_only_read_only_http_methods(): void
+    {
+        $this->call('OPTIONS', '/mcp')
+            ->assertNoContent()
+            ->assertHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    }
+}
