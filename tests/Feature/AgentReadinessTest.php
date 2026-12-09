@@ -17,13 +17,37 @@ class AgentReadinessTest extends TestCase
             ->assertHeader('Vary', 'Accept')
             ->assertHeader('Link');
 
-        $response->assertSee('application/ld+json', false)
+        $response->assertSee('<title>Riwaj Grand', false)
+            ->assertSee('<meta name="description"', false)
+            ->assertSee('<link rel="canonical"', false)
+            ->assertSee(route('public.about'), false)
+            ->assertSee(route('public.contact'), false)
+            ->assertSee(route('public.policies.terms'), false)
+            ->assertSee('document.modelContext', false)
+            ->assertSee('registerTool', false)
+            ->assertSee('application/ld+json', false)
             ->assertSee('"@type":"Organization"', false)
             ->assertSee('"@type":"WebSite"', false)
             ->assertSee('"@type":"WebPage"', false)
             ->assertSee('"@type":"Service"', false)
             ->assertSee('tel:+924235789000', false)
             ->assertSee('mailto:inquiries@riwajgrand.com', false);
+    }
+
+    public function test_json_ld_same_as_is_only_emitted_for_configured_verified_profiles(): void
+    {
+        config()->set('riwaj.same_as', []);
+
+        $withoutProfiles = $this->get('/')->assertOk();
+        $withoutProfiles->assertDontSee('"sameAs"', false);
+
+        config()->set('riwaj.same_as', [
+            'https://www.facebook.com/riwaj-grand-official',
+            'https://www.instagram.com/riwajgrandofficial',
+        ]);
+
+        $withProfiles = $this->get('/')->assertOk();
+        $withProfiles->assertSee('"sameAs":["https://www.facebook.com/riwaj-grand-official","https://www.instagram.com/riwajgrandofficial"]', false);
     }
 
     public function test_homepage_negotiates_markdown_when_requested(): void
