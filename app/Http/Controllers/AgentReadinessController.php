@@ -43,7 +43,7 @@ class AgentReadinessController extends Controller
             '## Contact',
             '- Headquarters: '.($contact['address'] ?? 'Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan'),
             '- Phone: '.($contact['telephone'] ?? '+92 42 35789000'),
-            ...(!empty($contact['email']) ? ['- Email: '.$contact['email']] : []),
+            ...(! empty($contact['email']) ? ['- Email: '.$contact['email']] : []),
             '',
             '## Discovery',
             "- Sitemap: {$base}/sitemap.xml",
@@ -97,7 +97,7 @@ class AgentReadinessController extends Controller
             '- Business: Riwaj Grand',
             '- Headquarters: '.($contact['address'] ?? 'Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan'),
             '- Telephone: '.($contact['telephone'] ?? '+92 42 35789000'),
-            ...(!empty($contact['email']) ? ['- Email: '.$contact['email']] : []),
+            ...(! empty($contact['email']) ? ['- Email: '.$contact['email']] : []),
             '',
             '## Machine-readable discovery',
             "- XML sitemap: {$base}/sitemap.xml",
@@ -173,7 +173,7 @@ class AgentReadinessController extends Controller
         $contentType = strtolower((string) $request->header('Content-Type'));
         $accept = strtolower((string) $request->header('Accept'));
 
-        if (!str_contains($contentType, 'application/json')) {
+        if (! str_contains($contentType, 'application/json')) {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => null,
@@ -181,7 +181,7 @@ class AgentReadinessController extends Controller
             ], 415, ['Access-Control-Allow-Origin' => '*']);
         }
 
-        if (!str_contains($accept, 'application/json') || !str_contains($accept, 'text/event-stream')) {
+        if (! str_contains($accept, 'application/json') || ! str_contains($accept, 'text/event-stream')) {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => null,
@@ -191,7 +191,7 @@ class AgentReadinessController extends Controller
 
         $payload = $request->json()->all();
 
-        if (!is_array($payload) || ($payload['jsonrpc'] ?? null) !== '2.0') {
+        if (! is_array($payload) || ($payload['jsonrpc'] ?? null) !== '2.0') {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => $payload['id'] ?? null,
@@ -206,7 +206,7 @@ class AgentReadinessController extends Controller
             ? null
             : (string) $request->header('MCP-Protocol-Version', '2025-03-26');
 
-        if ($protocolVersion !== null && !in_array($protocolVersion, ['2025-06-18', '2025-03-26'], true)) {
+        if ($protocolVersion !== null && ! in_array($protocolVersion, ['2025-06-18', '2025-03-26'], true)) {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => $id,
@@ -222,7 +222,7 @@ class AgentReadinessController extends Controller
             ]);
         }
 
-        if (!is_string($method) || !array_key_exists('id', $payload)) {
+        if (! is_string($method) || ! array_key_exists('id', $payload)) {
             return response()->json([
                 'jsonrpc' => '2.0',
                 'id' => $id,
