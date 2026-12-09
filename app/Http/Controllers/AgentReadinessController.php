@@ -400,7 +400,7 @@ class AgentReadinessController extends Controller
             'id' => $id,
             'result' => $result,
         ], 200, [
-            'Access-Control-Allow-Origin' => '*',
+            'Access-Control-Allow-Origin' => rtrim(url('/'), '/'),
             'MCP-Protocol-Version' => $protocolVersion ?? '2025-06-18',
             'Cache-Control' => 'no-store',
         ]);
