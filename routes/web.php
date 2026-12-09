@@ -199,6 +199,9 @@ Route::get('/sitemap.xml', function () {
         route('public.contact'),
         route('public.faqs'),
         route('public.availability'),
+        route('public.policies.terms'),
+        route('public.policies.privacy'),
+        route('public.policies.cancellation'),
     ];
 
     $halls = Hall::publicVisible()
