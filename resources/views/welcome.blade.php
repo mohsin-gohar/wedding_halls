@@ -8,23 +8,73 @@
         <div class="hero-slideshow absolute inset-0 z-0 overflow-hidden" id="heroSlideshow">
             <!-- Slide 1: Elegant Wedding Venue -->
             <div class="slideshow-slide absolute inset-0 w-full h-full">
-                <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop" alt="Luxury Wedding Venue" fetchpriority="high" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
+                <img
+                    src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=960&q=75"
+                    srcset="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=480&q=70 480w, https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=800&q=75 800w, https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1200&q=78 1200w, https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&w=1600&q=80 1600w"
+                    sizes="100vw"
+                    width="1600"
+                    height="1034"
+                    alt="Luxury Wedding Venue"
+                    loading="eager"
+                    fetchpriority="high"
+                    decoding="async"
+                    class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
             </div>
             <!-- Slide 2: Grand Wedding Ballroom -->
             <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=2000&auto=format&fit=crop" alt="Grand Wedding Ballroom" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
+                <img
+                    data-src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=960&q=75"
+                    data-srcset="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=480&q=70 480w, https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=75 800w, https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1200&q=78 1200w, https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=1600&q=80 1600w"
+                    sizes="100vw"
+                    width="1600"
+                    height="1068"
+                    alt="Grand Wedding Ballroom"
+                    loading="lazy"
+                    fetchpriority="low"
+                    decoding="async"
+                    class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
             </div>
             <!-- Slide 3: Wedding Ceremony Decor -->
             <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=2000&auto=format&fit=crop" alt="Wedding Ceremony Decor" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
+                <img
+                    data-src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=960&q=75"
+                    data-srcset="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=480&q=70 480w, https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=800&q=75 800w, https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1200&q=78 1200w, https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=1600&q=80 1600w"
+                    sizes="100vw"
+                    width="1600"
+                    height="1066"
+                    alt="Wedding Ceremony Decor"
+                    loading="lazy"
+                    fetchpriority="low"
+                    decoding="async"
+                    class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
             </div>
             <!-- Slide 4: Elegant Banquet Hall -->
             <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2000&auto=format&fit=crop" alt="Elegant Banquet Hall" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
+                <img
+                    data-src="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=960&q=75"
+                    data-srcset="https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=480&q=70 480w, https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=75 800w, https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1200&q=78 1200w, https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=80 1600w"
+                    sizes="100vw"
+                    width="1600"
+                    height="1066"
+                    alt="Elegant Banquet Hall"
+                    loading="lazy"
+                    fetchpriority="low"
+                    decoding="async"
+                    class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
             </div>
             <!-- Slide 5: Grand Wedding Reception -->
             <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1520854221256-17451cc331bf?q=80&w=2000&auto=format&fit=crop" alt="Grand Wedding Reception" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
+                <img
+                    data-src="https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=960&q=75"
+                    data-srcset="https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=480&q=70 480w, https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=800&q=75 800w, https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=1200&q=78 1200w, https://images.unsplash.com/photo-1520854221256-17451cc331bf?auto=format&fit=crop&w=1600&q=80 1600w"
+                    sizes="100vw"
+                    width="1600"
+                    height="1066"
+                    alt="Grand Wedding Reception"
+                    loading="lazy"
+                    fetchpriority="low"
+                    decoding="async"
+                    class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
             </div>
 
             <!-- Slideshow Navigation Dots -->
@@ -813,9 +863,9 @@
         const totalSlides = 5;
         let slideInterval;
 
-        function showSlide(index) {
-            const slides = document.querySelectorAll('.slideshow-slide');
-            const dots = document.querySelectorAll('.slideshow-dot');
+        let pendingSlideRequest = 0;
+
+        function applySlide(index, slides, dots) {
             slides.forEach((slide, i) => {
                 slide.classList.toggle('opacity-0', i !== index);
                 slide.classList.toggle('opacity-100', i === index);
@@ -827,9 +877,43 @@
             currentSlide = index;
         }
 
+        function showSlide(index) {
+            const slides = document.querySelectorAll('.slideshow-slide');
+            const dots = document.querySelectorAll('.slideshow-dot');
+            const image = slides[index]?.querySelector('img[data-src]');
+
+            pendingSlideRequest = index;
+
+            // Secondary slides are not requested until a visitor reaches them.
+            // Wait for the image before revealing the slide to avoid a blank flash.
+            if (image) {
+                if (image.dataset.loading === 'true') return;
+
+                image.dataset.loading = 'true';
+                const reveal = () => {
+                    image.removeAttribute('data-src');
+                    image.removeAttribute('data-srcset');
+                    if (pendingSlideRequest === index) {
+                        applySlide(index, slides, dots);
+                    }
+                };
+
+                image.addEventListener('load', reveal, { once: true });
+                image.addEventListener('error', reveal, { once: true });
+                image.loading = 'eager';
+                image.fetchPriority = 'low';
+                if (image.dataset.srcset) image.srcset = image.dataset.srcset;
+                image.src = image.dataset.src;
+                return;
+            }
+
+            applySlide(index, slides, dots);
+        }
+
         function nextSlide() { showSlide((currentSlide + 1) % totalSlides); resetInterval(); }
         function setSlide(index) { showSlide(index); resetInterval(); }
-        function startInterval() { slideInterval = setInterval(() => { nextSlide(); }, 3500); }
+        // Keep the first, high-priority hero image stable through initial LCP.
+        function startInterval() { slideInterval = setInterval(() => { nextSlide(); }, 10000); }
         function resetInterval() { clearInterval(slideInterval); startInterval(); }
 
         function initHeroSlideshow() {
