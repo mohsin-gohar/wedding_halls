@@ -38,6 +38,74 @@
     <meta name="twitter:description" content="{{ $metaDescription ?? 'Discover and reserve Pakistan\'s premier luxury wedding ballrooms, royal marquees, and banquet complexes.' }}">
     <meta name="twitter:image" content="{{ $ogImage ?? asset('images/riwaj-grand-logo.png') }}">
 
+    @php
+        $organizationId = url('/').'#organization';
+        $websiteId = url('/').'#website';
+        $siteTitle = $title ?? 'Riwaj Grand — Riwayat bhi, Jiddat bhi | Luxury Wedding Banquets & Marquees';
+        $siteDescription = $metaDescription ?? "Discover and reserve Pakistan's wedding venues, marquees, catering, packages and event services.";
+        $organizationNode = [
+            '@type' => 'Organization',
+            '@id' => $organizationId,
+            'name' => 'Riwaj Grand',
+            'legalName' => 'Riwaj Grand Technologies (Pvt) Ltd.',
+            'url' => url('/'),
+            'logo' => asset('images/riwaj-grand-logo.png'),
+            'description' => "A Pakistan-focused wedding venue and event-services marketplace.",
+            'telephone' => config('riwaj.contact.telephone'),
+            'email' => config('riwaj.contact.email'),
+            'address' => [
+                '@type' => 'PostalAddress',
+                'streetAddress' => 'Plot 42, Main Boulevard, Gulberg III',
+                'addressLocality' => 'Lahore',
+                'addressRegion' => 'Punjab',
+                'addressCountry' => 'PK',
+            ],
+            'contactPoint' => [
+                '@type' => 'ContactPoint',
+                'contactType' => 'customer support',
+                'telephone' => config('riwaj.contact.telephone'),
+                'email' => config('riwaj.contact.email'),
+                'availableLanguage' => ['English', 'Urdu'],
+            ],
+        ];
+        $verifiedProfiles = array_values(array_filter(config('riwaj.same_as', [])));
+        if ($verifiedProfiles !== []) {
+            $organizationNode['sameAs'] = $verifiedProfiles;
+        }
+        $siteStructuredData = [
+            '@context' => 'https://schema.org',
+            '@graph' => [
+                $organizationNode,
+                [
+                    '@type' => 'WebSite',
+                    '@id' => $websiteId,
+                    'url' => url('/'),
+                    'name' => 'Riwaj Grand',
+                    'publisher' => ['@id' => $organizationId],
+                    'inLanguage' => ['en-PK', 'ur-PK'],
+                ],
+                [
+                    '@type' => 'WebPage',
+                    '@id' => $canonicalUrl.'#webpage',
+                    'url' => $canonicalUrl,
+                    'name' => $siteTitle,
+                    'description' => $siteDescription,
+                    'isPartOf' => ['@id' => $websiteId],
+                    'about' => ['@id' => $organizationId],
+                ],
+                [
+                    '@type' => 'Service',
+                    '@id' => url('/').'#event-services',
+                    'name' => 'Wedding venue and event services marketplace',
+                    'serviceType' => ['Wedding venue discovery', 'Wedding packages', 'Catering', 'Event services'],
+                    'provider' => ['@id' => $organizationId],
+                    'areaServed' => ['@type' => 'Country', 'name' => 'Pakistan'],
+                ],
+            ],
+        ];
+    @endphp
+    <script type="application/ld+json">{!! json_encode($siteStructuredData, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
+
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="{{ asset('images/riwaj-grand-mark.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/riwaj-grand-mark-192.png') }}">
@@ -249,8 +317,8 @@
                     </p>
                     <div class="pt-2 text-xs text-stone-400 space-y-1">
                         <p><strong class="text-white">Headquarters:</strong> Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan</p>
-                        <p><strong class="text-white">Direct Phone:</strong> +92 42 35789000 (UAN Helpline)</p>
-                        <p><strong class="text-white">Inquiries:</strong> inquiries@riwajgrand.pk</p>
+                        <p><strong class="text-white">Direct Phone:</strong> <a href="tel:{{ preg_replace('/[^0-9+]/', '', config('riwaj.contact.telephone')) }}" class="hover:text-[#C6A15B]">{{ config('riwaj.contact.telephone') }} (UAN Helpline)</a></p>
+                        <p><strong class="text-white">Inquiries:</strong> <a href="mailto:{{ config('riwaj.contact.email') }}" class="hover:text-[#C6A15B]">{{ config('riwaj.contact.email') }}</a></p>
                     </div>
                 </div>
 
@@ -345,6 +413,63 @@
             });
         }
     </script>
+    <!-- WebMCP is experimental; register read-only tools only when the browser exposes the API. -->
+    <script>
+        (() => {
+            const context = document.modelContext;
+            if (!context || typeof context.registerTool !== 'function' || window.__riwajWebMcpRegistered) {
+                return;
+            }
+
+            window.__riwajWebMcpRegistered = true;
+            const controller = new AbortController();
+            const baseUrl = @json(rtrim(url('/'), '/'));
+            const profile = {
+                name: 'Riwaj Grand',
+                description: 'A Pakistan-focused wedding venue and event-services marketplace.',
+                telephone: @json(config('riwaj.contact.telephone')),
+                email: @json(config('riwaj.contact.email')),
+                address: @json(config('riwaj.contact.address')),
+                pages: {
+                    venues: baseUrl + '/venues',
+                    vendors: baseUrl + '/vendors',
+                    packages: baseUrl + '/packages',
+                    menus: baseUrl + '/menus',
+                    services: baseUrl + '/services',
+                    about: baseUrl + '/about',
+                    contact: baseUrl + '/contact'
+                }
+            };
+
+            const registration = Promise.all([
+                context.registerTool({
+                    name: 'riwaj_get_business_information',
+                    description: 'Returns Riwaj Grand public business identity, contact details and public page links.',
+                    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+                    annotations: { readOnlyHint: true, destructiveHint: false },
+                    execute: () => profile
+                }, { signal: controller.signal }),
+                context.registerTool({
+                    name: 'riwaj_get_current_page_summary',
+                    description: 'Returns the title, canonical URL, description and visible main content of the currently open public page.',
+                    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+                    annotations: { readOnlyHint: true, destructiveHint: false },
+                    execute: () => ({
+                        title: document.title,
+                        canonical: document.querySelector('link[rel="canonical"]')?.href || location.href,
+                        description: document.querySelector('meta[name="description"]')?.content || '',
+                        content: (document.querySelector('main')?.innerText || '').slice(0, 5000)
+                    })
+                }, { signal: controller.signal })
+            ]);
+
+            context.waitForToolsUntil?.(registration);
+            registration.catch(() => {
+                // Older browsers can ignore the experimental API without affecting the site.
+            });
+        })();
+    </script>
+
 </body>
 </html>
 

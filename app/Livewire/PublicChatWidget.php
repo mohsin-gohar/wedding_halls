@@ -135,7 +135,7 @@ class PublicChatWidget extends Component
 
         // Contact, Office & Helpline
         if (preg_match('/\b(contact|phone|number|helpline|call|address|office|location|email|help)\b/i', $lower)) {
-            return "Aap Riwaj Grand Head Office se direct rabta kar saktay hain:\n\n📍 **Headquarters:** Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan\n📞 **UAN Helpline:** +92 42 35789000 (Mon-Sat, 10 AM – 8 PM)\n📧 **Inquiries Email:** inquiries@riwajgrand.pk\n\nAap hamare [Contact Us Page](/contact) par bhi apna paigham chor saktay hain.";
+            return "Aap Riwaj Grand Head Office se direct rabta kar saktay hain:\n\n📍 **Headquarters:** Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan\n📞 **UAN Helpline:** +92 42 35789000 (Mon-Sat, 10 AM – 8 PM)\n📧 **Inquiries Email:** ".config('riwaj.contact.email')."\n\nAap hamare [Contact Us Page](/contact) par bhi apna paigham chor saktay hain.";
         }
 
         // Difference between Venue Chat and Public Chat
