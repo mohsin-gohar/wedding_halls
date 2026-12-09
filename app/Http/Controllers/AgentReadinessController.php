@@ -123,40 +123,38 @@ class AgentReadinessController extends Controller
     /**
      * MCP Server Card discovery document (SEP-1649 / successor draft format).
      */
-    public function serverCard(): JsonResponse
+    public function serverCard(Request $request): \\Symfony\\Component\\HttpFoundation\\Response
     {
         $base = rtrim(url('/'), '/');
-
-        return response()->json([
-            '$schema' => 'https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json',
-            'version' => '1.0',
-            'protocolVersion' => '2025-06-18',
-            'serverInfo' => [
-                'name' => 'riwaj-grand-public',
-                'title' => 'Riwaj Grand Public Discovery',
-                'version' => '1.0.0',
+        $card = [
+            '$schema' => 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
+            'name' => 'mohsin-gohar/riwaj-grand-public',
+            'version' => '1.0.0',
+            'description' => 'Read-only public business information and approved wedding venue discovery for Riwaj Grand.',
+            'title' => 'Riwaj Grand Public Discovery',
+            'websiteUrl' => $base,
+            'repository' => [
+                'url' => 'https://github.com/mohsin-gohar/wedding_halls',
+                'source' => 'github',
             ],
-            'description' => 'Read-only public discovery for Riwaj Grand business information and approved marketplace-visible wedding venues.',
-            'documentationUrl' => $base.'/llms.txt',
-            'transport' => [
+            'remotes' => [[
                 'type' => 'streamable-http',
-                'endpoint' => '/mcp',
-            ],
-            'capabilities' => [
-                'tools' => new \stdClass(),
-            ],
-            'authentication' => [
-                'required' => false,
-                'schemes' => [],
-            ],
-            'instructions' => 'This endpoint exposes read-only public information only. It cannot create bookings, change availability, submit payments, access accounts, or read private tenant data.',
-            'tools' => ['dynamic'],
-        ], 200, [
+                'url' => $base.'/mcp',
+                'supportedProtocolVersions' => ['2025-06-18', '2025-03-26'],
+            ]],
+        ];
+
+        $response = response()->json($card, 200, [
             'Access-Control-Allow-Origin' => '*',
-            'Access-Control-Allow-Methods' => 'GET, OPTIONS',
-            'Access-Control-Allow-Headers' => 'Content-Type',
+            'Access-Control-Allow-Methods' => 'GET',
+            'Access-Control-Allow-Headers' => 'Content-Type, If-None-Match',
+            'Access-Control-Expose-Headers' => 'ETag',
             'Cache-Control' => 'public, max-age=3600',
         ]);
+        $response->setEtag(hash('sha256', json_encode($card, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: ''));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**
@@ -235,7 +233,7 @@ class AgentReadinessController extends Controller
                 'protocolVersion' => $protocolVersion,
                 'capabilities' => ['tools' => new \stdClass()],
                 'serverInfo' => [
-                    'name' => 'riwaj-grand-public',
+                    'name' => 'mohsin-gohar/riwaj-grand-public',
                     'title' => 'Riwaj Grand Public Discovery',
                     'version' => '1.0.0',
                 ],
