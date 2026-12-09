@@ -73,7 +73,9 @@ class AgentReadinessTest extends TestCase
             ->assertSee('/contact')
             ->assertSee('/policies/terms')
             ->assertSee('/sitemap.xml')
-            ->assertSee('/.well-known/mcp/server-card.json');
+            ->assertSee('/.well-known/mcp/server-card.json')
+            ->assertSee('/mcp/server-card')
+            ->assertSee('/mcp');
     }
 
     public function test_sitemap_is_parseable_xml_and_returns_only_public_url_entries(): void
@@ -116,8 +118,9 @@ class AgentReadinessTest extends TestCase
             ->assertJsonPath('remotes.0.url', url('/mcp'))
             ->assertJsonPath('remotes.0.supportedProtocolVersions.0', '2025-06-18');
 
-        $this->get('/mcp/server-card')
+        $this->get('/mcp/server-card', ['Accept' => 'application/mcp-server-card+json'])
             ->assertOk()
+            ->assertHeader('Content-Type', 'application/mcp-server-card+json')
             ->assertJsonPath('name', 'mohsin-gohar/riwaj-grand-public');
     }
 
