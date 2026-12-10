@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\PublicAgentController;
+use App\Http\Controllers\PublicLegalDocumentController;
 use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\RequirePortalPermission;
@@ -17,6 +19,7 @@ use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\BeautyBridalDashboard;
 use App\Livewire\CalendarShiftGrid;
 use App\Livewire\CatererDashboard;
+use App\Livewire\CommissionCollections;
 use App\Livewire\CustomerDashboard;
 use App\Livewire\CustomerEventWorkspace;
 use App\Livewire\CustomerLogin;
@@ -44,12 +47,14 @@ use App\Livewire\PublicMarketplace;
 use App\Livewire\PublicMenus;
 use App\Livewire\PublicPolicies;
 use App\Livewire\PublicServices;
+use App\Livewire\PublicVendorCityCategory;
 use App\Livewire\PublicVendorProfile;
 use App\Livewire\PublicVendors;
 use App\Livewire\PublicVenues;
 use App\Livewire\StaffAttendance;
 use App\Livewire\StaffManager;
 use App\Livewire\StaffPayroll;
+use App\Livewire\SubscriptionPortal;
 use App\Livewire\SupportCenter;
 use App\Livewire\UtilityFuelTracker;
 use App\Livewire\VendorBookingsBoard;
@@ -132,8 +137,13 @@ Route::get('/ready', function () {
 | 1. Public Marketplace & Guest Experience Routes
 |--------------------------------------------------------------------------
 */
-// Cinematic Homepage (Cached with automatic fallback)
-Route::get('/', function () {
+// Cinematic Homepage (Cached with automatic fallback). Serve a Markdown
+// representation only when the client explicitly prefers text/markdown.
+Route::get('/', function (Request $request) {
+    if (PublicAgentController::prefersMarkdown($request)) {
+        return app(PublicAgentController::class)->homepageMarkdown();
+    }
+
     [$halls, $packages] = Cache::remember('home.featured.v3', 120, function () {
         $featuredHalls = Hall::with(['venue', 'tenant'])
             ->publicVisible()
@@ -154,7 +164,11 @@ Route::get('/', function () {
         return [$featuredHalls, $featuredPackages];
     });
 
-    return view('welcome', compact('halls', 'packages'));
+    $response = response()->view('welcome', compact('halls', 'packages'));
+    $response->headers->set('Link', app(PublicAgentController::class)->linkHeader());
+    $response->headers->set('Vary', 'Accept');
+
+    return $response;
 })->middleware('throttle:public-pages')->name('home');
 
 // Dynamic robots.txt so the sitemap URL follows APP_URL/config instead of a
@@ -162,6 +176,7 @@ Route::get('/', function () {
 Route::get('/robots.txt', function () {
     $lines = [
         'User-agent: *',
+        'Content-Signal: search=yes, ai-train=no',
         'Allow: /',
         'Disallow: /admin',
         'Disallow: /dashboard',
@@ -201,6 +216,9 @@ Route::get('/sitemap.xml', function () {
         route('public.contact'),
         route('public.faqs'),
         route('public.availability'),
+        route('public.policies.terms'),
+        route('public.policies.privacy'),
+        route('public.policies.cancellation'),
     ];
 
     $halls = Hall::publicVisible()
@@ -273,6 +291,25 @@ Route::get('/sitemap.xml', function () {
         'Cache-Control' => 'public, max-age=3600',
     ]);
 })->middleware('throttle:public-pages')->name('sitemap');
+
+// Public agent discovery resources. All MCP tools are read-only and scoped to
+// publicly visible marketplace listings; private portal routes are excluded.
+Route::get('/llms.txt', [PublicAgentController::class, 'llms'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.llms');
+Route::get('/index.md', [PublicAgentController::class, 'homepageMarkdown'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.home-markdown');
+Route::get('/.well-known/mcp/server-card.json', [PublicAgentController::class, 'legacyServerCard'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.server-card');
+// Current Server Card discovery document for remote MCP clients.
+Route::get('/.well-known/mcp.json', [PublicAgentController::class, 'serverCard'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.server-card-short');
+Route::match(['GET', 'POST', 'OPTIONS'], '/mcp', [PublicAgentController::class, 'mcp'])
+    ->middleware('throttle:public-pages')
+    ->name('agent.mcp');
 
 // Vendor Hall Media (defined before /hall/{id} wildcard)
 Route::middleware(['auth', 'tenant.staff', RequirePortalPermission::class.':business.view'])->get('/hall/media', HallMediaManager::class)->name('hall.media');
@@ -347,6 +384,9 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
 // NOTE: the public /vendor/{slug} catch-all is registered AFTER the vendor ERP
 // block further down this file so it can never shadow /vendor/dashboard.
 Route::get('/vendors', PublicVendors::class)->middleware('throttle:public-pages')->name('public.vendors');
+// SEO city + city/category landing pages.
+Route::get('/vendors/{city}', PublicVendorCityCategory::class)->middleware('throttle:public-pages')->name('public.vendors.city');
+Route::get('/vendors/{city}/{category}', PublicVendorCityCategory::class)->middleware('throttle:public-pages')->name('public.vendors.city-category');
 
 // Visual Gallery, Packages & Menus
 Route::get('/gallery', PublicGallery::class)->middleware('throttle:public-pages')->name('public.gallery');
@@ -366,6 +406,11 @@ Route::get('/rsvp', PublicGuestRsvp::class)->name('public.rsvp')->middleware('th
 Route::get('/policies/terms', PublicPolicies::class)->middleware('throttle:public-pages')->name('public.policies.terms');
 Route::get('/policies/privacy', PublicPolicies::class)->middleware('throttle:public-pages')->name('public.policies.privacy');
 Route::get('/policies/cancellation', PublicPolicies::class)->middleware('throttle:public-pages')->name('public.policies.cancellation');
+// Additional legal documents (registered before the optional {policy} catch-all).
+Route::get('/policies/vendor-agreement', [PublicLegalDocumentController::class, 'vendorAgreement'])->middleware('throttle:public-pages')->name('public.policies.vendor-agreement');
+Route::get('/policies/commission-policy', [PublicLegalDocumentController::class, 'commissionPolicy'])->middleware('throttle:public-pages')->name('public.policies.commission-policy');
+Route::get('/policies/subscription-terms', [PublicLegalDocumentController::class, 'subscriptionTerms'])->middleware('throttle:public-pages')->name('public.policies.subscription-terms');
+Route::get('/policies/customer-booking-terms', [PublicLegalDocumentController::class, 'customerBookingTerms'])->middleware('throttle:public-pages')->name('public.policies.customer-booking-terms');
 Route::get('/policies/{policy?}', PublicPolicies::class)->middleware('throttle:public-pages')->name('public.policies');
 Route::get('/terms', function () {
     return redirect()->route('public.policies', ['policy' => 'terms']);
@@ -539,6 +584,8 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
     Route::middleware(RequirePortalPermission::class.':packages.view')->get('/catering-packages', PackageManager::class)->name('packages.manager');
     Route::middleware(RequirePortalPermission::class.':expenses.view')->get('/expenses', ExpenseTracker::class)->name('expenses');
     Route::middleware(['auth', 'tenant.staff'])->get('/notifications', NotificationCenter::class)->name('notifications');
+    // Vendor subscription portal: CASH renewal request, cancellation at period end.
+    Route::middleware(['auth', 'tenant.staff'])->get('/account/subscription', SubscriptionPortal::class)->name('subscription.portal');
 });
 
 /*
@@ -559,6 +606,11 @@ Route::get('/site/{slug}', WhiteLabelSite::class)->middleware('throttle:public-p
 | 5. Platform Super Administration Console (Protected by Auth)
 |--------------------------------------------------------------------------
 */
+// Platform commission cash collections — authorized platform finance + super admin.
+Route::middleware(['auth', RequirePortalPermission::class.':commissions.manage'])
+    ->get('/admin/commissions', CommissionCollections::class)
+    ->name('admin.commissions');
+
 Route::middleware(['auth', 'super.admin'])->prefix('admin')->group(function () {
     Route::get('/', AdminDashboard::class)->name('admin.dashboard');
     Route::get('/dashboard', AdminDashboard::class);

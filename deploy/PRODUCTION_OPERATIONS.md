@@ -90,6 +90,15 @@ APP_URL=https://your-domain.example bash deploy/production-smoke.sh
 The script checks HTTPS, the home page, /up, hidden-file protection, and
 baseline security headers. It does not log in or mutate customer data.
 
+For a cron-friendly probe of `/up`, `/ready`, and the public home page, run:
+
+~~~bash
+APP_BASE_URL=https://your-domain.example bash deploy/uptime-check.sh
+~~~
+
+It exits non-zero on any failure. Set `MONITORING_WEBHOOK_URL` to also POST a
+Slack/Teams-compatible JSON alert when a probe fails.
+
 ## 3. Encrypted backups and restore drills (Docker VPS)
 
 Install age and rclone on the VPS. Create an age key pair; keep the private
@@ -197,6 +206,16 @@ Keep the monitoring console private; do not publish port 3001 or put it behind
 an unauthenticated public route. Configure alert credentials in the Kuma UI,
 not in Git.
 
+### Application error monitoring
+
+The app ships a dependency-free 5xx reporter (`config/monitoring.php`) for
+operators who do not want the Sentry SDK. Point `MONITORING_WEBHOOK_URL` at a
+private collector, Slack/Teams webhook, or automation endpoint; set
+`MONITORING_ENABLED=true` and an optional `MONITORING_WEBHOOK_SECRET` for
+HMAC-SHA256 verification via `X-Riwaj-Signature`. Client errors (401/403/404/
+422/429) are filtered out. Fire a deliberate test exception in staging and
+confirm the alert arrives before go-live.
+
 ## 5. SMTP and WhatsApp live delivery
 
 ### SMTP
@@ -205,6 +224,13 @@ MAIL_ENCRYPTION, and verified MAIL_FROM_ADDRESS. Send a test message to an
 address you control from the deployed application, confirm receipt and
 spam-folder placement, and verify a queue-backed message completes with no
 failed job. A configured SMTP hostname is not proof of delivery.
+
+The built-in diagnostics command prints the active mailer and can send a live
+test message through the real transport:
+
+~~~bash
+php artisan mail:diagnose --send=ops@your-domain.example
+~~~
 
 ### WhatsApp Cloud API
 Set WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_ACCESS_TOKEN,

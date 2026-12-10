@@ -235,7 +235,7 @@
                             <div class="flex items-center justify-between gap-2">
                                 <h3 class="font-serif-luxury text-base truncate">{{ $similar->name }}</h3>
                                 @if($similar->is_featured)
-                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#C6A15B]/15 border border-[#C6A15B]/40 text-[9px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B]">Featured</span>
+                                    <span class="shrink-0 px-2 py-0.5 rounded-full bg-[#C6A15B]/15 border border-[#C6A15B]/40 text-[10px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B]">Featured</span>
                                 @endif
                             </div>
                             <p class="text-[11px] text-stone-500 dark:text-stone-400 font-sans">

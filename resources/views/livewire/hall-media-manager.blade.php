@@ -385,11 +385,11 @@
                                 <div class="space-y-1 min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
                                         <h4 class="font-bold text-white text-xs truncate">{{ $srv['title'] ?? 'Custom Service' }}</h4>
-                                        <span class="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-white/10 text-white/80">
+                                        <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/10 text-white/80">
                                             {{ $srv['category'] ?? 'General' }}
                                         </span>
                                         @if(!empty($srv['is_complimentary']))
-                                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 rounded bg-[#171513] text-[#C6A15B] border border-[#C6A15B]/45 font-semibold">
+                                            <span class="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#171513] text-[#C6A15B] border border-[#C6A15B]/45 font-semibold">
                                                 Complimentary
                                             </span>
                                         @endif

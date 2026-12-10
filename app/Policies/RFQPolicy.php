@@ -13,16 +13,22 @@ class RFQPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
+
         if ($user->isCustomer()) {
-            return $rfq->client_id === $user->id;
+            return (string) $rfq->client_id === (string) $user->id;
         }
 
-        return false;
+        // Vendor staff may view an RFQ addressed to their business or targeting it.
+        $tenantId = $user->tenant_id;
+
+        return $tenantId
+            && ((string) $rfq->tenant_id === (string) $tenantId
+                || $rfq->targets()->where('tenant_id', $tenantId)->exists());
     }
 
     public function create(User $user): bool
     {
-        return $user->isCustomer();
+        return $user->isCustomer() || $user->isSuperAdmin();
     }
 
     public function bid(User $user, RFQ $rfq): bool
@@ -30,6 +36,7 @@ class RFQPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
+
         $tenantId = $user->tenant_id;
 
         if (! $tenantId || ! PermissionMatrix::userCan($user, 'rfq.bid')) {
@@ -47,11 +54,8 @@ class RFQPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
-        if ($user->isCustomer()) {
-            return $rfq->client_id === $user->id;
-        }
 
-        return false;
+        return $user->isCustomer() && (string) $rfq->client_id === (string) $user->id;
     }
 
     public function close(User $user, RFQ $rfq): bool
@@ -59,10 +63,7 @@ class RFQPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
-        if ($user->isCustomer()) {
-            return $rfq->client_id === $user->id;
-        }
 
-        return false;
+        return $user->isCustomer() && (string) $rfq->client_id === (string) $user->id;
     }
 }

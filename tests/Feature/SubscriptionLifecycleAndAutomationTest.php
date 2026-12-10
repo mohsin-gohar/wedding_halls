@@ -248,6 +248,7 @@ class SubscriptionLifecycleAndAutomationTest extends TestCase
 
     public function test_subscription_renewal_weekly_monthly_and_yearly(): void
     {
+        config(['platform.billing_enabled' => true]);
         $tenant = Tenant::create([
             'name' => 'Imperial Marquee',
             'slug' => 'imperial-marquee',

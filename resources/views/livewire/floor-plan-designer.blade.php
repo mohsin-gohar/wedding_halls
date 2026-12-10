@@ -166,7 +166,7 @@
                           ($el['type'] === 'VIP_SOFA' ? 'border-[#C6A15B]/50 dark:border-[#C6A15B]/50 bg-[#171513]/10 dark:bg-[#171513]/85 text-stone-900 dark:text-white' : 'border-[#E7E5E4] dark:border-white/15 bg-white dark:bg-[#171513] text-stone-900 dark:text-white')) }}">
                         
                             <div class="flex items-center justify-between border-b border-stone-200/60 dark:border-white/10 pb-1.5 mb-2">
-                                <span class="text-[9px] font-mono uppercase tracking-wider font-bold text-stone-500 dark:text-stone-400">
+                                <span class="text-[10px] font-mono uppercase tracking-wider font-bold text-stone-500 dark:text-stone-400">
                                     {{ $el['type'] === 'STAGE' ? 'Stage' : ($el['type'] === 'BUFFET' ? 'Buffet' : ($el['type'] === 'VIP_SOFA' ? 'Sofa' : 'Table')) }}
                                 </span>
                                 <button wire:click="removeElement('{{ $el['id'] }}')" class="text-stone-900 dark:text-white hover:text-[#F8F5EF] font-mono text-sm px-2 py-1">

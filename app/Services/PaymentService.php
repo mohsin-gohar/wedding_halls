@@ -144,6 +144,8 @@ class PaymentService
             $locked->balance_due = round(max(0, (float) $locked->grand_total - (float) $locked->advance_paid), 2);
             $locked->save();
 
+            $locked->accrueCommissionIfFullyPaid();
+
             AuditLog::create([
                 'tenant_id' => $locked->tenant_id,
                 'user_id' => $receivedBy->id,
@@ -222,6 +224,22 @@ class PaymentService
 
             $locked->advance_paid = round(max(0, (float) $locked->advance_paid - $amount), 2);
             $locked->balance_due = round(max(0, (float) $locked->grand_total - (float) $locked->advance_paid), 2);
+
+            // Reverse proportional platform commission on refunded portions for
+            // bookings whose commission has accrued; never negative, never
+            // above the snapshotted commission; history is preserved additively.
+            if ($locked->commission_accrued_at && (float) $locked->commission_amount > 0 && (float) $locked->grand_total > 0) {
+                $reversal = round((float) $locked->commission_amount * min(1.0, $amount / (float) $locked->grand_total), 2);
+                $reversal = max(0.0, min(
+                    $reversal,
+                    round((float) $locked->commission_amount - (float) ($locked->commission_reversed_amount ?? 0), 2)
+                ));
+
+                if ($reversal > 0) {
+                    $locked->commission_reversed_amount = round((float) ($locked->commission_reversed_amount ?? 0) + $reversal, 2);
+                }
+            }
+
             $locked->save();
 
             AuditLog::create([

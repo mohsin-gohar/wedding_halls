@@ -27,7 +27,7 @@ class KitchenKotBoard extends Component
 
         $this->filterDate = Carbon::today()->format('Y-m-d');
 
-        if (! config('platform.kitchen_module_enabled')) {
+        if (! config('platform.kitchen_module_enabled') || ! $user->tenant?->planAllows('kitchen_kot')) {
             $this->redirect(route($user->portalHomeRoute()), navigate: true);
         }
     }

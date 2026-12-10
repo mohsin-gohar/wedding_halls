@@ -227,7 +227,7 @@
                             bg-emerald-950 text-emerald-100 border border-emerald-500/40 rounded-tl-none shadow-md
                         @endif
                     ">
-                        <div class="flex items-center justify-between gap-3 text-[9px] font-mono opacity-75">
+                        <div class="flex items-center justify-between gap-3 text-[10px] font-mono opacity-75">
                             <span class="font-bold uppercase tracking-wider">
                                 @if($msg['sender_type'] === 'customer')
                                     You (Guest)

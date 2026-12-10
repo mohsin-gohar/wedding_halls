@@ -4,9 +4,13 @@
     $brandSecondary = $brand?->secondaryColor ?? '#24211E';
     $brandAccent = $brand?->accentColor ?? '#C6A15B';
     $brandName = $brand?->name ?? ($vendor?->name ?? 'Riwaj Grand');
+
+    // Accent text must stay WCAG AA readable on both dark and light surfaces.
+    $brandAccentOnDark = \App\Support\AccessibleColor::onDark($brandAccent, '#171513');
+    $brandAccentOnLight = \App\Support\AccessibleColor::onLight($brandAccent, '#F8F5EF');
 @endphp
 
-<div style="--brand-primary: {{ $brandPrimary }}; --brand-secondary: {{ $brandSecondary }}; --brand-accent: {{ $brandAccent }};">
+<div style="--brand-primary: {{ $brandPrimary }}; --brand-secondary: {{ $brandSecondary }}; --brand-accent: {{ $brandAccent }}; --brand-accent-on-light: {{ $brandAccentOnLight }}; --brand-accent-on-dark: {{ $brandAccentOnDark }};">
     <!-- Hero -->
     <section class="relative overflow-hidden" style="background: {{ $brandPrimary }};">
         @if($brand?->coverImage)
@@ -20,7 +24,7 @@
             @endif
 
             <span class="inline-flex items-center gap-2 px-3 py-1 border text-[10px] font-mono uppercase tracking-[0.2em] font-bold"
-                  style="border-color: {{ $brandAccent }}; color: {{ $brandAccent }};">
+                  style="border-color: {{ $brandAccentOnDark }}; color: {{ $brandAccentOnDark }};">
                 {{ $vendor?->vendorCategory?->name ?? 'Verified Vendor' }}
             </span>
 
@@ -70,7 +74,7 @@
                                 <p class="text-xs text-stone-600 dark:text-stone-300 font-sans mt-2 leading-relaxed">{{ $service->description }}</p>
                             @endif
                             @if($service->price_from)
-                                <p class="font-serif-luxury text-lg mt-4" style="color: {{ $brandAccent }};">
+                                <p class="font-serif-luxury text-lg mt-4 white-label-price">
                                     PKR {{ number_format((float) $service->price_from) }}
                                     @if($service->price_to && (float) $service->price_to > (float) $service->price_from)
                                         <span class="text-xs font-sans text-stone-500">— {{ number_format((float) $service->price_to) }}</span>
@@ -146,7 +150,7 @@
                     @foreach($this->reviews as $review)
                         <blockquote class="p-5 border" style="border-color: {{ $brandAccent }}55; background: {{ $brandPrimary }};">
                             <p class="text-sm text-stone-200 font-sans italic leading-relaxed">“{{ $review->body }}”</p>
-                            <footer class="mt-4 text-[11px] font-mono uppercase tracking-wider" style="color: {{ $brandAccent }};">
+                            <footer class="mt-4 text-[11px] font-mono uppercase tracking-wider" style="color: {{ $brandAccentOnDark }};">
                                 {{ $review->user?->name ?? 'Verified client' }}
                             </footer>
                         </blockquote>

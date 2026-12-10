@@ -170,7 +170,7 @@
                             <th class="p-3">Shift Out</th>
                             <th class="p-3">Overtime (Hours)</th>
                             <th class="p-3">Shift Notes</th>
-                            <th class="p-3 text-right">Quick Edit</th>
+                            <th class="p-3 text-right sticky right-0 z-20 bg-[#F8F5EF] dark:bg-white/5">Quick Edit</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#E7E5E4]">
@@ -219,7 +219,7 @@
                                     <input type="text" placeholder="e.g. Covered evening walima shift" wire:model="attendanceData.{{ $m->id }}.notes" 
                                            class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/20 text-xs px-2 py-1 outline-none focus:border-[#C6A15B]">
                                 </td>
-                                <td class="p-3 text-right whitespace-nowrap">
+                                <td class="p-3 text-right whitespace-nowrap sticky right-0 z-20 bg-white dark:bg-[#171513]">
                                     <button wire:click="openEditRecordModal({{ $m->id }})" type="button" 
                                             class="tbtn tbtn-outline" title="Edit Daily Log">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>

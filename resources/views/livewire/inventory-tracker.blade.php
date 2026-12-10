@@ -157,7 +157,7 @@
                                         {{ number_format($i->current_stock, 1) }} {{ $i->unit }}
                                     </div>
                                     @if($i->is_active && $i->isLowStock())
-                                        <span class="text-[9px] font-bold text-[#171513] bg-[#171513]/8 px-1.5 py-0.5 border border-[#C6A15B]/40 uppercase">
+                                        <span class="text-[10px] font-bold text-[#171513] bg-[#171513]/8 px-1.5 py-0.5 border border-[#C6A15B]/40 uppercase">
                                             ⚠️ Low Stock
                                         </span>
                                     @endif
@@ -329,7 +329,7 @@
                                 <td class="p-3 text-right">
                                     @if($po->status !== 'PAID' && $canPayPurchaseOrders)
                                         <button wire:click="markPoPaid('{{ $po->id }}')" 
-                                                class="px-3 py-1 bg-[#C6A15B] hover:bg-[#C6A15B] text-white font-bold text-xs uppercase shadow">
+                                                class="px-3 py-1 bg-[#C6A15B] hover:bg-[#C6A15B] text-[#171513] font-bold text-xs uppercase shadow">
                                             Mark Paid &rarr;
                                         </button>
                                     @elseif($po->status !== 'PAID')

@@ -112,10 +112,10 @@
                     </div>
                     @if($this->hasPortalPermission('services.manage'))
                         <div class="flex items-center gap-2">
-                            <button wire:click="toggleService({{ $service['id'] }})" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">
+                            <button wire:click="toggleService('{{ $service['id'] }}')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">
                                 {{ $service['is_active'] ? 'Deactivate' : 'Activate' }}
                             </button>
-                            <button wire:click="openEditModal({{ $service['id'] }})" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Edit</button>
+                            <button wire:click="openEditModal('{{ $service['id'] }}')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Edit</button>
                         </div>
                     @endif
                 </div>

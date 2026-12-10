@@ -127,12 +127,12 @@
     <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 rounded-xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-sans transition-colors duration-200">
         <div class="flex flex-wrap items-center gap-6">
             <div class="space-y-0.5">
-                <span class="text-[9px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold block">Current SaaS Plan</span>
+                <span class="text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold block">Current SaaS Plan</span>
                 <div class="font-sans font-bold text-sm text-[#171513] dark:text-white">{{ $planName }}</div>
             </div>
 
             <div class="space-y-0.5">
-                <span class="text-[9px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold block">Subscription Status</span>
+                <span class="text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold block">Subscription Status</span>
                 <div>
                     @if($isActive)
                         <span class="px-2.5 py-1 rounded-md bg-[#C6A15B]/15 dark:bg-[#171513]/90 border border-[#C6A15B]/50 text-[#8F7239] dark:text-[#C6A15B] font-bold text-[10px] uppercase">
@@ -209,7 +209,7 @@
             <span class="text-[10px] font-sans uppercase tracking-widest text-stone-500 dark:text-stone-400 block font-bold">Managed Halls</span>
             <div class="mt-2 flex items-baseline justify-between">
                 <span class="font-cinzel text-3xl text-[#171513] dark:text-white font-bold">{{ $totalHallsCount }}</span>
-                <span class="text-[11px] font-sans text-[#C6A15B] font-bold">Active Spaces</span>
+                <span class="text-[11px] font-sans text-[#8F7239] dark:text-[#C6A15B] font-bold">Active Spaces</span>
             </div>
         </div>
 
@@ -225,7 +225,7 @@
             <span class="text-[10px] font-sans uppercase tracking-widest text-stone-500 dark:text-stone-400 block font-bold">Upcoming Functions</span>
             <div class="mt-2 flex items-baseline justify-between">
                 <span class="font-cinzel text-3xl text-[#171513] dark:text-white font-bold">{{ $upcomingEventsCount }}</span>
-                <span class="text-[11px] font-sans text-[#C6A15B] font-bold">Ahead on Calendar</span>
+                <span class="text-[11px] font-sans text-[#8F7239] dark:text-[#C6A15B] font-bold">Ahead on Calendar</span>
             </div>
         </div>
 
@@ -1595,7 +1595,7 @@
 
         <div tabindex="0" role="region" aria-label="Scheduled Banquets Ledger" class="table-wrapper-enterprise">
             <table class="table-enterprise">
-                <thead class="bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 text-[10px] font-sans uppercase tracking-wider text-[#78716C] dark:text-[#C6A15B]">
+                <thead class="bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 text-[10px] font-sans uppercase tracking-wider text-[#6F6863] dark:text-[#C6A15B]">
                     <tr>
                         <th class="p-4 font-bold">Date</th>
                         <th class="p-4 font-bold">Hall &amp; Slot</th>
@@ -1727,7 +1727,7 @@
         <!-- Per-Hall Analytics Table -->
         <div tabindex="0" role="region" aria-label="Hall Analytics Directory" class="table-wrapper-enterprise">
             <table class="table-enterprise">
-                <thead class="bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 text-[10px] font-sans uppercase tracking-wider text-[#78716C] dark:text-[#C6A15B]">
+                <thead class="bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 text-[10px] font-sans uppercase tracking-wider text-[#6F6863] dark:text-[#C6A15B]">
                     <tr>
                         <th class="p-4 font-bold">Hall Name</th>
                         <th class="p-4 font-bold text-right">Views</th>
@@ -1751,7 +1751,7 @@
                             <td class="p-4 font-sans font-bold text-stone-600 dark:text-stone-300 text-right">{{ $ha['confirmed_bookings'] }}</td>
                             <td class="p-4 font-sans font-bold text-[#171513] dark:text-white text-right">PKR {{ number_format($ha['total_revenue'], 0) }}</td>
                             <td class="p-4 text-right">
-                                <a href="{{ route('hall.showcase', $ha['slug']) }}" target="_blank" class="text-xs font-sans text-[#C6A15B] dark:text-[#8F7239] hover:underline font-bold">
+                                <a href="{{ route('hall.showcase', $ha['slug']) }}" target="_blank" class="text-xs font-sans text-[#8F7239] dark:text-[#C6A15B] hover:underline font-bold">
                                     View Live Page ↗
                                 </a>
                             </td>

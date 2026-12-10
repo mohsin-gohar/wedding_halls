@@ -20,6 +20,7 @@ use App\Models\Venue;
 use App\Services\BookingService;
 use App\Services\NotificationService;
 use App\Services\PlatformAnalyticsService;
+use App\Services\PlatformRevenueService;
 use App\Services\SubscriptionService;
 use App\Support\PlatformMetrics;
 use Carbon\Carbon;
@@ -99,6 +100,14 @@ class AdminDashboard extends Component
     public int $planMaxStaff = 3;
 
     public int $planMaxBookings = 20;
+
+    public ?float $planCommissionRate = null;
+
+    public int $planMaxBranches = 1;
+
+    public int $planMaxPortfolioItems = 50;
+
+    public string $planSupportLevel = 'community';
 
     public bool $planHasKot = true;
 
@@ -754,6 +763,10 @@ class AdminDashboard extends Component
         $this->planMaxHalls = 1;
         $this->planMaxStaff = 3;
         $this->planMaxBookings = 20;
+        $this->planCommissionRate = null;
+        $this->planMaxBranches = 1;
+        $this->planMaxPortfolioItems = 50;
+        $this->planSupportLevel = 'community';
         $this->planHasKot = true;
         $this->planHasWhatsapp = false;
         $this->planHasAccounting = true;
@@ -778,6 +791,10 @@ class AdminDashboard extends Component
         $this->planMaxHalls = $plan->max_halls;
         $this->planMaxStaff = $plan->max_staff;
         $this->planMaxBookings = $plan->max_monthly_bookings;
+        $this->planCommissionRate = $plan->commission_rate !== null ? (float) $plan->commission_rate : null;
+        $this->planMaxBranches = $plan->max_branches ?? 1;
+        $this->planMaxPortfolioItems = $plan->max_portfolio_items ?? 50;
+        $this->planSupportLevel = $plan->support_level ?? 'community';
         $this->planHasKot = (bool) $plan->has_kitchen_kot;
         $this->planHasWhatsapp = (bool) $plan->has_whatsapp_automation;
         $this->planHasAccounting = (bool) $plan->has_accounting_reports;
@@ -801,9 +818,13 @@ class AdminDashboard extends Component
             'planPriceWeekly' => 'required|numeric|min:0',
             'planPriceMonthly' => 'required|numeric|min:0',
             'planPriceYearly' => 'required|numeric|min:0',
-            'planMaxHalls' => 'required|integer|min:0',
-            'planMaxStaff' => 'required|integer|min:0',
-            'planMaxBookings' => 'required|integer|min:0',
+            'planMaxHalls' => 'required|integer|min:-1|max:999',
+            'planMaxStaff' => 'required|integer|min:-1|max:9999',
+            'planMaxBookings' => 'required|integer|min:-1|max:99999',
+            'planCommissionRate' => 'nullable|numeric|min:0|max:95',
+            'planMaxBranches' => 'required|integer|min:-1|max:999',
+            'planMaxPortfolioItems' => 'required|integer|min:-1|max:100000',
+            'planSupportLevel' => 'required|string|max:50',
         ]);
 
         $slug = Str::slug($this->planSlug ?: $this->planName);
@@ -830,6 +851,10 @@ class AdminDashboard extends Component
                 'max_halls' => $this->planMaxHalls,
                 'max_staff' => $this->planMaxStaff,
                 'max_monthly_bookings' => $this->planMaxBookings,
+                'commission_rate' => $this->planCommissionRate !== null && $this->planCommissionRate !== '' ? round((float) $this->planCommissionRate, 2) : null,
+                'max_branches' => (int) $this->planMaxBranches,
+                'max_portfolio_items' => (int) $this->planMaxPortfolioItems,
+                'support_level' => $this->planSupportLevel ?: 'community',
                 'has_kitchen_kot' => $this->planHasKot,
                 'has_whatsapp_automation' => $this->planHasWhatsapp,
                 'has_accounting_reports' => $this->planHasAccounting,
@@ -847,6 +872,10 @@ class AdminDashboard extends Component
                 'max_halls' => $this->planMaxHalls,
                 'max_staff' => $this->planMaxStaff,
                 'max_monthly_bookings' => $this->planMaxBookings,
+                'commission_rate' => $this->planCommissionRate !== null && $this->planCommissionRate !== '' ? round((float) $this->planCommissionRate, 2) : null,
+                'max_branches' => (int) $this->planMaxBranches,
+                'max_portfolio_items' => (int) $this->planMaxPortfolioItems,
+                'support_level' => $this->planSupportLevel ?: 'community',
                 'has_kitchen_kot' => $this->planHasKot,
                 'has_whatsapp_automation' => $this->planHasWhatsapp,
                 'has_accounting_reports' => $this->planHasAccounting,
@@ -1290,6 +1319,10 @@ class AdminDashboard extends Component
             'auditLogs' => $auditLogs,
             'platformTasks' => $platformTasks,
             'billingEnabled' => $this->billingEnabled(),
+            'platformRevenue' => app(PlatformRevenueService::class)->summary(),
+            'platformRevenueMonthly' => app(PlatformRevenueService::class)->monthlySeries(12),
+            'platformRevenueByCategory' => app(PlatformRevenueService::class)->commissionByCategory(),
+            'platformRevenueByPlan' => app(PlatformRevenueService::class)->subscriptionByPlan(),
             'newContactInquiriesCount' => ContactInquiry::where('status', 'NEW')->count(),
             'adminChartData' => $analytics->chartData($this->chartTimeframe, $this->chartMetric),
             'adminWaveData' => $analytics->waveData($this->chartTimeframe),

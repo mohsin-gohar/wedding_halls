@@ -170,6 +170,26 @@
                                         </span>
                                     </a>
 
+                                    <a href="{{ route('admin.commissions') }}"
+                                       class="flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition {{ request()->routeIs('admin.commissions') ? 'bg-[#C6A15B]/20 text-[#171513] dark:text-[#C6A15B] border-[#C6A15B]/60' : 'border-transparent text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#C6A15B]' }}">
+                                        <div class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                                            <span>Commission Collections</span>
+                                        </div>
+                                        <span class="text-[10px] font-sans font-bold px-1.5 py-0.5 rounded bg-black/10 dark:bg-white/10 text-stone-600 dark:text-stone-300">
+                                            {{ \App\Models\CommissionCollection::where('status', 'PENDING')->count() }}
+                                        </span>
+                                    </a>
+
+                                    <a href="{{ route('admin.dashboard', ['tab' => 'revenue']) }}"
+                                       @click="$dispatch('set-admin-tab', { tab: 'revenue' })"
+                                       class="flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition {{ request('tab') === 'revenue' ? 'bg-[#C6A15B]/20 text-[#171513] dark:text-[#C6A15B] border-[#C6A15B]/60' : 'border-transparent text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#C6A15B]' }}">
+                                        <div class="flex items-center gap-2.5">
+                                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                                            <span>Revenue Console</span>
+                                        </div>
+                                    </a>
+
                                     <a href="{{ route('admin.dashboard', ['tab' => 'halls']) }}" 
                                        @click="$dispatch('set-admin-tab', { tab: 'halls' })"
                                        class="flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition {{ request('tab') === 'halls' ? 'bg-[#C6A15B]/20 text-[#171513] dark:text-[#C6A15B] border-[#C6A15B]/60' : 'border-transparent text-stone-600 dark:text-stone-300 hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#C6A15B]' }}">
@@ -355,6 +375,14 @@
                     </a>
                     @endif
 
+                    @if(auth()->user()->isTenantOwner())
+                    <a href="{{ route('subscription.portal') }}"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('subscription.portal') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M7 15h2m4 0h4M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg>
+                        <span>Subscription &amp; Billing</span>
+                    </a>
+                    @endif
+
                     @if(! auth()->user()->isCustomer())
                     <a href="{{ route('support.center') }}" 
                         class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('support.center') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
@@ -498,7 +526,7 @@
                         </div>
                         <div class="min-w-0 text-left">
                             <strong class="text-[#171513] dark:text-white block font-semibold text-xs truncate group-hover:text-[#C6A15B] transition">{{ auth()->user()->name }}</strong>
-                            <span class="text-[9px] text-[#8F7239] dark:text-[#C6A15B] uppercase font-mono block tracking-wider truncate">
+                            <span class="text-[10px] text-[#8F7239] dark:text-[#C6A15B] uppercase font-mono block tracking-wider truncate">
                                 @if(auth()->user()->isSuperAdmin()) 👑 Super Admin
                                 @elseif(auth()->user()->isTenantOwner()) 👑 Hall Owner
                                 @elseif(auth()->user()->isHrManager()) 👥 HR Manager
@@ -528,7 +556,7 @@
             <header class="bg-white dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 px-4 sm:px-8 py-3.5 flex flex-wrap items-center justify-between gap-2 min-w-0 transition-colors duration-200">
                 <div class="flex items-center gap-3 min-w-0">
                     <!-- Mobile Hamburger -->
-                    <button type="button" @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-lg text-stone-600 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10">
+                    <button type="button" @click="sidebarOpen = !sidebarOpen" aria-label="Toggle navigation menu" class="lg:hidden p-2 rounded-lg text-stone-600 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"/></svg>
                     </button>
 
@@ -593,7 +621,7 @@
                                  x-transition:enter-end="opacity-100 scale-100"
                                  class="absolute right-0 mt-2 w-56 rounded-xl bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/40 shadow-2xl py-2 z-50 text-xs font-sans"
                                  style="display: none;">
-                                <div class="px-3 py-1.5 text-[9px] uppercase tracking-widest font-sans text-[#8F7239] dark:text-[#C6A15B] font-bold border-b border-[#E7E5E4] dark:border-white/10">Quick ERP Commands</div>
+                                <div class="px-3 py-1.5 text-[10px] uppercase tracking-widest font-sans text-[#8F7239] dark:text-[#C6A15B] font-bold border-b border-[#E7E5E4] dark:border-white/10">Quick ERP Commands</div>
                                 @if(auth()->user()->tenant_id && \App\Support\PermissionMatrix::userCan(auth()->user(), 'bookings.create'))
                                 <button type="button" onclick="Livewire.dispatch('openWalkInModal')" @click="quickMenuOpen = false"
                                         class="w-full text-left px-3 py-2 text-stone-700 dark:text-stone-200 hover:bg-[#C6A15B]/15 hover:text-[#C6A15B] flex items-center gap-2">

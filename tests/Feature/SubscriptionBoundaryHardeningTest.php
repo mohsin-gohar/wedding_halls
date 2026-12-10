@@ -105,8 +105,33 @@ class SubscriptionBoundaryHardeningTest extends TestCase
         );
     }
 
+    public function test_renewal_is_blocked_when_billing_disabled(): void
+    {
+        config(['platform.billing_enabled' => false]);
+
+        $tenant = $this->tenant();
+
+        try {
+            app(SubscriptionService::class)->renewSubscription(
+                $tenant,
+                $this->plan(),
+                'MONTHLY',
+                20000,
+                'CASH',
+                'BILLING-DISABLED-REF'
+            );
+            $this->fail('Renewal should be blocked while SaaS billing is disabled.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('SaaS billing is disabled', $e->getMessage());
+        }
+
+        $this->assertSame(0, SubscriptionPayment::query()->where('transaction_reference', 'BILLING-DISABLED-REF')->count());
+        $this->assertSame('EXPIRED', $tenant->fresh()->subscription_status);
+    }
+
     public function test_pending_cash_submission_does_not_activate_the_tenant(): void
     {
+        config(['platform.billing_enabled' => true]);
         $tenant = $this->tenant();
 
         $payment = app(SubscriptionService::class)->renewSubscription(

@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\Tenant;
 use App\Models\VendorLocation;
 use App\Support\PermissionMatrix;
 use Illuminate\Support\Facades\Auth;
@@ -186,6 +187,14 @@ class VendorLocationsManager extends Component
 
                 $location->update($payload);
             } else {
+                // Server-side subscription entitlement: plan branch limits.
+                $tenant = Tenant::query()->findOrFail($tenantId);
+                if (! $tenant->canAddBranch()) {
+                    $this->errorMessage = 'Your current plan\'s branch/location limit has been reached. Upgrade to add more.';
+
+                    return;
+                }
+
                 $payload['slug'] = VendorLocation::generateSlug($this->locationName, $tenantId);
                 $location = VendorLocation::create($payload);
             }

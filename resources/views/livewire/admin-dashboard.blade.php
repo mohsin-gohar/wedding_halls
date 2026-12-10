@@ -114,7 +114,7 @@
                 <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#C6A15B]">
                     Platform Turnover
                 </span>
-                <span class="px-2 py-0.5 rounded-full bg-[#C6A15B]/20 text-[#F2DE9A] border border-[#C6A15B]/40 text-[9px] font-bold font-sans uppercase">
+                <span class="px-2 py-0.5 rounded-full bg-[#C6A15B]/20 text-[#F2DE9A] border border-[#C6A15B]/40 text-[10px] font-bold font-sans uppercase">
                     ★ Gross GMV
                 </span>
             </div>
@@ -139,7 +139,7 @@
                     <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B]">
                         Platform Footfall
                     </span>
-                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#F2DE9A] border border-[#C6A15B]/40 text-[9px] font-bold font-sans uppercase">
+                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#F2DE9A] border border-[#C6A15B]/40 text-[10px] font-bold font-sans uppercase">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#C6A15B] animate-ping"></span>
                         <span>{{ $activeSessionsCount }} Live</span>
                     </span>
@@ -622,6 +622,12 @@
             <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ $activeTab === 'payments' ? 'bg-[#171513]/20 text-[#171513]' : 'bg-black/10 dark:bg-white/10 text-stone-500 dark:text-stone-400' }}">{{ $totalSubscriptionPayments }}</span>
         </button>
         @endif
+
+        <button wire:click="setTab('revenue')"
+                class="px-4 py-2.5 rounded-xl font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap flex items-center gap-2 {{ $activeTab === 'revenue' ? 'bg-[#C6A15B] text-[#171513] shadow-md shadow-[#C6A15B]/25 border border-[#F2DE9A]/50' : 'text-stone-600 dark:text-stone-300 hover:text-[#C6A15B] hover:bg-black/5 dark:hover:bg-white/5' }}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>Revenue Console</span>
+        </button>
 
         <button wire:click="setTab('halls')" 
                 class="px-4 py-2.5 rounded-xl font-bold uppercase tracking-wider transition-all duration-200 whitespace-nowrap flex items-center gap-2 {{ $activeTab === 'halls' ? 'bg-[#C6A15B] text-[#171513] shadow-md shadow-[#C6A15B]/25 border border-[#F2DE9A]/50' : 'text-stone-600 dark:text-stone-300 hover:text-[#C6A15B] hover:bg-black/5 dark:hover:bg-white/5' }}">
@@ -1229,6 +1235,10 @@
                                 <div>• Max Halls: <strong class="text-[#171513] dark:text-white">{{ $p->max_halls === -1 ? 'Unlimited' : $p->max_halls }}</strong></div>
                                 <div>• Staff Accounts: <strong class="text-[#171513] dark:text-white">{{ $p->max_staff === -1 ? 'Unlimited' : $p->max_staff }}</strong></div>
                                 <div>• Monthly Bookings: <strong class="text-[#171513] dark:text-white">{{ $p->max_monthly_bookings === -1 ? 'Unlimited' : $p->max_monthly_bookings }}</strong></div>
+                                <div>• Platform Commission: <strong class="text-[#171513] dark:text-white">{{ $p->commission_rate !== null ? number_format((float) $p->commission_rate, 1).'%' : 'Inherit rate' }}</strong></div>
+                                <div>• Max Branches: <strong class="text-[#171513] dark:text-white">{{ $p->max_branches === -1 ? 'Unlimited' : ($p->max_branches ?? 1) }}</strong></div>
+                                <div>• Portfolio Items: <strong class="text-[#171513] dark:text-white">{{ $p->max_portfolio_items === -1 ? 'Unlimited' : ($p->max_portfolio_items ?? 50) }}</strong></div>
+                                <div>• Support: <strong class="text-[#171513] dark:text-white">{{ $p->support_level ?? 'community' }}</strong></div>
                                 <div>• Kitchen KOT: <strong class="text-[#171513] dark:text-white">{{ $p->has_kitchen_kot ? 'Included' : 'No' }}</strong></div>
                                 <div>• WhatsApp Bot: <strong class="text-[#171513] dark:text-white">{{ $p->has_whatsapp_automation ? 'Included' : 'No' }}</strong></div>
                             </div>
@@ -1352,6 +1362,98 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </div>
+    @endif
+
+    <!-- ===================================================================
+         TAB 4X: PLATFORM REVENUE CONSOLE (real ledger-backed figures)
+         =================================================================== -->
+    @if($activeTab === 'revenue')
+        <div class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E7E5E4] dark:border-white/10">
+                <div>
+                    <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-normal">Platform Revenue Console</h3>
+                    <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">Separated booking volume, vendor earnings, platform commission, subscription revenue, refunds and payouts. GMV is <strong>not</strong> platform income.</p>
+                </div>
+                <a href="{{ route('admin.commissions') }}" class="tbtn tbtn-dark text-xs">Commission Collections</a>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                @php
+                    $revenueCards = [
+                        ['label' => 'Net Platform Revenue', 'value' => $platformRevenue['netPlatformRevenue'], 'hint' => 'subscription + commission collected − reversals'],
+                        ['label' => 'Subscription Collected', 'value' => $platformRevenue['subscriptionCollected'], 'hint' => 'approved SaaS cash verified'],
+                        ['label' => 'Subscription Pending', 'value' => $platformRevenue['subscriptionPending'], 'hint' => $platformRevenue['subscriptionPendingCount'].' payments awaiting verification'],
+                        ['label' => 'Commission Earned', 'value' => $platformRevenue['commissionEarned'], 'hint' => 'accrued on fully paid bookings, less reversals'],
+                        ['label' => 'Commission Collected', 'value' => $platformRevenue['commissionCollected'], 'hint' => 'actual verified platform cash received'],
+                        ['label' => 'Commission Receivable', 'value' => $platformRevenue['commissionReceivable'], 'hint' => 'earned − collected (indicative)'],
+                        ['label' => 'Payouts Outstanding', 'value' => $platformRevenue['payoutsOutstanding'], 'hint' => 'vendor payouts owed (requested + processing)'],
+                        ['label' => 'Payouts Paid', 'value' => $platformRevenue['payoutsPaid'], 'hint' => 'vendor payouts already processed'],
+                        ['label' => 'Customer Refunds', 'value' => $platformRevenue['refunds'], 'hint' => 'hall + service refunds recorded'],
+                        ['label' => 'GMV (booking value)', 'value' => $platformRevenue['gmv'], 'hint' => 'total booking value, NOT platform revenue'],
+                        ['label' => 'Vendor Gross Earnings', 'value' => $platformRevenue['vendorGrossEarnings'], 'hint' => 'fully paid booking value for vendors'],
+                        ['label' => 'Commission Pending Verification', 'value' => $platformRevenue['commissionPendingCollection'], 'hint' => 'submitted, not yet verified'],
+                    ];
+                @endphp
+                @foreach($revenueCards as $card)
+                    <div class="p-5 border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-white/5 space-y-1">
+                        <span class="block text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400">{{ $card['label'] }}</span>
+                        <span class="block font-cinzel text-xl font-bold text-[#171513] dark:text-white">PKR {{ number_format((float) $card['value'], 2) }}</span>
+                        <span class="block text-[10px] text-stone-500 dark:text-stone-400">{{ $card['hint'] }}</span>
+                    </div>
+                @endforeach
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <!-- Monthly series -->
+                <div class="border border-[#E7E5E4] dark:border-white/10 p-5">
+                    <h4 class="font-mono text-xs uppercase tracking-wider text-stone-500 mb-3">Monthly (12)</h4>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs font-mono">
+                            <thead><tr class="text-left text-stone-500"><th class="py-1">Month</th><th class="py-1 text-right">Subscription</th><th class="py-1 text-right">Commission Earned</th><th class="py-1 text-right">Commission Collected</th><th class="py-1 text-right">Net</th></tr></thead>
+                            <tbody>
+                                @foreach($platformRevenueMonthly as $row)
+                                    <tr class="border-t border-[#E7E5E4] dark:border-white/10">
+                                        <td class="py-1.5">{{ $row['month'] }}</td>
+                                        <td class="py-1.5 text-right">{{ number_format($row['subscriptionCollected'], 0) }}</td>
+                                        <td class="py-1.5 text-right">{{ number_format($row['commissionEarned'], 0) }}</td>
+                                        <td class="py-1.5 text-right">{{ number_format($row['commissionCollected'], 0) }}</td>
+                                        <td class="py-1.5 text-right font-bold">{{ number_format($row['netPlatformRevenue'], 0) }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- By category / plan -->
+                <div class="space-y-6">
+                    <div class="border border-[#E7E5E4] dark:border-white/10 p-5">
+                        <h4 class="font-mono text-xs uppercase tracking-wider text-stone-500 mb-3">Commission by Vendor Category</h4>
+                        @if(empty($platformRevenueByCategory))
+                            <p class="text-xs text-stone-400">No earned commission recorded yet.</p>
+                        @else
+                            <ul class="space-y-1.5 text-xs">
+                                @foreach($platformRevenueByCategory as $row)
+                                    <li class="flex justify-between"><span>{{ $row['category'] }} ({{ $row['bookings'] }})</span><span class="font-mono">PKR {{ number_format($row['commissionEarned'], 0) }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                    <div class="border border-[#E7E5E4] dark:border-white/10 p-5">
+                        <h4 class="font-mono text-xs uppercase tracking-wider text-stone-500 mb-3">Subscription Revenue by Plan</h4>
+                        @if(empty($platformRevenueByPlan))
+                            <p class="text-xs text-stone-400">No approved subscription revenue recorded yet.</p>
+                        @else
+                            <ul class="space-y-1.5 text-xs">
+                                @foreach($platformRevenueByPlan as $row)
+                                    <li class="flex justify-between"><span>{{ $row['plan'] }} ({{ $row['payments'] }})</span><span class="font-mono">PKR {{ number_format($row['collected'], 0) }}</span></li>
+                                @endforeach
+                            </ul>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     @endif
@@ -2365,9 +2467,30 @@
                             <input type="number" wire:model="planMaxStaff" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                         </div>
                         <div>
-                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Bookings/Mo</label>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Bookings/Mo (-1 unlim)</label>
                             <input type="number" wire:model="planMaxBookings" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                         </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Commission % per Booking</label>
+                            <input type="number" wire:model="planCommissionRate" min="0" max="95" step="0.5" placeholder="e.g. 12" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
+                            <span class="block text-[9px] text-white/40 mt-0.5 font-mono">blank = use category/tenant/global rate</span>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Branches (-1 unlim)</label>
+                            <input type="number" wire:model="planMaxBranches" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Portfolio Items</label>
+                            <input type="number" wire:model="planMaxPortfolioItems" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Support Level</label>
+                        <input type="text" wire:model="planSupportLevel" maxlength="50" placeholder="community / email / priority / dedicated" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B]">
                     </div>
 
                     <div>

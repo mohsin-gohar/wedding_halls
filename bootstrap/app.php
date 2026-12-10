@@ -10,6 +10,7 @@ use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\ResolveTenantBrand;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TwoFactorAuth;
+use App\Services\Monitoring\ErrorReporter;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'webhooks/*',
             'api/*',
+            'mcp', // Public read-only Streamable HTTP endpoint; origin-checked in its controller.
         ]);
 
         // Enforce HTTPS redirects early (production only via FORCE_HTTPS).
@@ -65,6 +67,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Deliver unhandled 5xx errors to the configured monitoring webhook.
+        // Client errors (404/403/422/429) are filtered inside the reporter.
+        $exceptions->report(function (Throwable $e) {
+            app(ErrorReporter::class)->report($e);
+        });
+
         $exceptions->render(function (ThrottleRequestsException $e, $request) {
             $headers = $e->getHeaders();
             $retryAfter = (int) ($headers['Retry-After'] ?? 60);

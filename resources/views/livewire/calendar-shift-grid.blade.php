@@ -268,7 +268,7 @@
                                             </div>
                                             <span class="text-[10px] {{ $labelClasses }} block truncate font-sans">{{ $booking->customer_name }}</span>
                                         </div>
-                                        <span class="text-[9px] font-mono px-1 py-0.2 {{ $labelClasses }} font-bold shrink-0 ml-1">
+                                        <span class="text-[10px] font-mono px-1 py-0.2 {{ $labelClasses }} font-bold shrink-0 ml-1">
                                             {{ $isInquiry ? 'INQ' : ($isHold ? 'HOLD' : 'CNF') }}
                                         </span>
                                     </button>

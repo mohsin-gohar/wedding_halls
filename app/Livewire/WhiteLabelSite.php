@@ -49,6 +49,11 @@ class WhiteLabelSite extends Component
             return null;
         }
 
+        // Custom website is a plan entitlement (no plan / free launch = allowed).
+        if (! $tenant->planAllows('custom_website')) {
+            return null;
+        }
+
         return $tenant;
     }
 

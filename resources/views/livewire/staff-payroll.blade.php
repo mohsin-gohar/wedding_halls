@@ -230,7 +230,7 @@
                             </td>
                             <td class="p-3 text-[#171513] font-semibold" title="Late: {{ $p->late_deduction }} | Absent: {{ $p->absence_deduction }} | Half day: {{ $p->half_day_deduction }} | Unpaid leave: {{ $p->unpaid_leave_deduction }} | Advances: {{ $p->advances }}">
                                 - PKR {{ number_format($p->deductions) }}
-                                <span class="block text-[9px] text-stone-500 font-mono font-normal">P{{ $p->present_days }} A{{ $p->absent_days }} L{{ $p->late_days }} ½{{ $p->half_days }} LV{{ $p->unpaid_leave_days }}</span>
+                                <span class="block text-[10px] text-stone-500 font-mono font-normal">P{{ $p->present_days }} A{{ $p->absent_days }} L{{ $p->late_days }} ½{{ $p->half_days }} LV{{ $p->unpaid_leave_days }}</span>
                             </td>
                             <td class="p-3 font-bold text-sm text-[#171513]">
                                 PKR {{ number_format($p->net_salary) }}
@@ -409,7 +409,7 @@
 
                 <div class="border-t border-white/10 pt-3 flex items-center justify-end gap-2 font-mono text-xs">
                     <button wire:click="$set('showPayModal', false)" class="px-4 py-2 border border-white/20 text-white">Cancel</button>
-                    <button wire:click="markAsPaid" class="px-5 py-2 bg-[#C6A15B] hover:bg-[#C6A15B] text-white font-bold uppercase">
+                    <button wire:click="markAsPaid" class="px-5 py-2 bg-[#C6A15B] hover:bg-[#C6A15B] text-[#171513] font-bold uppercase">
                         Confirm Payout &rarr;
                     </button>
                 </div>

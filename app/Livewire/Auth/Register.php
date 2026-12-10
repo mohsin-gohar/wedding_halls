@@ -155,6 +155,15 @@ class Register extends Component
             $defaultPlan = SubscriptionPlan::where('slug', 'starter-marquee')->first()
                 ?? SubscriptionPlan::where('is_active', true)->orderBy('price_monthly', 'asc')->first();
 
+            // Trial length: the plan's configured trial when set, otherwise the
+            // platform complimentary window. Both are configuration, never
+            // hardcoded pricing.
+            $trialDays = (int) ($defaultPlan?->trial_days ?? 0);
+            if ($trialDays <= 0) {
+                $trialDays = (int) config('platform.free_access_days', 30);
+            }
+            $trialEndsAt = now()->addDays($trialDays);
+
             $tenant = Tenant::create([
                 'name' => $this->hallName,
                 'slug' => $slug,
@@ -168,9 +177,8 @@ class Register extends Component
                 'subscription_status' => 'TRIAL',
                 'billing_cycle' => 'MONTHLY',
                 'subscription_starts_at' => now(),
-                'subscription_expires_at' => now()->addDays(
-                    (int) config('platform.free_access_days', 30)
-                ),
+                'subscription_expires_at' => $trialEndsAt,
+                'trial_ends_at' => $trialEndsAt,
                 'verification_status' => 'PENDING',
                 'currency' => 'PKR',
                 'is_active' => true,
@@ -275,7 +283,18 @@ class Register extends Component
 
     public function render()
     {
-        return view('livewire.auth.register')
-            ->layout('components.layouts.auth', ['title' => 'Register Your Business — Riwaj Grand']);
+        $defaultPlan = SubscriptionPlan::where('slug', 'starter-marquee')->first()
+            ?? SubscriptionPlan::where('is_active', true)->orderBy('price_monthly', 'asc')->first();
+
+        $trialDays = (int) ($defaultPlan?->trial_days ?? 0);
+        if ($trialDays <= 0) {
+            $trialDays = (int) config('platform.free_access_days', 30);
+        }
+
+        return view('livewire.auth.register', [
+            'trialDays' => $trialDays,
+            'defaultPlan' => $defaultPlan,
+            'billingEnabled' => (bool) config('platform.billing_enabled', false),
+        ])->layout('components.layouts.auth', ['title' => 'Register Your Business - Riwaj Grand']);
     }
 }

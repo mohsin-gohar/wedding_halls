@@ -72,6 +72,10 @@ class ServiceBookingService
                 throw ServiceBookingException::invalidState('This vendor subscription does not allow new bookings.');
             }
 
+            if (! $tenant->canAddMonthlyBooking()) {
+                throw ServiceBookingException::invalidState('Monthly booking limit reached for your current plan.');
+            }
+
             if ($rfq->status !== 'OPEN') {
                 throw ServiceBookingException::notAwardable('This quotation request has already been awarded or closed.');
             }
@@ -154,6 +158,47 @@ class ServiceBookingService
     }
 
     /**
+     * Customer rejects an individual pending quotation on their own RFQ.
+     * Rejecting one offer does not close the request; other vendors may
+     * still respond or be accepted. Ownership + PENDING + OPEN re-checked
+     * under a row lock.
+     */
+    public function rejectQuote(int $rfqBidId, ?int $customerId = null): void
+    {
+        DB::transaction(function () use ($rfqBidId, $customerId): void {
+            $bid = RFQBid::query()->with('rfq')->whereKey($rfqBidId)->lockForUpdate()->first();
+
+            if (! $bid?->rfq) {
+                throw ServiceBookingException::notFound('The quotation record could not be found.');
+            }
+
+            $rfq = RFQ::query()->whereKey($bid->rfq_id)->lockForUpdate()->first();
+
+            if (! $rfq) {
+                throw ServiceBookingException::notFound('The quotation request could not be found.');
+            }
+
+            if ($customerId !== null && (int) $customerId !== (int) $rfq->client_id) {
+                throw ServiceBookingException::invalidState('Only the request owner may reject this quotation.');
+            }
+
+            if ($rfq->status !== 'OPEN') {
+                throw ServiceBookingException::notAwardable('This quotation request has already been awarded or closed.');
+            }
+
+            if ((string) $bid->rfq_id !== (string) $rfq->id) {
+                throw ServiceBookingException::notFound('The quotation does not belong to this request.');
+            }
+
+            if ($bid->status !== 'PENDING') {
+                throw ServiceBookingException::notAwardable('This quotation has already been answered.');
+            }
+
+            $bid->update(['status' => 'REJECTED']);
+        });
+    }
+
+    /**
      * Vendor declines a quotation request — closes the RFQ and rejects every
      * still-pending offer so no stale bid can be awarded afterwards.
      */
@@ -220,6 +265,10 @@ class ServiceBookingService
 
             if (! $tenant || ! $tenant->canAcceptBookings()) {
                 throw ServiceBookingException::invalidState('This vendor subscription does not allow new bookings.');
+            }
+
+            if (! $tenant->canAddMonthlyBooking()) {
+                throw ServiceBookingException::invalidState('Monthly booking limit reached for your current plan.');
             }
 
             $tenant->load('vendorCategory');
@@ -884,18 +933,13 @@ class ServiceBookingService
 
     public function commissionRateFor(Tenant $tenant): float
     {
-        $rate = (float) ($tenant->commission_rate ?? 0);
+        $category = $tenant->vendorCategory;
 
-        if ($rate > 1) {
-            // Stored as whole percent (20 => 20%).
-            $rate = $rate / 100;
-        }
-
-        if ($rate <= 0) {
-            $rate = (float) PlatformSetting::get('marketplace.commission.default_rate', 0.05);
-        }
-
-        return min(0.95, max(0.0, $rate));
+        return app(CommissionRateService::class)->forTenant(
+            $tenant,
+            $category?->slug,
+            $category?->booking_mode,
+        );
     }
 
     public function resolveAdvancePercent(): float
@@ -1157,6 +1201,34 @@ class ServiceBookingService
             ->where('status', 'REQUESTED')
             ->where('service_booking_id', $bookingKey)
             ->update(['status' => 'CANCELLED', 'updated_at' => now()]);
+
+        // Reverse platform commission proportionally for the refunded cash so
+        // earned commission is never overstated after a cancellation/refund.
+        // The vendor wallet is deliberately not credited: the commission was
+        // never paid to the vendor. The cumulative reversal is tracked on the
+        // booking (additive) and audited; historical rows are not rewritten.
+        $quoted = (float) $booking->quoted_amount;
+        $snapshot = (float) ($booking->commission_amount ?? 0);
+
+        if ($snapshot > 0 && $quoted > 0) {
+            $alreadyReversed = (float) ($booking->commission_reversed_amount ?? 0);
+            $reversal = round($snapshot * min(1.0, $amount / $quoted), 2);
+            $reversal = max(0.0, min($reversal, round($snapshot - $alreadyReversed, 2)));
+
+            if ($reversal > 0) {
+                $booking->forceFill([
+                    'commission_reversed_amount' => round($alreadyReversed + $reversal, 2),
+                ])->save();
+
+                AuditLog::log(
+                    'SERVICE_COMMISSION_REVERSED',
+                    'Commission reversal of PKR '.number_format($reversal, 2)." recorded for service booking [{$booking->booking_reference}] after cash refund.",
+                    $booking->tenant_id,
+                    'ServiceBooking',
+                    (string) $booking->id
+                );
+            }
+        }
     }
 
     protected function settleServiceBookingPayment(ServiceBooking $booking): void

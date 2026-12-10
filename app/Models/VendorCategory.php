@@ -90,4 +90,22 @@ class VendorCategory extends Model
     {
         return $this->parent_id === null;
     }
+
+    /** ERP workflow type for this category. */
+    public function erpWorkflow(): string
+    {
+        // Each category defines its own ERP workflow pattern.
+        // Categories that share the same booking mode share the same workflow.
+        return match ($this->booking_mode) {
+            'SHIFT_VENUE' => 'shift_venue',    // Hall shift-based booking
+            'DATE_EVENT' => 'date_event',     // Full-day event booking
+            'HOURLY' => 'hourly',         // Hourly blocks
+            'APPOINTMENT' => 'appointment',    // Time-slot appointments
+            'PER_HEAD' => 'per_head',       // Per-head catering
+            'PROJECT' => 'project',        // Custom project quotation
+            'CONSULTATION' => 'consultation',   // Consultation-based
+            'TRANSPORT' => 'transport',      // Vehicle/fleet booking
+            default => 'custom',         // Category-specific flow
+        };
+    }
 }

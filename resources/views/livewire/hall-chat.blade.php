@@ -60,7 +60,7 @@
                                     <span class="text-xs font-mono font-bold text-[#171513] dark:text-white truncate">
                                         Client #{{ substr(md5($participant['session_id']), 0, 6) }}
                                     </span>
-                                    <span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
                                         {{ $participant['message_count'] }} msgs
                                     </span>
                                 </div>

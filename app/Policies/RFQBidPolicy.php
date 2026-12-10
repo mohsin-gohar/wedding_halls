@@ -12,19 +12,22 @@ class RFQBidPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
-        if ($user->isTenantOwner()) {
-            return $bid->vendor_id === $user->id;
-        }
+
         if ($user->isCustomer()) {
-            return $bid->rfq->client_id === $user->id;
+            return (string) $bid->rfq?->client_id === (string) $user->id;
         }
 
-        return false;
+        // Vendor staff of the bidding business (tenant-scoped, never by user id alone).
+        $bidVendorTenant = $bid->vendor?->tenant_id;
+
+        return $user->tenant_id
+            && $bidVendorTenant
+            && (string) $user->tenant_id === (string) $bidVendorTenant;
     }
 
     public function create(User $user): bool
     {
-        return $user->isTenantOwner() || $user->isSuperAdmin();
+        return $user->tenant_id !== null || $user->isSuperAdmin();
     }
 
     public function update(User $user, RFQBid $bid): bool
@@ -32,10 +35,12 @@ class RFQBidPolicy
         if ($user->isSuperAdmin()) {
             return true;
         }
-        if ($user->isTenantOwner()) {
-            return $bid->vendor_id === $user->id;
-        }
 
-        return false;
+        $bidVendorTenant = $bid->vendor?->tenant_id;
+
+        return $user->tenant_id
+            && $bidVendorTenant
+            && (string) $user->tenant_id === (string) $bidVendorTenant
+            && $bid->isPending();
     }
 }

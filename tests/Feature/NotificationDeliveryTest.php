@@ -198,6 +198,29 @@ class NotificationDeliveryTest extends TestCase
         $this->assertNull($notification->fresh()->email_sent_at);
     }
 
+    public function test_email_notification_view_renders_with_an_action_button(): void
+    {
+        $user = new User(['name' => 'Test Recipient']);
+
+        $notification = new Notification([
+            'type' => 'TEST_NOTIFICATION',
+            'title' => 'Booking Confirmed',
+            'message' => 'Your event is confirmed.',
+            'data' => ['action_url' => 'https://example.test/bookings/1'],
+        ]);
+
+        $html = view('emails.notification', [
+            'user' => $user,
+            'notification' => $notification,
+        ])->render();
+
+        $this->assertStringContainsString('Booking Confirmed', $html);
+        $this->assertStringContainsString('Hello Test Recipient', $html);
+        $this->assertStringContainsString('Your event is confirmed.', $html);
+        $this->assertStringContainsString('View Details', $html);
+        $this->assertStringContainsString('https://example.test/bookings/1', $html);
+    }
+
     public function test_notification_inherits_the_recipient_tenant_when_omitted(): void
     {
         $tenant = Tenant::create([

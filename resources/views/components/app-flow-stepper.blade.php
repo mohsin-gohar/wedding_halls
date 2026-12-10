@@ -64,7 +64,7 @@
                 @endif
 
                     <!-- Step Number / Status Icon -->
-                    <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition {{ $isCurrent ? 'bg-[#C6A15B] text-[#171513]' : ($isPassed ? 'bg-[#C6A15B] text-white' : 'bg-white/10 text-white/50 group-hover:text-white') }}">
+                    <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 transition {{ $isCurrent ? 'bg-[#C6A15B] text-[#171513]' : ($isPassed ? 'bg-[#C6A15B] text-[#171513]' : 'bg-white/10 text-white/50 group-hover:text-white') }}">
                         @if($isPassed)
                             <span>✓</span>
                         @else
@@ -77,7 +77,7 @@
                         <span class="text-[11px] font-medium tracking-wide uppercase truncate block {{ $isCurrent ? 'text-white' : ($isPassed ? 'text-[#C6A15B]' : 'text-white/60 group-hover:text-white') }}">
                             {{ $step['name'] }}
                         </span>
-                        <span class="text-[9px] text-white/40 truncate block font-light">
+                        <span class="text-[10px] text-white/40 truncate block font-light">
                             {{ $step['desc'] }}
                         </span>
                     </div>

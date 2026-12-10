@@ -160,7 +160,7 @@ class PackageManager extends Component
         $this->perHeadPrice = (float) $package->per_head_price;
         $this->minGuests = (int) $package->min_guests;
         $this->isActive = (bool) $package->is_active;
-        $this->menuItems = is_array($package->menu_items_json) ? $package->menu_items_json : [];
+        $this->menuItems = $package->flatMenuItems();
         $this->newMenuItemName = '';
         $this->feedbackMessage = null;
         $this->errorMessage = null;

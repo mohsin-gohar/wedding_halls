@@ -1,4 +1,4 @@
-﻿<div id="riwaj-grand-public-ai-chatbot"
+<div id="riwaj-grand-public-ai-chatbot"
      x-data="{
          open: false,
          openChat() {
@@ -126,7 +126,7 @@
                             bg-white dark:bg-[#1c1917] text-[#171513] dark:text-stone-100 border border-[#C6A15B]/30 rounded-tl-none shadow-md
                         @endif
                     ">
-                        <div class="flex items-center justify-between gap-3 text-[9px] font-mono opacity-75">
+                        <div class="flex items-center justify-between gap-3 text-[10px] font-mono opacity-75">
                             <span class="font-bold uppercase tracking-wider">
                                 @if($msg['sender'] === 'user')
                                     You (Guest)

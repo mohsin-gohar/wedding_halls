@@ -78,10 +78,18 @@ class CalendarIntegrityTest extends TestCase
     public function test_inquiry_is_labelled_non_blocking_and_false_hold_claim_is_removed(): void
     {
         $hall = $this->hall();
-        $this->bookingFor($hall, Carbon::now()->startOfMonth()->addDays(6)->format('Y-m-d'), 'INQUIRY', 'Inquiry Customer');
+
+        // Seed data creates a CONFIRMED booking for "today" at this hall. The
+        // calendar shows only the highest-priority booking per slot, so an
+        // INQUIRY created on the same date/slot would be hidden and this test
+        // would fail depending on the day it runs. Put the inquiry in the next
+        // month, where no seeded booking can occupy the slot.
+        $date = Carbon::now()->startOfMonth()->addMonth()->addDays(6)->format('Y-m-d');
+        $this->bookingFor($hall, $date, 'INQUIRY', 'Inquiry Customer');
 
         Livewire::actingAs($this->owner($hall))
             ->test(CalendarShiftGrid::class)
+            ->call('nextMonth')
             ->assertSee('Inquiry (non-blocking)')
             ->assertSee('INQ')
             ->assertDontSee('On Hold (24H)');

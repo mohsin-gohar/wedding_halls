@@ -127,6 +127,7 @@ class SubscriptionService
                     }
 
                     $processedTenants[] = $transition;
+                    $this->notifyLifecycleTransition($transition);
                 }
             }, 'id');
 
@@ -179,6 +180,10 @@ class SubscriptionService
             if (! $approver->isSuperAdmin()) {
                 throw new \InvalidArgumentException('Only a Super Admin may instantly approve a subscription.');
             }
+        }
+
+        if (! $this->billingEnabled()) {
+            throw new \InvalidArgumentException('SaaS billing is disabled; renewal submissions are blocked until BILLING_ENABLED=true.');
         }
 
         return DB::transaction(function () use ($tenant, $plan, $billingCycle, $amount, $paymentMethod, $transactionReference, $autoApprove, $approvedByUserId): SubscriptionPayment {
@@ -264,5 +269,228 @@ class SubscriptionService
         }
 
         return false;
+    }
+
+    public function downgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null): ?SubscriptionPayment
+    {
+        // Cannot downgrade from a non-payable state
+        if (! in_array($tenant->subscription_status, ['ACTIVE'], true)) {
+            return null;
+        }
+
+        // Cannot downgrade to the same plan
+        if ($tenant->subscription_plan_id === $newPlan->id) {
+            return null;
+        }
+
+        // Enforce: free tier can only upgrade, never downgrade
+        if ($tenant->subscription_plan->isFreeTier()) {
+            return null; // Free tier tenants cannot downgrage
+        }
+
+        // Cannot downgrade to free tier via this flow (use upgradeSubscription instead)
+        if ($newPlan->isFreeTier()) {
+            return null;
+        }
+
+        // Payment amount based on new plan and billing cycle
+        $billingCycle = $tenant->billing_cycle ?? 'MONTHLY';
+        $planAmount = round((float) match ($billingCycle) {
+            'WEEKLY' => $newPlan->price_weekly ?? 0,
+            'YEARLY' => $newPlan->price_yearly ?? 0,
+            default => $newPlan->price_monthly ?? 0,
+        }, 2);
+
+        if ($planAmount <= 0) {
+            return null;
+        }
+
+        // Process cash payment (per cash-only policy)
+        if (! $this->billingEnabled()) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount): ?SubscriptionPayment {
+            $lockedTenant = Tenant::query()
+                ->whereKey($tenant->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $payment = SubscriptionPayment::create([
+                'tenant_id' => $lockedTenant->id,
+                'subscription_plan_id' => $newPlan->id,
+                'billing_cycle' => 'MONTHLY',
+                'amount' => $planAmount,
+                'payment_method' => CashOnlyPayments::CASH,
+                'status' => 'PENDING',
+                'transaction_reference' => $transactionReference ?? ('RG-SUB-'.strtoupper(bin2hex(random_bytes(4)))),
+                'notes' => 'Subscription downgrade payment; awaiting Super Admin verification.',
+            ]);
+
+            // Immediately apply the downgrade (auto-approve for internal use)
+            $this->applyApprovedSubscription($lockedTenant, $newPlan, 'MONTHLY');
+
+            return $payment;
+        });
+    }
+
+    public function upgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null): ?SubscriptionPayment
+    {
+        // Cannot upgrade from a non-payable state
+        if (! in_array($tenant->subscription_status, ['ACTIVE', 'TRIAL'], true)) {
+            return null;
+        }
+
+        // Cannot upgrade to the same plan
+        if ($tenant->subscription_plan_id === $newPlan->id) {
+            return null;
+        }
+
+        // Enforce: free tier can only upgrade, never downgrade
+        if ($tenant->subscription_plan->isFreeTier() && ! $newPlan->isFreeTier()) {
+            // Allow upgrade from free to paid
+        } elseif (! $tenant->subscription_plan->isFreeTier() && $newPlan->isFreeTier()) {
+            return null; // Cannot downgrade to free tier via this flow
+        }
+
+        // Payment amount based on new plan and billing cycle
+        $billingCycle = $tenant->billing_cycle ?? 'MONTHLY';
+        $planAmount = round((float) match ($billingCycle) {
+            'WEEKLY' => $newPlan->price_weekly ?? 0,
+            'YEARLY' => $newPlan->price_yearly ?? 0,
+            default => $newPlan->price_monthly ?? 0,
+        }, 2);
+
+        if ($planAmount <= 0) {
+            return null;
+        }
+
+        // Process cash payment (per cash-only policy)
+        if (! $this->billingEnabled()) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount): ?SubscriptionPayment {
+            $lockedTenant = Tenant::query()
+                ->whereKey($tenant->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $payment = SubscriptionPayment::create([
+                'tenant_id' => $lockedTenant->id,
+                'subscription_plan_id' => $newPlan->id,
+                'billing_cycle' => 'MONTHLY',
+                'amount' => $planAmount,
+                'payment_method' => CashOnlyPayments::CASH,
+                'status' => 'PENDING',
+                'transaction_reference' => $transactionReference ?? ('RG-SUB-'.strtoupper(bin2hex(random_bytes(4)))),
+                'notes' => 'Subscription upgrade payment; awaiting Super Admin verification.',
+            ]);
+
+            // Immediately apply the upgrade (auto-approve for internal use)
+            $this->applyApprovedSubscription($lockedTenant, $newPlan, 'MONTHLY');
+
+            return $payment;
+        });
+    }
+
+    /** Server-side SaaS billing master switch (BILLING_ENABLED). */
+    public function billingEnabled(): bool
+    {
+        return (bool) config('platform.billing_enabled', false);
+    }
+
+    /**
+     * Vendor requests cancellation at the end of the paid period. Access is
+     * not cut early and no data is deleted; the flag is audited.
+     */
+    public function requestCancellation(Tenant $tenant, ?int $actorUserId = null): void
+    {
+        DB::transaction(function () use ($tenant): void {
+            $locked = Tenant::query()->whereKey($tenant->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->cancel_at_period_end) {
+                return;
+            }
+
+            $locked->update([
+                'cancel_at_period_end' => true,
+                'cancellation_requested_at' => Carbon::now(),
+            ]);
+
+            AuditLog::log(
+                'SUBSCRIPTION_CANCELLATION_REQUESTED',
+                "Tenant [{$locked->name}] requested cancellation at period end; access continues until [".($locked->subscription_expires_at?->format('Y-m-d') ?? 'expiry').'] and data is preserved.',
+                $locked->id,
+                'Tenant',
+                (string) $locked->id
+            );
+        });
+    }
+
+    /** Withdraw a pending cancellation request (before the period ends). */
+    public function resumeSubscription(Tenant $tenant): void
+    {
+        DB::transaction(function () use ($tenant): void {
+            $locked = Tenant::query()->whereKey($tenant->getKey())->lockForUpdate()->firstOrFail();
+
+            if (! $locked->cancel_at_period_end) {
+                return;
+            }
+
+            $locked->update([
+                'cancel_at_period_end' => false,
+                'cancellation_requested_at' => null,
+            ]);
+
+            AuditLog::log(
+                'SUBSCRIPTION_CANCELLATION_WITHDRAWN',
+                "Tenant [{$locked->name}] withdrew the cancellation request.",
+                $locked->id,
+                'Tenant',
+                (string) $locked->id
+            );
+        });
+    }
+
+    /**
+     * In-app notification for a lifecycle transition. Transport failures
+     * (mail/SMS/webhook) must never roll back or break the financial state
+     * transition that already committed.
+     */
+    private function notifyLifecycleTransition(array $transition): void
+    {
+        try {
+            $tenantId = (string) $transition['tenant_id'];
+            $recipients = User::query()
+                ->where('tenant_id', $tenantId)
+                ->whereNotIn('role', ['ROLE_CUSTOMER'])
+                ->where('status', 'ACTIVE')
+                ->pluck('id');
+
+            $notification = app(NotificationService::class);
+
+            foreach ($recipients as $userId) {
+                if ($transition['action'] === 'EXPIRED') {
+                    $notification->send(
+                        (string) $userId,
+                        'SUBSCRIPTION_EXPIRED',
+                        'Subscription expired',
+                        'Your subscription has expired. Historical hall, booking and financial data is preserved. Renew from your subscription portal to restore full access.',
+                        $tenantId
+                    );
+                } else {
+                    $notification->send(
+                        (string) $userId,
+                        'SUBSCRIPTION_GRACE_PERIOD',
+                        'Subscription grace period',
+                        'Your subscription has expired and entered the 3-day grace period. Please renew to avoid losing access to paid features.',
+                        $tenantId
+                    );
+                }
+            }
+        } catch (\Throwable $exception) {
+            // Best-effort only; the authoritative transition above is already committed.
+        }
     }
 }

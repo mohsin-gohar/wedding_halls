@@ -221,6 +221,7 @@ class VendorServicesManager extends Component
                     $this->addError($field, $message);
                 }
             }
+
             return;
         }
 

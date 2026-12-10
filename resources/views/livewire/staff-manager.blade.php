@@ -83,7 +83,7 @@
 
         <div class="table-wrapper-enterprise" tabindex="0" role="region" aria-label="Staff Management Directory"><table class="table-enterprise">
                 <thead>
-                    <tr class="border-b border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-[#171513] text-[#78716C] dark:text-[#C6A15B] uppercase font-mono tracking-wider text-[10px]">
+                    <tr class="border-b border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-[#171513] text-[#6F6863] dark:text-[#C6A15B] uppercase font-mono tracking-wider text-[10px]">
                         <th class="py-3 px-6 font-bold">Staff Member</th>
                         <th class="py-3 px-6 font-bold">Email / Phone</th>
                         <th class="py-3 px-6 font-bold">System Role</th>
@@ -102,7 +102,7 @@
                                     <span class="text-[10px] text-[#C6A15B] font-mono opacity-0 group-hover:opacity-100 transition">👤 View</span>
                                 </button>
                                 @if($member->id === auth()->id())
-                                    <span class="text-[9px] uppercase tracking-wider bg-stone-200 dark:bg-white/10 text-stone-700 dark:text-stone-300 px-1.5 py-0.5 font-mono font-bold mt-0.5 inline-block">
+                                    <span class="text-[10px] uppercase tracking-wider bg-stone-200 dark:bg-white/10 text-stone-700 dark:text-stone-300 px-1.5 py-0.5 font-mono font-bold mt-0.5 inline-block">
                                         Current User (You)
                                     </span>
                                 @endif
@@ -356,7 +356,7 @@
                                     {{ $profileUser->name }}
                                 </h2>
                                 @if($profileUser->trashed())
-                                    <span class="px-2 py-0.5 text-[9px] uppercase font-mono bg-stone-500/20 text-stone-400 border border-stone-500/40 font-bold">Archived</span>
+                                    <span class="px-2 py-0.5 text-[10px] uppercase font-mono bg-stone-500/20 text-stone-400 border border-stone-500/40 font-bold">Archived</span>
                                 @elseif($profileUser->status === 'SUSPENDED')
                                     <span class="px-2 py-0.5 text-[9px] uppercase font-mono bg-red-500/15 text-red-500 border border-red-500/40 font-bold">Suspended</span>
                                 @else

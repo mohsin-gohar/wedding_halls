@@ -24,6 +24,10 @@
     <meta name="description" content="{{ $metaDescription ?? 'Discover and reserve Pakistan\'s premier luxury wedding ballrooms, royal marquees, and banquet complexes. Concurrency-safe shift reservations, authentic Mughlai catering, and transparent pricing in PKR.' }}">
     <meta name="theme-color" content="#171513">
     <link rel="canonical" href="{{ $canonicalUrl }}">
+    @if(request()->routeIs('home'))
+        <link rel="alternate" type="text/markdown" href="{{ route('agent.home-markdown') }}" title="Riwaj Grand homepage in Markdown">
+    @endif
+    <link rel="describedby" type="text/plain" href="{{ route('agent.llms') }}">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
 
     <!-- OpenGraph & Social Sharing Meta -->
@@ -42,25 +46,83 @@
     <link rel="icon" type="image/png" href="{{ asset('images/riwaj-grand-mark.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/riwaj-grand-mark-192.png') }}">
 
-    <!-- Structured data: Organization + WebSite (SEO) -->
-    <script type="application/ld+json">{!! json_encode([
-        '@context' => 'https://schema.org',
-        '@graph' => [
-            [
-                '@type' => 'Organization',
-                '@id' => url('/#organization'),
-                'name' => 'Riwaj Grand',
-                'url' => url('/'),
-                'logo' => asset('images/riwaj-grand-mark.png'),
+    @php
+        $pageRouteName = request()->route()?->getName();
+        $pageSchemaType = match ($pageRouteName) {
+            'home' => 'CollectionPage',
+            'public.about' => 'AboutPage',
+            'public.contact' => 'ContactPage',
+            default => 'WebPage',
+        };
+        $pageTitle = $title ?? 'Riwaj Grand — Riwayat bhi, Jiddat bhi | Luxury Wedding Banquets & Marquees';
+        $pageDescription = $metaDescription ?? config('agent.description');
+        $organizationSchema = [
+            '@type' => 'Organization',
+            '@id' => url('/#organization'),
+            'name' => config('agent.name'),
+            'url' => url('/'),
+            'description' => config('agent.description'),
+            'logo' => asset('images/riwaj-grand-mark.png'),
+            'email' => config('agent.email'),
+            'telephone' => config('agent.telephone'),
+            'address' => [
+                '@type' => 'PostalAddress',
+                'streetAddress' => config('agent.address.streetAddress'),
+                'addressLocality' => config('agent.address.addressLocality'),
+                'addressRegion' => config('agent.address.addressRegion'),
+                'postalCode' => config('agent.address.postalCode') ?: null,
+                'addressCountry' => config('agent.address.addressCountry'),
             ],
+            'areaServed' => [
+                ['@type' => 'City', 'name' => 'Lahore'],
+                ['@type' => 'City', 'name' => 'Karachi'],
+                ['@type' => 'City', 'name' => 'Islamabad'],
+                ['@type' => 'City', 'name' => 'Rawalpindi'],
+                ['@type' => 'City', 'name' => 'Faisalabad'],
+                ['@type' => 'City', 'name' => 'Multan'],
+            ],
+            'contactPoint' => [[
+                '@type' => 'ContactPoint',
+                'contactType' => 'customer service',
+                'email' => config('agent.email'),
+                'telephone' => config('agent.telephone'),
+                'availableLanguage' => ['English', 'Urdu'],
+            ]],
+        ];
+        $sameAsProfiles = config('agent.same_as', []);
+        if (! empty($sameAsProfiles)) {
+            $organizationSchema['sameAs'] = $sameAsProfiles;
+        }
+        $organizationSchema['address'] = array_filter(
+            $organizationSchema['address'],
+            static fn ($value) => $value !== null && $value !== ''
+        );
+        $schemaGraph = [
+            $organizationSchema,
             [
                 '@type' => 'WebSite',
                 '@id' => url('/#website'),
-                'name' => 'Riwaj Grand',
+                'name' => config('agent.name'),
                 'url' => url('/'),
                 'publisher' => ['@id' => url('/#organization')],
+                'inLanguage' => ['en', 'ur'],
             ],
-        ],
+            [
+                '@type' => $pageSchemaType,
+                '@id' => $canonicalUrl.'#webpage',
+                'url' => $canonicalUrl,
+                'name' => $pageTitle,
+                'description' => $pageDescription,
+                'isPartOf' => ['@id' => url('/#website')],
+                'about' => ['@id' => url('/#organization')],
+                'inLanguage' => app()->getLocale(),
+            ],
+        ];
+    @endphp
+    <!-- Structured data: Organization, WebSite and page-specific WebPage schema -->
+    <script type="application/ld+json">{!! json_encode([
+        '@'.'context' => 'https://schema.org',
+        '@graph' => $schemaGraph,
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
 
     <!-- Google Fonts: Preconnect & Asynchronous Loading (High Performance & Zero Render-Blocking) -->
@@ -123,7 +185,7 @@
                 
                 <!-- Brand Identity (Riwaj Grand lockup) -->
                 <a href="{{ route('home') }}" wire:navigate.hover aria-label="Riwaj Grand — Home">
-                    <x-riwaj-header-logo size="md" />
+                    <x-riwaj-header-logo size="md" :dark="true" />
                 </a>
 
                 <!-- Desktop Navigation Links -->
@@ -263,15 +325,15 @@
                 <!-- Brand Info -->
                 <div class="lg:col-span-2 space-y-5">
                     <a href="{{ route('home') }}" aria-label="Riwaj Grand — Home">
-                        <x-riwaj-header-logo size="lg" />
+                        <x-riwaj-header-logo size="lg" :dark="true" />
                     </a>
                     <p class="text-sm text-stone-400 font-light leading-relaxed max-w-sm">
                         Pakistan's premier commercial marketplace and management SaaS for luxury wedding banquets, royal marquees, and convention centres. Dedicated to authentic hospitality, zero double-booking reliability, and transparent pricing.
                     </p>
                     <div class="pt-2 text-xs text-stone-400 space-y-1">
                         <p><strong class="text-white">Headquarters:</strong> Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan</p>
-                        <p><strong class="text-white">Direct Phone:</strong> +92 42 35789000 (UAN Helpline)</p>
-                        <p><strong class="text-white">Inquiries:</strong> inquiries@riwajgrand.com</p>
+                        <p><strong class="text-white">Direct Phone:</strong> <a href="tel:+924235789000" class="hover:text-[#C6A15B] underline underline-offset-2">+92 42 35789000</a> (UAN Helpline)</p>
+                        <p><strong class="text-white">Inquiries:</strong> <a href="mailto:inquiries@riwajgrand.com" class="hover:text-[#C6A15B] underline underline-offset-2">inquiries@riwajgrand.com</a></p>
                     </div>
                 </div>
 
@@ -359,6 +421,100 @@
     @endunless
 
     @livewireScripts
+    <script>
+        // WebMCP is progressive enhancement: browsers without the experimental
+        // API continue to use the normal public website and links.
+        (async () => {
+            const modelContext = document.modelContext;
+            if (!modelContext || typeof modelContext.registerTool !== 'function') {
+                return;
+            }
+
+            const callPublicMcpTool = async (name, args, signal) => {
+                const response = await fetch(@json(route('agent.mcp')), {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json, text/event-stream',
+                        'MCP-Protocol-Version': '2026-07-28',
+                        'Mcp-Method': 'tools/call',
+                        'Mcp-Name': name
+                    },
+                    body: JSON.stringify({
+                        jsonrpc: '2.0',
+                        id: Date.now().toString(),
+                        method: 'tools/call',
+                        params: {
+                            name,
+                            arguments: args || {},
+                            _meta: {
+                                'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+                                'io.modelcontextprotocol/clientCapabilities': {},
+                                'io.modelcontextprotocol/clientInfo': {
+                                    name: 'riwaj-grand-webmcp',
+                                    version: '1.0.0'
+                                }
+                            }
+                        }
+                    }),
+                    signal
+                });
+
+                if (!response.ok) {
+                    throw new Error('Riwaj Grand public agent endpoint returned HTTP ' + response.status);
+                }
+
+                const rpc = await response.json();
+                if (rpc.error) {
+                    throw new Error(rpc.error.message || 'Public agent request failed.');
+                }
+
+                return rpc.result?.structuredContent
+                    ?? rpc.result?.content?.map(item => item.text || '').join('\n')
+                    ?? rpc.result;
+            };
+
+            const webTools = [
+                {
+                    name: 'riwaj_list_public_pages',
+                    title: 'List Riwaj Grand public pages',
+                    description: 'Find the public Riwaj Grand pages for venues, vendors, packages, services, contact information, and legal policies. Read-only; no private portal data.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {},
+                        additionalProperties: false
+                    },
+                    annotations: { readOnlyHint: true, destructiveHint: false },
+                    execute: async (_args, { signal } = {}) =>
+                        callPublicMcpTool('list_public_pages', {}, signal)
+                },
+                {
+                    name: 'riwaj_search_venues',
+                    title: 'Search public wedding venues',
+                    description: 'Search active, approved, marketplace-visible Riwaj Grand wedding venue listings by words and/or city. Returns only public listing information; it does not create bookings or payments.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            query: { type: 'string', description: 'Optional words to match venue name, tagline, or public description.', maxLength: 100 },
+                            city: { type: 'string', description: 'Optional city filter.', maxLength: 80 }
+                        },
+                        additionalProperties: false
+                    },
+                    annotations: { readOnlyHint: true, destructiveHint: false },
+                    execute: async (args, { signal } = {}) =>
+                        callPublicMcpTool('search_venues', args || {}, signal)
+                }
+            ];
+
+            for (const tool of webTools) {
+                try {
+                    await modelContext.registerTool(tool);
+                } catch (error) {
+                    console.warn('Riwaj Grand WebMCP tool registration failed:', tool.name, error);
+                }
+            }
+        })();
+    </script>
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {

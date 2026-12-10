@@ -36,7 +36,15 @@ class PublicVendors extends Component
     public string $rating = '';
 
     #[Url]
+    public string $verified = '';
+
+    #[Url]
     public string $sort = 'featured';
+
+    public function updatingVerified(): void
+    {
+        $this->resetPage();
+    }
 
     public function updatingSearch(): void
     {
@@ -206,6 +214,10 @@ class PublicVendors extends Component
 
         if ($this->rating !== '') {
             $query->where('rating_avg', '>=', (float) $this->rating);
+        }
+
+        if ($this->verified === '1' || $this->verified === 'verified') {
+            $query->whereNotNull('verified_at');
         }
 
         // Featured vendors always first, then sort preference.

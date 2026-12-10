@@ -173,7 +173,7 @@
                                     <div class="min-w-0 flex-1">
                                         <div class="flex flex-wrap items-center gap-2">
                                             <p class="text-xs font-medium text-[#171513] dark:text-white/90">{{ $child->name }}</p>
-                                            <span class="px-2 py-0.5 rounded-full text-[9px] font-mono uppercase tracking-wider {{ $child->is_active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/15 text-red-600 dark:text-red-400' }}">
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase tracking-wider {{ $child->is_active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-red-500/15 text-red-600 dark:text-red-400' }}">
                                                 {{ $child->is_active ? 'Active' : 'Disabled' }}
                                             </span>
                                         </div>

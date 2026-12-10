@@ -46,6 +46,7 @@ class DatabaseSeeder extends Seeder
                 VendorCategorySeeder::class,
                 PermissionMatrixSeeder::class,
                 VendorEcosystemSeeder::class,
+                CommercialSubscriptionTiersSeeder::class,
             ]);
 
             return;
@@ -745,6 +746,7 @@ class DatabaseSeeder extends Seeder
             VendorCategorySeeder::class,
             PermissionMatrixSeeder::class,
             VendorEcosystemSeeder::class,
+            CommercialSubscriptionTiersSeeder::class,
         ]);
     }
 

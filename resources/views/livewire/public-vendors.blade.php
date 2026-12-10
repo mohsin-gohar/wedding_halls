@@ -62,7 +62,7 @@
             @endif
 
             <!-- Filters -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3 mt-4 pt-4 border-t border-[#C6A15B]/20">
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mt-4 pt-4 border-t border-[#C6A15B]/20">
                 <div>
                     <label for="vendor-search" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1">Search</label>
                     <input id="vendor-search" type="search" wire:model.live.debounce.350ms="search" placeholder="Service or vendor…"
@@ -95,6 +95,12 @@
                         <option value="4">4★ &amp; up</option>
                         <option value="3">3★ &amp; up</option>
                     </select>
+                </div>
+                <div class="flex items-end pb-1">
+                    <label for="vendor-verified" class="flex items-center gap-2 cursor-pointer text-[11px] font-semibold text-stone-600 dark:text-stone-300 h-[38px]">
+                        <input id="vendor-verified" type="checkbox" wire:model.live="verified" value="1" class="accent-[#C6A15B] w-4 h-4">
+                        <span>Verified only</span>
+                    </label>
                 </div>
                 <div class="col-span-2 sm:col-span-1">
                     <label for="vendor-sort" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1">Sort</label>

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\VendorPayout;
 use App\Models\VendorWallet;
 use App\Models\WalletTransaction;
+use App\Services\PlatformRevenueService;
 use App\Services\ServiceBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -60,6 +61,36 @@ class ServiceSettlementIntegrityTest extends TestCase
             'tenant_id' => $tenant->id,
             'amount' => 900,
             'status' => 'REQUESTED',
+        ]);
+    }
+
+    public function test_cancelled_fully_paid_booking_reverses_service_commission_and_payout(): void
+    {
+        [$tenant, $customer] = $this->makeFixtures(10.0);
+        $wallet = $this->makeWallet($tenant, 0);
+        $booking = $this->makeBooking($tenant, $customer, 1000, 100, 900);
+
+        app(ServiceBookingService::class)->recordServicePayment($booking, 1000, 'CASH', 'FULL');
+
+        $this->assertSame('900.00', (string) $wallet->fresh()->balance);
+        $this->assertSame(0.0, (float) $booking->fresh()->commission_reversed_amount);
+
+        app(ServiceBookingService::class)->cancelServiceBooking((string) $booking->id, 'Event cancelled', (string) $tenant->id);
+
+        $fresh = $booking->fresh();
+        $this->assertSame('CANCELLED', $fresh->status);
+        $this->assertEqualsWithDelta(100.0, (float) $fresh->commission_reversed_amount, 0.01);
+
+        // Earned commission must not survive a fully refunded cancellation.
+        $this->assertSame(0.0, (float) app(PlatformRevenueService::class)->summary()['commissionEarned']);
+
+        // The auto-requested payout is linked to its booking and released.
+        $payout = VendorPayout::query()->where('service_booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('CANCELLED', $payout->status);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'action' => 'SERVICE_COMMISSION_REVERSED',
+            'entity_id' => (string) $booking->id,
         ]);
     }
 

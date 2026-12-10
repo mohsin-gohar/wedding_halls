@@ -176,6 +176,25 @@ class CustomerDashboard extends Component
         }
     }
 
+    public function rejectQuote(int $rfqBidId): void
+    {
+        $user = Auth::user();
+
+        if (! $user) {
+            abort(403, 'Unauthorized.');
+        }
+
+        try {
+            app(ServiceBookingService::class)
+                ->rejectQuote($rfqBidId, $user->id);
+
+            $this->feedbackMessage = 'Quotation rejected. Other vendors can still respond.';
+        } catch (ServiceBookingException $e) {
+            $this->feedbackMessage = null;
+            $this->errorMessage = $e->getMessage();
+        }
+    }
+
     public function render()
     {
         $user = Auth::user();

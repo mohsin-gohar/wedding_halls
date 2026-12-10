@@ -1,5 +1,7 @@
 <div class="space-y-8 max-w-7xl mx-auto pb-16">
 
+    @php($tenantContextRequired = $tenantOptions->isNotEmpty() && ! $selectedTenantId)
+
     <!-- Header Banner (Unified Luxury Obsidian) -->
     <div class="bg-white dark:bg-[#171513] border border-[#C6A15B]/50 gold-foil-border p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 shadow-xl transition-colors duration-200">
         <div class="space-y-2">
@@ -15,7 +17,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-3">
-            @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage'))
+            @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage') && ! $tenantContextRequired)
             <button wire:click="openCreateModal" class="btn-gold !h-10 !px-5 text-xs font-bold uppercase font-mono shadow-md">
                 + New Catering Package
             </button>
@@ -90,7 +92,7 @@
             </button>
         </div>
 
-        @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage'))
+        @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage') && ! $tenantContextRequired)
         <button wire:click="openCreateModal" class="btn-gold !h-8 !px-3 text-xs font-mono uppercase">
             + Add Package
         </button>
@@ -132,19 +134,18 @@
                     </p>
 
                     <!-- Menu Items Dishes -->
+                    @php($dishes = $pkg->flatMenuItems())
                     <div class="space-y-2 pt-2 border-t border-[#E7E5E4] dark:border-white/10">
                         <span class="text-[10px] font-mono uppercase tracking-wider text-stone-500 dark:text-stone-400 block font-semibold">
-                            Included Dishes ({{ is_array($pkg->menu_items_json) ? count($pkg->menu_items_json) : 0 }} items):
+                            Included Dishes ({{ count($dishes) }} items):
                         </span>
                         
                         <div class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
-                            @if(is_array($pkg->menu_items_json))
-                                @foreach($pkg->menu_items_json as $dish)
-                                    <span class="px-2 py-0.5 bg-[#F8F5EF] dark:bg-[#171513] text-[#171513] dark:text-stone-200 border border-[#E7E5E4] dark:border-white/10 text-[11px] font-sans">
-                                        {{ is_array($dish) ? implode(', ', $dish) : $dish }}
-                                    </span>
-                                @endforeach
-                            @endif
+                            @foreach($dishes as $dish)
+                                <span class="px-2 py-0.5 bg-[#F8F5EF] dark:bg-[#171513] text-[#171513] dark:text-stone-200 border border-[#E7E5E4] dark:border-white/10 text-[11px] font-sans">
+                                    {{ $dish }}
+                                </span>
+                            @endforeach
                         </div>
                     </div>
                 </div>
@@ -177,13 +178,19 @@
             <div class="col-span-3 p-12 bg-white dark:bg-[#171513] border border-dashed border-[#E7E5E4] dark:border-white/15 text-center space-y-3">
                 <span class="text-3xl block">🍽️</span>
                 <h4 class="font-serif text-lg text-[#171513] dark:text-white">No Catering Packages Found</h4>
-                <p class="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
-                    Create your first custom catering package with biryani, qorma, naan, and sweets to showcase on your hall website.
-                </p>
-                @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage'))
-                <button wire:click="openCreateModal" class="btn-gold !h-9 !px-4 text-xs font-mono uppercase mt-2">
-                    + Create First Package
-                </button>
+                @if($tenantContextRequired)
+                    <p class="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
+                        Select a venue above to load and manage its catering packages.
+                    </p>
+                @else
+                    <p class="text-xs text-stone-500 dark:text-stone-400 max-w-md mx-auto">
+                        Create your first custom catering package with biryani, qorma, naan, and sweets to showcase on your hall website.
+                    </p>
+                    @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'packages.manage'))
+                    <button wire:click="openCreateModal" class="btn-gold !h-9 !px-4 text-xs font-mono uppercase mt-2">
+                        + Create First Package
+                    </button>
+                    @endif
                 @endif
             </div>
         @endforelse
@@ -294,7 +301,7 @@
                         <div class="space-y-1.5 pt-2 border-t border-white/10 max-h-40 overflow-y-auto">
                             @forelse($menuItems as $mIdx => $mItem)
                                 <div class="flex items-center justify-between p-2 bg-[#171513] border border-white/10 text-xs">
-                                    <span class="text-white font-medium">🍽️ {{ $mItem }}</span>
+                                    <span class="text-white font-medium">🍽️ {{ is_array($mItem) ? implode(', ', \Illuminate\Support\Arr::flatten($mItem)) : $mItem }}</span>
                                     <button type="button" wire:click="removeMenuItem({{ $mIdx }})" class="text-[#171513] hover:text-[#F8F5EF] font-mono text-sm px-1">
                                         &times;
                                     </button>

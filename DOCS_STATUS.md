@@ -15,6 +15,7 @@ recoverable from Git history (the cleanup commit's parent).
 | Implemented features and verified regression coverage | `IMPLEMENTATION_COMPLETION_REPORT.md` |
 | Go-live gates and infrastructure blockers | `PRODUCTION_READINESS_REPORT.md` |
 | Final CI, test counts and acceptance evidence | `FINAL_ACCEPTANCE_REPORT.md` |
+| Final commercial completion verification (multi-vendor + SaaS + commission + production-readiness scorecard) | `RIWAJ_GRAND_COMMERCIAL_COMPLETION_REPORT.md`, `RIWAJ_GRAND_REVENUE_MODEL.md`, `docs/audits/FINAL_COMPLETION_REPORT.md` |
 | File inventory and review coverage (not a claim that every file was manually read) | `FILE_BY_FILE_REVIEW_MATRIX.md` |
 | Financial schema and ledger integrity | `DATABASE_AND_FINANCIAL_INTEGRITY_REPORT.md` |
 | Tenant isolation and authorization | `SECURITY_AND_TENANT_ISOLATION_REPORT.md` |

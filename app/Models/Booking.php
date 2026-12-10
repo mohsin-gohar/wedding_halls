@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -65,6 +66,10 @@ class Booking extends Model
         'pipeline_stage',
         'crm_stage',
         'notes',
+        'commission_rate',
+        'commission_amount',
+        'commission_reversed_amount',
+        'commission_accrued_at',
     ];
 
     protected $casts = [
@@ -79,6 +84,10 @@ class Booking extends Model
         'grand_total' => 'decimal:2',
         'advance_paid' => 'decimal:2',
         'balance_due' => 'decimal:2',
+        'commission_rate' => 'decimal:4',
+        'commission_amount' => 'decimal:2',
+        'commission_reversed_amount' => 'decimal:2',
+        'commission_accrued_at' => 'datetime',
         'custom_menu_json' => 'array',
         'addons_json' => 'array',
     ];
@@ -111,6 +120,36 @@ class Booking extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    /**
+     * Platform commission on this hall booking. Snapshot rate at accepted;
+     * commission becomes earned once the booking has been fully paid.
+     */
+    public function accrueCommissionIfFullyPaid(): void
+    {
+        if ($this->commission_accrued_at) {
+            return;
+        }
+
+        if ((float) ($this->commission_amount ?? 0) <= 0) {
+            return;
+        }
+
+        if ((float) $this->advance_paid >= ((float) $this->grand_total - 0.009)) {
+            $this->commission_accrued_at = Carbon::now();
+            $this->save();
+
+            // Append-only financial audit event for the accrual.
+            AuditLog::log(
+                'HALL_COMMISSION_ACCRUED',
+                'Platform commission of PKR '.number_format((float) $this->commission_amount, 2)
+                    ." accrued for fully paid booking [{$this->booking_reference}].",
+                $this->tenant_id,
+                'Booking',
+                (string) $this->id
+            );
+        }
     }
 
     public function kitchenKot(): HasOne

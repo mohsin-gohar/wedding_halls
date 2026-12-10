@@ -34,6 +34,7 @@ class ReportExportController extends Controller
 
         if (! $user->isSuperAdmin() && ! $user->isPlatformFinance()) {
             abort_unless(PermissionMatrix::userCan($user, 'reports.export'), 403, 'Unauthorized. Missing permission: reports.export');
+            abort_unless($user->tenant?->planAllows('accounting_reports') ?? true, 403, 'Your subscription plan does not include advanced accounting reports.');
         }
 
         $query = Payment::query()
@@ -96,6 +97,7 @@ class ReportExportController extends Controller
 
         if (! $user->isSuperAdmin() && ! $user->isPlatformFinance()) {
             abort_unless(PermissionMatrix::userCan($user, 'reports.export'), 403, 'Unauthorized. Missing permission: reports.export');
+            abort_unless($user->tenant?->planAllows('accounting_reports') ?? true, 403, 'Your subscription plan does not include advanced accounting reports.');
         }
 
         $query = Booking::query()
@@ -162,6 +164,7 @@ class ReportExportController extends Controller
 
         if (! $user->isSuperAdmin() && ! $user->isPlatformFinance()) {
             abort_unless(PermissionMatrix::userCan($user, 'reports.export'), 403, 'Unauthorized. Missing permission: reports.export');
+            abort_unless($user->tenant?->planAllows('accounting_reports') ?? true, 403, 'Your subscription plan does not include advanced accounting reports.');
         }
 
         $query = Payment::query()
@@ -194,6 +197,7 @@ class ReportExportController extends Controller
 
         if (! $user->isSuperAdmin() && ! $user->isPlatformFinance()) {
             abort_unless(PermissionMatrix::userCan($user, 'reports.export'), 403, 'Unauthorized. Missing permission: reports.export');
+            abort_unless($user->tenant?->planAllows('accounting_reports') ?? true, 403, 'Your subscription plan does not include advanced accounting reports.');
         }
 
         $query = Booking::query()

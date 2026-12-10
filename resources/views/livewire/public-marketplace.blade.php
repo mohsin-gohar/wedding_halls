@@ -150,7 +150,7 @@
                             <!-- Footer: Price + CTA -->
                             <div class="mt-auto pt-4 border-t border-[#E7E5E4] dark:border-white/10 flex items-end justify-between gap-3">
                                 <div class="space-y-0.5">
-                                    <span class="text-[9px] uppercase font-bold tracking-[0.15em] text-stone-500 dark:text-stone-400 block font-mono">Base Shift Rent</span>
+                                    <span class="text-[10px] uppercase font-bold tracking-[0.15em] text-stone-500 dark:text-stone-400 block font-mono">Base Shift Rent</span>
                                     <strong class="font-cinzel text-lg sm:text-xl text-[#171513] dark:text-[#C6A15B] font-bold">PKR {{ number_format($hall->base_rent) }}</strong>
                                 </div>
                                 <span class="btn-obsidian !h-9 !px-4 text-[11px] font-semibold font-mono shrink-0">

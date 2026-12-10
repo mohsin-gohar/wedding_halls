@@ -1,4 +1,4 @@
-﻿<div class="min-h-full py-6 sm:px-6 lg:px-8">
+<div class="min-h-full py-6 sm:px-6 lg:px-8">
     <div class="flex items-center justify-between mb-6">
         <h2 class="text-2xl font-extrabold text-[#171513] tracking-tight">Notifications</h2>
         <div class="flex items-center gap-3">

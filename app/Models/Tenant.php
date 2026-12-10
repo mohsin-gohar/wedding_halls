@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\SubscriptionService;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -82,6 +83,9 @@ class Tenant extends Model
         'max_staff',
         'max_bookings_per_day',
         'commission_rate',
+        'commission_rate_override',
+        'cancel_at_period_end',
+        'cancellation_requested_at',
         'free_access_days',
         'kitchen_module_enabled',
 
@@ -111,6 +115,9 @@ class Tenant extends Model
         'max_staff' => 'integer',
         'max_bookings_per_day' => 'integer',
         'commission_rate' => 'decimal:2',
+        'commission_rate_override' => 'boolean',
+        'cancel_at_period_end' => 'boolean',
+        'cancellation_requested_at' => 'datetime',
         'rating_avg' => 'decimal:2',
         'rating_count' => 'integer',
         'min_budget' => 'decimal:2',
@@ -457,6 +464,86 @@ class Tenant extends Model
         }
 
         return $this->users()->count() < $this->subscriptionPlan->max_staff;
+    }
+
+    /** Monthly booking volume limit from the active subscription plan (-1 = unlimited). */
+    public function canAddMonthlyBooking(): bool
+    {
+        if (! $this->subscriptionPlan) {
+            return true; // Default fallback
+        }
+
+        $limit = (int) ($this->subscriptionPlan->max_monthly_bookings ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        $monthStart = Carbon::now()->startOfMonth();
+
+        $hallBookings = Booking::query()
+            ->where('tenant_id', $this->id)
+            ->where('created_at', '>=', $monthStart)
+            ->count();
+
+        $serviceBookings = ServiceBooking::query()
+            ->where('tenant_id', $this->id)
+            ->where('created_at', '>=', $monthStart)
+            ->count();
+
+        return ($hallBookings + $serviceBookings) < $limit;
+    }
+
+    /** Plan branch/location limit (-1 = unlimited; no plan = unrestricted). */
+    public function canAddBranch(): bool
+    {
+        if (! $this->subscriptionPlan) {
+            return true;
+        }
+
+        $limit = (int) ($this->subscriptionPlan->max_branches ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        return $this->vendorLocations()->count() < $limit;
+    }
+
+    /** Plan portfolio item limit (-1 = unlimited; no plan = unrestricted). */
+    public function canAddPortfolioItem(): bool
+    {
+        if (! $this->subscriptionPlan) {
+            return true;
+        }
+
+        $limit = (int) ($this->subscriptionPlan->max_portfolio_items ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        return $this->portfolioMedia()->count() < $limit;
+    }
+
+    /** Plan/feature entitlement. No plan or free launch (billing off) = allowed. */
+    public function planAllows(string $feature): bool
+    {
+        $plan = $this->subscriptionPlan;
+
+        if (! $plan) {
+            return true;
+        }
+
+        // During the free launch no paid feature is locked.
+        if (! config('platform.billing_enabled', false)) {
+            return true;
+        }
+
+        return match ($feature) {
+            'kitchen_kot' => (bool) $plan->has_kitchen_kot,
+            'whatsapp_automation' => (bool) $plan->has_whatsapp_automation,
+            'accounting_reports' => (bool) $plan->has_accounting_reports,
+            'custom_domain', 'custom_website' => (bool) $plan->has_custom_domain,
+            default => true,
+        };
     }
 
     /** * Check if tenant is active and verified */

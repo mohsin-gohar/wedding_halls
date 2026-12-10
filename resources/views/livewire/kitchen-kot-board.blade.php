@@ -90,11 +90,11 @@
                     <!-- Material Allocations -->
                     <div class="grid grid-cols-3 gap-3 bg-[#F8F5EF] dark:bg-[#171513] p-3 border border-[#E7E5E4] dark:border-white/10 text-center font-mono">
                         <div class="p-2 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10">
-                            <span class="text-[9px] uppercase tracking-wider text-stone-500 dark:text-stone-400 block font-bold">RAW MEAT</span>
+                            <span class="text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400 block font-bold">RAW MEAT</span>
                             <strong class="font-cinzel text-base text-[#8F7239] dark:text-[#C6A15B]">{{ $kot->raw_meat_kg }} KG</strong>
                         </div>
                         <div class="p-2 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10">
-                            <span class="text-[9px] uppercase tracking-wider text-stone-500 dark:text-stone-400 block font-bold">BASMATI RICE</span>
+                            <span class="text-[10px] uppercase tracking-wider text-stone-500 dark:text-stone-400 block font-bold">BASMATI RICE</span>
                             <strong class="font-cinzel text-base text-[#8F7239] dark:text-[#C6A15B]">{{ $kot->raw_rice_kg }} KG</strong>
                         </div>
                         <div class="p-2 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10">
@@ -126,7 +126,7 @@
                                 <button wire:click="updateStatus('{{ $kot->id }}', '{{ $st }}')"
                                         class="px-2.5 py-1 text-[10px] uppercase tracking-wider transition font-bold
                                         {{ $kot->preparation_status === $st 
-                                            ? ($st === 'READY' || $st === 'SERVED' ? 'bg-[#C6A15B] text-white shadow' : 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow')
+                                            ? ($st === 'READY' || $st === 'SERVED' ? 'bg-[#C6A15B] text-[#171513] shadow' : 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow')
                                             : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white' }}">
                                     {{ $st }}
                                 </button>

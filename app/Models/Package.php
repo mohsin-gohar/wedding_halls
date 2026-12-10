@@ -46,4 +46,35 @@ class Package extends Model
     {
         return $this->hasMany(Booking::class);
     }
+
+    /**
+     * Some seeded/legacy packages store menu_items_json as category => [dishes]
+     * while newer ones store a flat list of dish names. Normalize both shapes
+     * into a flat list of unique strings for forms and storefront cards.
+     *
+     * @return array<int, string>
+     */
+    public function flatMenuItems(): array
+    {
+        $items = $this->menu_items_json;
+
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $flat = [];
+
+        array_walk_recursive($items, function ($value) use (&$flat) {
+            if (! is_string($value)) {
+                return;
+            }
+
+            $value = trim($value);
+            if ($value !== '') {
+                $flat[] = $value;
+            }
+        });
+
+        return array_values(array_unique($flat));
+    }
 }

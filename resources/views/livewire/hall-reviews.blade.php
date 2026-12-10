@@ -54,7 +54,7 @@
                         <p class="text-[11px] text-stone-400 mt-1">{{ $pending->created_at->format('M d, Y H:i') }}</p>
                     </div>
                     <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" wire:click="approveReview('{{ $pending->id }}')" class="px-4 py-2 rounded-lg bg-[#C6A15B] text-[#171513] text-xs font-semibold hover:bg-[#8F7239] hover:text-white transition">Approve</button>
+                        <button type="button" wire:click="approveReview('{{ $pending->id }}')" class="px-4 py-2 rounded-lg bg-[#C6A15B] text-[#171513] text-xs font-semibold hover:bg-[#8F7239] hover:text-[#171513] transition">Approve</button>
                         <button type="button" wire:click="rejectReview('{{ $pending->id }}')" class="px-4 py-2 rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-50 dark:hover:bg-red-900/20 transition">Reject</button>
                     </div>
                 </div>
@@ -130,7 +130,7 @@
                         <textarea wire:model="body" rows="4" class="w-full rounded-lg border border-stone-300 dark:border-white/10 bg-white dark:bg-[#171513] px-3 py-2 text-sm" placeholder="Share your experience..."></textarea>
                         @error('body') <span class="text-xs text-red-600">{{ $message }}</span> @enderror
                     </div>
-                    <button type="submit" class="px-6 py-2.5 rounded-lg bg-[#C6A15B] text-[#171513] font-semibold text-sm hover:bg-[#8F7239] hover:text-white transition">
+                    <button type="submit" class="px-6 py-2.5 rounded-lg bg-[#C6A15B] text-[#171513] font-semibold text-sm hover:bg-[#8F7239] hover:text-[#171513] transition">
                         Submit Review
                     </button>
                 </form>

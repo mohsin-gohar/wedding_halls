@@ -69,14 +69,21 @@
                         <!-- Dishes List -->
                         @if(is_array($pkg->menu_items_json))
                             <div class="mt-4 pt-4 border-t border-[#E7E5E4] dark:border-white/10 space-y-3 text-xs">
-                                @foreach($pkg->menu_items_json as $cat => $items)
-                                    <div>
-                                        <span class="text-[11px] uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-semibold block font-sans">{{ $cat }}:</span>
-                                        <p class="text-stone-700 dark:text-stone-200 font-medium mt-0.5">
-                                            {{ is_array($items) ? implode(' • ', $items) : $items }}
-                                        </p>
-                                    </div>
-                                @endforeach
+                                @if(array_is_list($pkg->menu_items_json))
+                                    {{-- Packages created through the ERP store a flat dish list. --}}
+                                    <p class="text-stone-700 dark:text-stone-200 font-medium">
+                                        {{ implode(' • ', $pkg->flatMenuItems()) }}
+                                    </p>
+                                @else
+                                    @foreach($pkg->menu_items_json as $cat => $items)
+                                        <div>
+                                            <span class="text-[11px] uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-semibold block font-sans">{{ $cat }}:</span>
+                                            <p class="text-stone-700 dark:text-stone-200 font-medium mt-0.5">
+                                                {{ is_array($items) ? implode(' • ', $items) : $items }}
+                                            </p>
+                                        </div>
+                                    @endforeach
+                                @endif
                             </div>
                         @endif
                     </div>

@@ -19,6 +19,14 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C6A15B]"></span>
                 100% Free Launch Registration &mdash; Zero Rent &amp; Zero Listing Charges
             </div>
+            <p class="mt-2 text-[11px] text-stone-500 dark:text-stone-400 font-sans leading-relaxed">
+                Your business starts with <strong>{{ $trialDays }}-day</strong> complimentary access.
+                @if($billingEnabled && $defaultPlan && (float) $defaultPlan->price_monthly > 0)
+                    After the trial, your plan renews at its published price (PKR {{ number_format((float) $defaultPlan->price_monthly) }}/month, or weekly/yearly equivalents shown in the subscription portal). Payment is <strong>CASH only</strong>, verified by platform finance. No auto-charge.
+                @else
+                    Paid plans are currently disabled during the free launch; no charge applies.
+                @endif
+            </p>
         </div>
 
         <!-- Flash Messages -->

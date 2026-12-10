@@ -82,6 +82,12 @@ class BookingService
             throw new \InvalidArgumentException('Venue is not accepting bookings.');
         }
 
+        if (! $hall->tenant->canAddMonthlyBooking()) {
+            // Cheap pre-check; the authoritative re-check happens under the
+            // tenant row lock inside the transaction below.
+            throw new \InvalidArgumentException('Monthly booking limit reached for the current subscription plan.');
+        }
+
         $data = $this->authorizeReservationInput($data, $hall);
 
         // Serialize every reservation decision for this hall/date. A date-level lock is
@@ -129,6 +135,12 @@ class BookingService
                     throw new \InvalidArgumentException('Venue is not accepting bookings.');
                 }
 
+                // Authoritative quota check under the tenant row lock: two
+                // concurrent reservations cannot both consume the last slot.
+                if (! $tenant->canAddMonthlyBooking()) {
+                    throw new \InvalidArgumentException('Monthly booking limit reached for the current subscription plan.');
+                }
+
                 // Strict row-level lock check: Verify no active booking exists in DB
                 $existing = $this->slotConflictQuery($hallId, $eventDate, $slotType)
                     ->lockForUpdate()
@@ -157,6 +169,13 @@ class BookingService
                 $grandTotal = (float) $data['grand_total'];
                 $advancePaid = (float) $data['advance_paid'];
                 $balanceDue = (float) $data['balance_due'];
+
+                // Platform commission snapshot at accepted; never rewritten retroactively.
+                $commissionRateFraction = app(CommissionRateService::class)->forTenant(
+                    $tenant,
+                    $tenant->vendorCategory?->slug,
+                    'SHIFT_VENUE',
+                );
 
                 // Create the Booking record
                 $booking = Booking::create([
@@ -188,6 +207,9 @@ class BookingService
                     'hold_expires_at' => $this->resolveHoldExpiry($lockedHall, $data),
                     'pipeline_stage' => $data['pipeline_stage'],
                     'notes' => $data['notes'] ?? null,
+                    'commission_rate' => round($commissionRateFraction * 100, 4),
+                    'commission_amount' => round($grandTotal * $commissionRateFraction, 2),
+                    'commission_reversed_amount' => 0,
                 ]);
 
                 // Create token advance payment if advance paid > 0
@@ -206,6 +228,8 @@ class BookingService
                         'notes' => 'Token advance deposit collected at front desk upon reservation.',
                     ]);
                 }
+
+                $booking->accrueCommissionIfFullyPaid();
 
                 // KOT authority is single-sourced in KitchenOrderService: it
                 // only creates tickets for CONFIRMED bookings and never rewinds

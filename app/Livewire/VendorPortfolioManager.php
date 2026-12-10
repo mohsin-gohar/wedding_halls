@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\Tenant;
 use App\Models\VendorPortfolioMedia;
 use App\Support\Media;
 use App\Support\PermissionMatrix;
@@ -101,6 +102,19 @@ class VendorPortfolioManager extends Component
     public function addMedia(): void
     {
         $this->assertCan('portfolio.manage');
+
+        $user = auth()->user();
+        if (! $user || ! $user->tenant_id) {
+            abort(403);
+        }
+
+        // Server-side subscription entitlement: plan portfolio limits.
+        $tenant = Tenant::query()->findOrFail($user->tenant_id);
+        if (! $tenant->canAddPortfolioItem()) {
+            $this->errorMessage = 'Your current plan\'s portfolio item limit has been reached. Upgrade to add more.';
+
+            return;
+        }
 
         $this->resetValidation();
 

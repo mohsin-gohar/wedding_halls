@@ -100,7 +100,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                         </svg>
                     </template>
-                    <span class="absolute -bottom-2 px-2 py-0.5 bg-[#C6A15B] text-[#171513] text-[8px] font-sans font-bold tracking-widest uppercase rounded shadow-sm">
+                    <span class="absolute -bottom-2 px-2 py-0.5 bg-[#C6A15B] text-[#171513] text-[10px] font-sans font-bold tracking-widest uppercase rounded shadow-sm">
                         RIWAJ GRAND
                     </span>
                 </div>

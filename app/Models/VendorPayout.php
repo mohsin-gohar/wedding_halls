@@ -15,7 +15,7 @@ class VendorPayout extends Model
     protected $table = 'vendor_payouts';
 
     protected $fillable = [
-        'tenant_id', 'amount', 'method', 'account_details',
+        'tenant_id', 'service_booking_id', 'amount', 'method', 'account_details',
         'status', 'reference', 'note', 'processed_by', 'requested_at', 'processed_at',
     ];
 
@@ -36,6 +36,11 @@ class VendorPayout extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    public function serviceBooking(): BelongsTo
+    {
+        return $this->belongsTo(ServiceBooking::class);
     }
 
     public function processor(): BelongsTo

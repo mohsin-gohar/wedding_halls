@@ -219,6 +219,24 @@ class VendorErpBoardsTest extends TestCase
             ->assertOk();
     }
 
+    public function test_service_catalog_quotes_uuid_ids_in_wire_actions(): void
+    {
+        $vendor = $this->cateringVendor();
+        $owner = $this->vendorOwner($vendor);
+        $service = VendorService::query()->where('tenant_id', $vendor->id)->firstOrFail();
+
+        // UUIDs are not valid JavaScript identifiers. Unquoted IDs make
+        // Livewire throw "Invalid or unexpected token" before the click
+        // reaches the component.
+        $html = Livewire::actingAs($owner)
+            ->test(VendorServicesManager::class)
+            ->assertOk()
+            ->html();
+
+        $this->assertStringContainsString("openEditModal('{$service->id}')", $html);
+        $this->assertStringContainsString("toggleService('{$service->id}')", $html);
+    }
+
     public function test_vendor_owner_can_create_service_in_catalog(): void
     {
         $vendor = $this->cateringVendor();

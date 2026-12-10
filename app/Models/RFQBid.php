@@ -56,6 +56,11 @@ class RFQBid extends Model
         return $this->status === 'AWARDED';
     }
 
+    public function isPending(): bool
+    {
+        return $this->status === 'PENDING';
+    }
+
     public function isRejected(): bool
     {
         return $this->status === 'REJECTED';

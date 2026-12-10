@@ -254,7 +254,7 @@ p, .prose {
     gap: 8px;
     height: 44px;
     padding: 0 22px;
-    background: rgba(23, 21, 19, 0.55);
+    background: #171513;
     color: #E8DCBE;
     font-size: 12px;
     font-weight: 600;
@@ -262,16 +262,14 @@ p, .prose {
     text-transform: uppercase;
     border-radius: 8px;
     border: 1px solid rgba(198, 161, 91, 0.45);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
     box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.25);
     transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), background-color 0.2s var(--ease), border-color 0.2s var(--ease), color 0.2s var(--ease);
     cursor: pointer;
 }
 
 .btn-outline-gold:hover {
-    background: rgba(198, 161, 91, 0.14);
-    color: #FFFFFF;
+    background: #C6A15B;
+    color: #171513;
     border-color: #C6A15B;
     transform: translateY(-1px);
     box-shadow: 0 6px 16px -4px rgba(0, 0, 0, 0.3);
@@ -461,10 +459,69 @@ p, .prose {
     box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.35);
 }
 
-.dark .tbtn-green,
-.dark .tbtn-amber,
+.dark .tbtn-dark {
+    background: #171513;
+    border-color: rgba(198, 161, 91, 0.4);
+    color: #F8F5EF;
+}
+
+.dark .tbtn-dark:hover {
+    background: #292524;
+    border-color: rgba(198, 161, 91, 0.75);
+    color: #F2DE9A;
+    box-shadow: 0 4px 10px -2px rgba(0, 0, 0, 0.35);
+}
+
+/* Dark mode — keep every action token WCAG AA readable on dark surfaces. */
+.dark .tbtn-green {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(110, 231, 183, 0.4);
+    color: #6ee7b7;
+}
+
+.dark .tbtn-green:hover {
+    background: rgba(16, 185, 129, 0.28);
+    border-color: #34d399;
+    color: #a7f3d0;
+    box-shadow: 0 4px 10px -2px rgba(16, 185, 129, 0.3);
+}
+
+.dark .tbtn-amber {
+    background: rgba(217, 119, 6, 0.12);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #fcd34d;
+}
+
+.dark .tbtn-amber:hover {
+    background: rgba(180, 83, 9, 0.35);
+    border-color: #f59e0b;
+    color: #fef3c7;
+    box-shadow: 0 4px 10px -2px rgba(180, 83, 9, 0.35);
+}
+
 .dark .tbtn-red {
-    background: rgba(255, 255, 255, 0.04);
+    background: rgba(225, 29, 72, 0.12);
+    border-color: rgba(251, 113, 133, 0.4);
+    color: #fda4af;
+}
+
+.dark .tbtn-red:hover {
+    background: rgba(190, 18, 60, 0.4);
+    border-color: #fb7185;
+    color: #ffe4e6;
+    box-shadow: 0 4px 10px -2px rgba(190, 18, 60, 0.35);
+}
+
+.dark .tbtn-gold {
+    background: linear-gradient(135deg, #D4AF67 0%, #C6A15B 60%, #B08A42 100%);
+    border-color: rgba(220, 190, 120, 0.6);
+    color: #171513;
+}
+
+.dark .tbtn-gold:hover {
+    background: linear-gradient(135deg, #DEBA74 0%, #CEAA65 60%, #B8924A 100%);
+    border-color: rgba(240, 215, 150, 0.9);
+    color: #171513;
 }
 }
 
@@ -1092,12 +1149,12 @@ p, .prose {
 }
 .badge-confirmed {
     background-color: #F8F5EF;
-    color: #8F7239;
+    color: #7C5B2A;
     border: 1px solid rgba(198, 161, 91, 0.45);
 }
 .badge-hold {
     background-color: #F8F5EF;
-    color: #8F7239;
+    color: #7C5B2A;
     border: 1px solid rgba(198, 161, 91, 0.45);
 }
 .badge-inquiry {
@@ -1587,6 +1644,50 @@ html.dark :is(.public-page-content, .app-page-content, .auth-page-content) [clas
   color: #dcc796;
 }
 
+/* Solid gold surfaces keep obsidian text for WCAG AA contrast in dark mode. */
+html.dark :is(.public-page-content, .app-page-content, .auth-page-content) :is(
+    [class~="bg-[#C6A15B]"],
+    [class~="bg-[#D4AF67]"],
+    [class~="bg-[#DEC07A]"],
+    [class~="bg-[#E8DCBE]"],
+    [class~="bg-[#F0D796]"]
+) {
+  color: #171513;
+}
+
+/* Light-mode bronze needs a slightly darker shade for WCAG AA text contrast. */
+html:not(.dark) [class~="text-[#8F7239]"] {
+  color: #866a33;
+}
+
+html:not(.dark) [class~="text-stone-500"] {
+  color: #6f6863;
+}
+
+/* Light-mode translucent gold chips carry bronze text — normalise for AA. */
+html:not(.dark) :is(
+    [class~="bg-[#C6A15B]/10"],
+    [class~="bg-[#C6A15B]/15"],
+    [class~="bg-[#C6A15B]/20"],
+    [class~="bg-[#C6A15B]/25"]
+) [class~="text-[#C6A15B]"] {
+  color: #8f7239;
+}
+
+/* NOTE: no blanket gold-text override is applied any more. Gold must stay gold on
+   dark surfaces (public header/footer and dark cards) and only swaps to bronze on
+   genuinely light surfaces; that context is expressed per usage via dark: variants. */
+
+/* White-label service prices sit on light cards in light theme and dark cards in
+   dark theme; both variants are contrast-guarded by AccessibleColor. */
+.white-label-price {
+  color: var(--brand-accent-on-light, #8f7239);
+}
+
+html.dark .white-label-price {
+  color: var(--brand-accent-on-dark, #c6a15b);
+}
+
 html.dark :is(.public-page-content, .app-page-content, .auth-page-content) [class*="hover:bg-[#F8F5EF]"]:hover {
   background-color: #2a261f;
 }
@@ -1637,5 +1738,16 @@ html.dark :is(.public-page-content, .app-page-content, .auth-page-content) selec
 }
 .skip-to-main:focus {
     top: 0;
+}
+
+/* Full-width invisible hit area around the compact hero slideshow dots. */
+.slideshow-dot {
+    position: relative;
+}
+
+.slideshow-dot::after {
+    content: "";
+    position: absolute;
+    inset: -11px;
 }
 

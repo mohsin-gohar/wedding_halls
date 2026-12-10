@@ -275,12 +275,19 @@
                                                     <p class="text-lg font-serif-luxury text-[#8F7239] dark:text-[#C6A15B]">PKR {{ number_format((float) $bid->bid_amount, 0) }}</p>
                                                     <p class="text-[11px] text-stone-600 dark:text-stone-300 font-sans leading-relaxed">{{ \Illuminate\Support\Str::limit($bid->proposal, 180) }}</p>
                                                     @if($bid->status === 'PENDING' && $rfq->status === 'OPEN')
-                                                        <button type="button" wire:click="acceptQuote({{ $bid->id }})"
-                                                                wire:loading.attr="disabled"
-                                                                class="w-full mt-1 btn-gold !h-9 !px-4 text-[11px] font-bold font-sans uppercase tracking-wider rounded-lg disabled:opacity-60">
-                                                            <span wire:loading.remove wire:target="acceptQuote">Accept This Quote</span>
-                                                            <span wire:loading wire:target="acceptQuote">Accepting…</span>
-                                                        </button>
+                                                        <div class="grid grid-cols-2 gap-2 mt-1">
+                                                            <button type="button" wire:click="acceptQuote({{ $bid->id }})"
+                                                                    wire:loading.attr="disabled"
+                                                                    class="w-full btn-gold !h-9 !px-4 text-[11px] font-bold font-sans uppercase tracking-wider rounded-lg disabled:opacity-60">
+                                                                <span wire:loading.remove wire:target="acceptQuote">Accept This Quote</span>
+                                                                <span wire:loading wire:target="acceptQuote">Accepting…</span>
+                                                            </button>
+                                                            <button type="button" wire:click="rejectQuote({{ $bid->id }})"
+                                                                    wire:loading.attr="disabled"
+                                                                    class="w-full border border-[#C6A15B]/50 hover:border-red-500 hover:text-red-600 !h-9 !px-4 text-[11px] font-bold font-sans uppercase tracking-wider rounded-lg disabled:opacity-60 transition">
+                                                                Reject Quote
+                                                            </button>
+                                                        </div>
                                                     @endif
                                                 </div>
                                             @endforeach

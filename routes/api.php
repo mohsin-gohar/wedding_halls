@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\RFQController;
 use App\Http\Controllers\Api\ServiceBookingController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -83,5 +84,20 @@ Route::prefix('v1')->group(function () {
     });
     Route::middleware('auth.api:payments.refund')->group(function () {
         Route::post('/payments/refund', [PaymentController::class, 'refund']);
+    });
+
+    // RFQs (quotation requests) - canonical lifecycle. Every action is
+    // re-authorized server-side by the RFQ policies and row-locked domain rules.
+    Route::middleware('auth.api')->group(function () {
+        Route::get('/rfqs/{rfq}', [RFQController::class, 'show']);
+        Route::post('/rfqs', [RFQController::class, 'store']);
+        Route::post('/rfqs/{rfq}/publish', [RFQController::class, 'publish']);
+        Route::post('/rfqs/{rfq}/invite', [RFQController::class, 'inviteVendors']);
+        Route::post('/rfqs/{rfq}/bids', [RFQController::class, 'submitBid']);
+        Route::post('/rfqs/{rfq}/cancel', [RFQController::class, 'cancel']);
+        Route::patch('/rfq-bids/{bid}/revise', [RFQController::class, 'reviseBid']);
+        Route::post('/rfq-bids/{bid}/accept', [RFQController::class, 'acceptBid']);
+        Route::post('/rfq-bids/{bid}/reject', [RFQController::class, 'rejectBid']);
+        Route::post('/rfq-bids/{bid}/award', [RFQController::class, 'awardBid']);
     });
 });

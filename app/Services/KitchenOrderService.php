@@ -134,6 +134,10 @@ class KitchenOrderService
             return null;
         }
 
+        if (! $booking->tenant?->planAllows('kitchen_kot')) {
+            return null;
+        }
+
         return $this->generateKotForBooking($booking, $customNotes);
     }
 

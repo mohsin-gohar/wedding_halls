@@ -251,6 +251,7 @@
                 <div class="grid grid-cols-4 sm:grid-cols-6 gap-3">
                     @foreach($displayImages as $photo)
                         <button type="button" wire:click="setPhoto('{{ $photo }}')" 
+                                aria-label="View hall photo: {{ $hall->name }}"
                                 class="aspect-[4/3] overflow-hidden border transition cursor-pointer {{ $activePhoto === $photo ? 'border-[#171513] dark:border-white ring-2 ring-[#C6A15B]' : 'border-[#E7E5E4] dark:border-white/10 opacity-75 hover:opacity-100' }}">
                             <img src="{{ $photo }}" alt="Thumbnail" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=400&auto=format&fit=crop'">
                         </button>
@@ -406,7 +407,7 @@
 
                             <!-- Bottom Image Subtle Label -->
                             <div class="absolute bottom-3 left-4 right-4">
-                                <span class="text-[9px] uppercase tracking-[0.2em] font-sans font-semibold text-stone-300/90 block">
+                                <span class="text-[10px] uppercase tracking-[0.2em] font-sans font-semibold text-stone-300/90 block">
                                     Exclusive Amenity
                                 </span>
                             </div>
@@ -426,7 +427,7 @@
                             <!-- Card Footer: Pricing & Action Button -->
                             <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between gap-3">
                                 <div>
-                                    <span class="text-[9px] uppercase tracking-wider font-semibold text-stone-400 block font-sans">
+                                    <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-400 block font-sans">
                                         Pricing
                                     </span>
                                     @if($isComplimentary)
@@ -497,14 +498,21 @@
 
                         @if(is_array($pkg->menu_items_json))
                             <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 space-y-2 text-xs">
-                                @foreach($pkg->menu_items_json as $cat => $items)
-                                    <div>
-                                        <span class="text-[10px] uppercase font-bold text-[#8F7239] font-mono">{{ $cat }}:</span>
-                                        <p class="text-stone-700 dark:text-stone-200 font-medium">
-                                             {{ is_array($items) ? implode(' • ', $items) : $items }}
-                                        </p>
-                                    </div>
-                                @endforeach
+                                @if(array_is_list($pkg->menu_items_json))
+                                    {{-- Packages created through the ERP store a flat dish list. --}}
+                                    <p class="text-stone-700 dark:text-stone-200 font-medium">
+                                        {{ implode(' • ', $pkg->flatMenuItems()) }}
+                                    </p>
+                                @else
+                                    @foreach($pkg->menu_items_json as $cat => $items)
+                                        <div>
+                                            <span class="text-[10px] uppercase font-bold text-[#8F7239] font-mono">{{ $cat }}:</span>
+                                            <p class="text-stone-700 dark:text-stone-200 font-medium">
+                                                 {{ is_array($items) ? implode(' • ', $items) : $items }}
+                                            </p>
+                                        </div>
+                                    @endforeach
+                                @endif
                             </div>
                         @endif
                     </div>
