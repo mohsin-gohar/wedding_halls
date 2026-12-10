@@ -383,6 +383,14 @@
                     </a>
                     @endif
 
+                    @if(auth()->user()->tenant?->vendorCategory && \App\Support\CategoryWorkflows::for(auth()->user()->tenant->vendorCategory->slug))
+                    <a href="{{ route('vendor.operations') }}"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('vendor.operations') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                        <span>Category Operations</span>
+                    </a>
+                    @endif
+
                     @if(! auth()->user()->isCustomer())
                     <a href="{{ route('support.center') }}" 
                         class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('support.center') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">

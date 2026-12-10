@@ -327,4 +327,20 @@ class CustomerQuotesPortalTest extends TestCase
             ->assertSee('My Reservations')
             ->assertSee('My Profile & Account Settings');
     }
+
+    public function test_multiple_quotes_render_in_a_sorted_comparison_table(): void
+    {
+        $customer = $this->customer();
+        $vendor = $this->vendor('photography');
+        $rfq = $this->makeRfq($customer, $vendor, 'Comparison request');
+        $this->makeBid($rfq, 60000);
+        $this->makeBid($rfq, 45000);
+
+        Livewire::actingAs($customer)
+            ->test(CustomerDashboard::class)
+            ->call('switchTab', 'quotes')
+            ->assertSee('Quote Comparison')
+            ->assertSee('60,000')
+            ->assertSee('45,000');
+    }
 }

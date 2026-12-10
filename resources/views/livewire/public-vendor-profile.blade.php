@@ -67,6 +67,9 @@
                             WhatsApp {{ $vendor->name }}
                         </a>
                     @endif
+                    <div class="self-center">
+                        @livewire('favorite-vendor-button', ['tenantId' => $vendor->id], key('favorite-profile-'.$vendor->id))
+                    </div>
                 </div>
             </div>
         </div>

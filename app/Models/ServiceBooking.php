@@ -22,7 +22,8 @@ class ServiceBooking extends Model
         'hours', 'guest_count', 'requirements', 'requirements_json',
         'quoted_amount', 'discount_amount', 'advance_amount', 'paid_amount',
         'commission_amount', 'commission_reversed_amount', 'net_vendor_amount',
-        'status', 'payment_status', 'deliverables_json', 'delivery_status',
+        'status', 'workflow_stage', 'assigned_user_id', 'scheduled_at',
+        'payment_status', 'deliverables_json', 'delivery_status',
         'cancellation_reason', 'cancellation_policy',
         'confirmed_at', 'completed_at', 'cancelled_at',
     ];
@@ -45,6 +46,7 @@ class ServiceBooking extends Model
         'confirmed_at' => 'datetime',
         'completed_at' => 'datetime',
         'cancelled_at' => 'datetime',
+        'scheduled_at' => 'datetime',
     ];
 
     public const STATUSES = [
@@ -113,6 +115,11 @@ class ServiceBooking extends Model
     public function scopeActive(Builder $query): Builder
     {
         return $query->whereIn('status', ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS']);
+    }
+
+    public function assignedStaff(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_user_id')->withTrashed();
     }
 
     public function isCancellable(): bool

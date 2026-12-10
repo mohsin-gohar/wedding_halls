@@ -226,6 +226,9 @@
                         <a href="{{ route('public.vendors') }}" class="btn-outline-gold !h-9 !px-4 text-[11px] font-bold font-sans uppercase tracking-wider rounded-lg">
                             + Request Another Quote
                         </a>
+                        <a href="{{ route('customer.rfq.multi') }}" class="btn-gold !h-9 !px-4 text-[11px] font-bold font-sans uppercase tracking-wider rounded-lg">
+                            Request from Multiple Vendors
+                        </a>
                     </div>
 
                     @if($rfqs->isEmpty())
@@ -263,6 +266,30 @@
                                             No quotations received yet — vendors usually respond within 24 hours.
                                         </p>
                                     @else
+                                        @if($rfq->bids->count() >= 2)
+                                            <div class="border-t border-dashed border-[#E7E5E4] dark:border-white/10 pt-3">
+                                                <div class="flex items-center justify-between mb-2">
+                                                    <h4 class="text-[10px] font-mono uppercase tracking-wider text-stone-500">Quote Comparison — lowest amount first</h4>
+                                                </div>
+                                                <div class="overflow-x-auto">
+                                                    <table class="w-full text-left text-[11px] font-sans">
+                                                        <thead class="text-[10px] uppercase tracking-wider text-stone-500">
+                                                            <tr><th class="py-1.5 pr-3">Vendor</th><th class="py-1.5 pr-3">Amount (PKR)</th><th class="py-1.5 pr-3">Status</th><th class="py-1.5 pr-3">Proposal</th></tr>
+                                                        </thead>
+                                                        <tbody class="divide-y divide-[#E7E5E4] dark:divide-white/10">
+                                                            @foreach($rfq->bids->sortBy(fn ($bid) => (float) $bid->bid_amount) as $compareBid)
+                                                                <tr>
+                                                                    <td class="py-1.5 pr-3 font-semibold">{{ $compareBid->vendor?->tenant?->name ?? $compareBid->vendor?->name ?? 'Vendor' }}</td>
+                                                                    <td class="py-1.5 pr-3 font-mono">{{ number_format((float) $compareBid->bid_amount) }}</td>
+                                                                    <td class="py-1.5 pr-3">{{ $compareBid->statusLabel() }}</td>
+                                                                    <td class="py-1.5 pr-3 text-stone-500">{{ \Illuminate\Support\Str::limit((string) $compareBid->proposal, 60) }}</td>
+                                                                </tr>
+                                                            @endforeach
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        @endif
                                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-dashed border-[#E7E5E4] dark:border-white/10 pt-3">
                                             @foreach($rfq->bids as $bid)
                                                 <div class="rounded-lg border {{ $bid->status === 'AWARDED' || $bid->status === 'ACCEPTED' ? 'border-[#C6A15B] bg-[#C6A15B]/5' : 'border-[#E7E5E4] dark:border-white/10' }} p-4 space-y-2">

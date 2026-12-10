@@ -300,6 +300,7 @@
                         <a href="{{ route('admin.dashboard') }}" class="btn-gold !w-full !justify-center">Platform Console</a>
                     @elseif(auth()->user()->isCustomer())
                         <a href="{{ route('customer.dashboard') }}" class="btn-gold !w-full !justify-center">My Bookings</a>
+                        <a href="{{ route('customer.favorites') }}" class="btn-outline-gold !w-full !justify-center !text-[#F8F5EF] !border-[#C6A15B]/60 hover:!text-[#171513] hover:!border-[#C6A15B] hover:!bg-[#C6A15B] transition-all duration-300">Saved Vendors</a>
                     @else
                         <a href="{{ route('dashboard') }}" class="btn-gold !w-full !justify-center">Hall Dashboard</a>
                     @endif
@@ -370,6 +371,10 @@
                         <li><a href="{{ route('public.policies.terms') }}" wire:navigate.hover class="hover:text-white transition">Terms of Service</a></li>
                         <li><a href="{{ route('public.policies.privacy') }}" wire:navigate.hover class="hover:text-white transition">Privacy Policy</a></li>
                         <li><a href="{{ route('public.policies.cancellation') }}" wire:navigate.hover class="hover:text-white transition">Cancellation & Refund Policy</a></li>
+                        <li><a href="{{ route('public.policies.vendor-agreement') }}" wire:navigate.hover class="hover:text-white transition">Vendor Agreement</a></li>
+                        <li><a href="{{ route('public.policies.commission-policy') }}" wire:navigate.hover class="hover:text-white transition">Commission Policy</a></li>
+                        <li><a href="{{ route('public.policies.subscription-terms') }}" wire:navigate.hover class="hover:text-white transition">Subscription Terms</a></li>
+                        <li><a href="{{ route('public.policies.customer-booking-terms') }}" wire:navigate.hover class="hover:text-white transition">Customer Booking Terms</a></li>
                         <li><a href="{{ route('public.faqs') }}" wire:navigate.hover class="hover:text-white transition">Booking Security FAQ</a></li>
                         <li><a href="{{ route('public.contact') }}" wire:navigate.hover class="hover:text-white transition">Customer Support</a></li>
                     </ul>

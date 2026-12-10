@@ -206,6 +206,10 @@
                                 </div>
                             </div>
                         </a>
+                        <div class="px-4 pb-4 flex items-center justify-between gap-2">
+                            @livewire('favorite-vendor-button', ['tenantId' => $vendor->id], key('favorite-'.$vendor->id))
+                            <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="text-[10px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] hover:underline">Get a Quote</a>
+                        </div>
                     </article>
                 @endforeach
             </div>

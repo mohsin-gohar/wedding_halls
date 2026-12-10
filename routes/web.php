@@ -22,6 +22,7 @@ use App\Livewire\CatererDashboard;
 use App\Livewire\CommissionCollections;
 use App\Livewire\CustomerDashboard;
 use App\Livewire\CustomerEventWorkspace;
+use App\Livewire\CustomerFavorites;
 use App\Livewire\CustomerLogin;
 use App\Livewire\CustomerRegister;
 use App\Livewire\Dashboard;
@@ -33,6 +34,7 @@ use App\Livewire\HallChat;
 use App\Livewire\HallMediaManager;
 use App\Livewire\InventoryTracker;
 use App\Livewire\KitchenKotBoard;
+use App\Livewire\MultiVendorRfq;
 use App\Livewire\NotificationCenter;
 use App\Livewire\PackageManager;
 use App\Livewire\PhotographerDashboard;
@@ -58,6 +60,7 @@ use App\Livewire\SubscriptionPortal;
 use App\Livewire\SupportCenter;
 use App\Livewire\UtilityFuelTracker;
 use App\Livewire\VendorBookingsBoard;
+use App\Livewire\VendorCategoryOperations;
 use App\Livewire\VendorFinanceBoard;
 use App\Livewire\VendorLocationsManager;
 use App\Livewire\VendorPortfolioManager;
@@ -219,6 +222,10 @@ Route::get('/sitemap.xml', function () {
         route('public.policies.terms'),
         route('public.policies.privacy'),
         route('public.policies.cancellation'),
+        route('public.policies.vendor-agreement'),
+        route('public.policies.commission-policy'),
+        route('public.policies.subscription-terms'),
+        route('public.policies.customer-booking-terms'),
     ];
 
     $halls = Hall::publicVisible()
@@ -282,6 +289,45 @@ Route::get('/sitemap.xml', function () {
         $xml .= '    <changefreq>weekly</changefreq>'."\n";
         $xml .= '    <priority>0.8</priority>'."\n";
         $xml .= '  </url>'."\n";
+    }
+
+    // Real city and city+category landing pages only: a city is emitted when
+    // at least one marketplace-visible vendor exists there, and a pair only
+    // when that category has a vendor in the city. No invented pages.
+    $vendorCities = Tenant::query()
+        ->marketplaceVisible()
+        ->whereNotNull('city')
+        ->get(['city', 'vendor_category_id'])
+        ->groupBy(fn ($tenant) => Str::slug((string) $tenant->city));
+
+    $categorySlugsById = VendorCategory::query()->pluck('slug', 'id');
+
+    foreach ($vendorCities as $citySlug => $tenants) {
+        if ($citySlug === '') {
+            continue;
+        }
+
+        foreach (['city', 'city-category'] as $kind) {
+            if ($kind === 'city') {
+                $pairs = [['city' => $citySlug]];
+            } else {
+                $pairs = $tenants->map(fn ($tenant) => $categorySlugsById[$tenant->vendor_category_id] ?? null)
+                    ->filter()->unique()
+                    ->map(fn ($category) => ['city' => $citySlug, 'category' => $category])
+                    ->all();
+            }
+
+            foreach ($pairs as $params) {
+                $loc = $kind === 'city'
+                    ? route('public.vendors.city', $params)
+                    : route('public.vendors.city-category', $params);
+                $xml .= '  <url>'."\n";
+                $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
+                $xml .= '    <changefreq>weekly</changefreq>'."\n";
+                $xml .= '    <priority>0.7</priority>'."\n";
+                $xml .= '  </url>'."\n";
+            }
+        }
     }
 
     $xml .= '</urlset>';
@@ -439,6 +485,8 @@ Route::middleware(['auth', 'portal.role:ROLE_CUSTOMER'])->prefix('customer')->gr
     Route::get('/dashboard', CustomerDashboard::class)->name('customer.dashboard');
     Route::get('/bookings', CustomerDashboard::class)->name('customer.bookings');
     Route::get('/events', CustomerEventWorkspace::class)->name('customer.events');
+    Route::get('/favorites', CustomerFavorites::class)->name('customer.favorites');
+    Route::get('/rfq/new', MultiVendorRfq::class)->name('customer.rfq.multi');
 });
 
 /*
@@ -586,6 +634,8 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
     Route::middleware(['auth', 'tenant.staff'])->get('/notifications', NotificationCenter::class)->name('notifications');
     // Vendor subscription portal: CASH renewal request, cancellation at period end.
     Route::middleware(['auth', 'tenant.staff'])->get('/account/subscription', SubscriptionPortal::class)->name('subscription.portal');
+    // Category-specific vendor operations (13 non-hall categories).
+    Route::middleware(['auth', 'tenant.staff'])->get('/vendor/operations', VendorCategoryOperations::class)->name('vendor.operations');
 });
 
 /*

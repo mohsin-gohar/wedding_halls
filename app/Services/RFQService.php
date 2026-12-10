@@ -40,6 +40,13 @@ class RFQService
         }
 
         $tenantId = $attributes['tenant_id'] ?? $requester->tenant_id;
+        $extraTargetIds = array_values(array_unique(array_filter(
+            array_map('strval', (array) ($attributes['target_tenant_ids'] ?? []))
+        )));
+
+        if (! $tenantId && $extraTargetIds !== []) {
+            $tenantId = $extraTargetIds[0];
+        }
 
         if (! $tenantId) {
             throw new \InvalidArgumentException('A vendor business is required for a quotation request.');
@@ -51,7 +58,7 @@ class RFQService
             throw new \InvalidArgumentException('This vendor cannot receive quotation requests in its current state.');
         }
 
-        return DB::transaction(function () use ($requester, $category, $tenant, $title, $attributes): RFQ {
+        return DB::transaction(function () use ($requester, $category, $tenant, $title, $attributes, $extraTargetIds): RFQ {
             $budgetMin = $attributes['budget_min'] ?? null;
             $budgetMax = $attributes['budget_max'] ?? null;
             $budgetRange = $attributes['budget_range'] ?? null;
@@ -86,6 +93,48 @@ class RFQService
                 'rfq_id' => $rfq->id,
                 'tenant_id' => $tenant->id,
             ]);
+
+            // Additional invited vendor businesses (multi-vendor request).
+            foreach ($extraTargetIds as $extraTenantId) {
+                if ((string) $extraTenantId === (string) $tenant->id) {
+                    continue;
+                }
+
+                if (! Tenant::query()->marketplaceVisible()->whereKey($extraTenantId)->exists()) {
+                    throw new \InvalidArgumentException('One of the selected vendors is not available for quotation requests.');
+                }
+
+                RfqTarget::firstOrCreate([
+                    'rfq_id' => $rfq->id,
+                    'tenant_id' => $extraTenantId,
+                ]);
+            }
+
+            // Notify each targeted business (best effort; never rolls back the request).
+            try {
+                $notification = app(NotificationService::class);
+                $targets = RfqTarget::query()->where('rfq_id', $rfq->id)->pluck('tenant_id');
+
+                foreach ($targets as $targetTenantId) {
+                    $recipients = User::query()
+                        ->where('tenant_id', $targetTenantId)
+                        ->whereNotIn('role', ['ROLE_CUSTOMER'])
+                        ->where('status', 'ACTIVE')
+                        ->pluck('id');
+
+                    foreach ($recipients as $recipientId) {
+                        $notification->send(
+                            (string) $recipientId,
+                            'RFQ_RECEIVED',
+                            'New quotation request',
+                            "A customer requested a quotation for [{$title}]. Review it on your quotes board.",
+                            (string) $targetTenantId
+                        );
+                    }
+                }
+            } catch (\Throwable $exception) {
+                // Notification transport failures must not break the request.
+            }
 
             $this->audit('RFQ_CREATED', "Quotation request [{$rfq->title}] created for vendor [{$tenant->name}].", $tenant->id, (string) $rfq->id);
 
