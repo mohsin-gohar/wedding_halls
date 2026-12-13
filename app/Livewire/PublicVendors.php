@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Tenant;
 use App\Models\VendorCategory;
+use App\Services\VendorAvailabilityService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -39,9 +40,17 @@ class PublicVendors extends Component
     public string $verified = '';
 
     #[Url]
+    public string $availableOn = '';
+
+    #[Url]
     public string $sort = 'featured';
 
     public function updatingVerified(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingAvailableOn(): void
     {
         $this->resetPage();
     }
@@ -218,6 +227,15 @@ class PublicVendors extends Component
 
         if ($this->verified === '1' || $this->verified === 'verified') {
             $query->whereNotNull('verified_at');
+        }
+
+        // Availability on a chosen event date (explicit blocks + weekly rules).
+        if ($this->availableOn !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->availableOn)) {
+            $blocked = app(VendorAvailabilityService::class)->blockedVendorIds($this->availableOn);
+
+            if ($blocked !== []) {
+                $query->whereNotIn('id', $blocked);
+            }
         }
 
         // Featured vendors always first, then sort preference.

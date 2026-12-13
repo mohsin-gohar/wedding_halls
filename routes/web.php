@@ -5,6 +5,7 @@ use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\PublicAgentController;
 use App\Http\Controllers\PublicLegalDocumentController;
 use App\Http\Controllers\ReportExportController;
+use App\Http\Controllers\VendorRecruitmentDocumentController;
 use App\Http\Controllers\WhatsAppWebhookController;
 use App\Http\Middleware\RequirePortalPermission;
 use App\Livewire\AdminCategoryManager;
@@ -20,6 +21,8 @@ use App\Livewire\BeautyBridalDashboard;
 use App\Livewire\CalendarShiftGrid;
 use App\Livewire\CatererDashboard;
 use App\Livewire\CommissionCollections;
+use App\Livewire\CustomDomainAdmin;
+use App\Livewire\CustomDomainManager;
 use App\Livewire\CustomerDashboard;
 use App\Livewire\CustomerEventWorkspace;
 use App\Livewire\CustomerFavorites;
@@ -32,6 +35,7 @@ use App\Livewire\ExpenseTracker;
 use App\Livewire\FloorPlanDesigner;
 use App\Livewire\HallChat;
 use App\Livewire\HallMediaManager;
+use App\Livewire\HelpCenter;
 use App\Livewire\InventoryTracker;
 use App\Livewire\KitchenKotBoard;
 use App\Livewire\MultiVendorRfq;
@@ -53,19 +57,25 @@ use App\Livewire\PublicVendorCityCategory;
 use App\Livewire\PublicVendorProfile;
 use App\Livewire\PublicVendors;
 use App\Livewire\PublicVenues;
+use App\Livewire\ReferralAdmin;
+use App\Livewire\ReferralCenter;
 use App\Livewire\StaffAttendance;
 use App\Livewire\StaffManager;
 use App\Livewire\StaffPayroll;
 use App\Livewire\SubscriptionPortal;
 use App\Livewire\SupportCenter;
 use App\Livewire\UtilityFuelTracker;
+use App\Livewire\VendorAvailabilityManager;
 use App\Livewire\VendorBookingsBoard;
 use App\Livewire\VendorCategoryOperations;
+use App\Livewire\VendorCompare;
 use App\Livewire\VendorFinanceBoard;
 use App\Livewire\VendorLocationsManager;
 use App\Livewire\VendorPortfolioManager;
 use App\Livewire\VendorQuoteRequest;
 use App\Livewire\VendorQuotesBoard;
+use App\Livewire\VendorRecruitment;
+use App\Livewire\VendorRecruitmentAdmin;
 use App\Livewire\VendorServicesManager;
 use App\Livewire\WeddingPlannerDashboard;
 use App\Livewire\WhatsAppRsvpManager;
@@ -430,6 +440,8 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
 // NOTE: the public /vendor/{slug} catch-all is registered AFTER the vendor ERP
 // block further down this file so it can never shadow /vendor/dashboard.
 Route::get('/vendors', PublicVendors::class)->middleware('throttle:public-pages')->name('public.vendors');
+// Side-by-side comparison (registered BEFORE /vendors/{city}).
+Route::get('/vendors/compare', VendorCompare::class)->middleware('throttle:public-pages')->name('public.vendors.compare');
 // SEO city + city/category landing pages.
 Route::get('/vendors/{city}', PublicVendorCityCategory::class)->middleware('throttle:public-pages')->name('public.vendors.city');
 Route::get('/vendors/{city}/{category}', PublicVendorCityCategory::class)->middleware('throttle:public-pages')->name('public.vendors.city-category');
@@ -439,11 +451,13 @@ Route::get('/gallery', PublicGallery::class)->middleware('throttle:public-pages'
 Route::get('/packages', PublicMenus::class)->middleware('throttle:public-pages')->name('public.packages');
 Route::get('/menus', PublicMenus::class)->middleware('throttle:public-pages')->name('public.menus');
 Route::get('/services', PublicServices::class)->middleware('throttle:public-pages')->name('public.services');
+Route::get('/vendor-recruitment', VendorRecruitment::class)->middleware('throttle:public-pages')->name('public.vendor-recruitment');
 
 // Company & Customer Assistance
 Route::get('/about', PublicAbout::class)->middleware('throttle:public-pages')->name('public.about');
 Route::get('/contact', PublicContact::class)->name('public.contact')->middleware('throttle:public-pages');
 Route::get('/faqs', PublicFaqs::class)->middleware('throttle:public-pages')->name('public.faqs');
+Route::get('/help', HelpCenter::class)->middleware('throttle:public-pages')->name('help');
 Route::get('/check-availability', PublicAvailabilityChecker::class)->name('public.availability')->middleware('throttle:public-availability');
 Route::redirect('/availability', '/check-availability', 301);
 Route::get('/rsvp', PublicGuestRsvp::class)->name('public.rsvp')->middleware('throttle:public-pages');
@@ -558,6 +572,7 @@ Route::post('/logout', function () {
 
 Route::middleware(['auth'])->prefix('account')->group(function () {
     Route::get('/support', SupportCenter::class)->name('support.center');
+    Route::get('/referrals', ReferralCenter::class)->name('referrals.center');
 });
 
 /*
@@ -636,6 +651,9 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
     Route::middleware(['auth', 'tenant.staff'])->get('/account/subscription', SubscriptionPortal::class)->name('subscription.portal');
     // Category-specific vendor operations (13 non-hall categories).
     Route::middleware(['auth', 'tenant.staff'])->get('/vendor/operations', VendorCategoryOperations::class)->name('vendor.operations');
+    Route::middleware(['auth', 'tenant.staff'])->get('/vendor/custom-domain', CustomDomainManager::class)->name('vendor.custom-domain');
+    // Weekly + date-specific availability used by the marketplace date filter.
+    Route::middleware(['auth', 'tenant.staff'])->get('/vendor/availability', VendorAvailabilityManager::class)->name('vendor.availability');
 });
 
 /*
@@ -666,6 +684,12 @@ Route::middleware(['auth', 'super.admin'])->prefix('admin')->group(function () {
     Route::get('/dashboard', AdminDashboard::class);
     // Marketplace taxonomy management (hierarchical categories/subcategories).
     Route::get('/categories', AdminCategoryManager::class)->name('admin.categories');
+    Route::get('/referrals', ReferralAdmin::class)->name('admin.referrals');
+    Route::get('/custom-domains', CustomDomainAdmin::class)->name('admin.custom-domains');
+    Route::get('/vendor-recruitment', VendorRecruitmentAdmin::class)->name('admin.vendor-recruitment');
+    Route::get('/vendor-recruitment/{application}/documents/{document}', VendorRecruitmentDocumentController::class)
+        ->whereNumber('document')
+        ->name('admin.vendor-recruitment.document');
 
     // Payout approvals are platform money movement: super admin only. Vendors
     // may request payouts but can never process them.

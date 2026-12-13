@@ -102,6 +102,11 @@
                         <span>Verified only</span>
                     </label>
                 </div>
+                <div>
+                    <label for="vendor-available" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1">Available on</label>
+                    <input id="vendor-available" type="date" wire:model.live="availableOn"
+                           class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
+                </div>
                 <div class="col-span-2 sm:col-span-1">
                     <label for="vendor-sort" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1">Sort</label>
                     <select id="vendor-sort" wire:model.live="sort" class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
@@ -208,7 +213,10 @@
                         </a>
                         <div class="px-4 pb-4 flex items-center justify-between gap-2">
                             @livewire('favorite-vendor-button', ['tenantId' => $vendor->id], key('favorite-'.$vendor->id))
-                            <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="text-[10px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] hover:underline">Get a Quote</a>
+                            <div class="flex items-center gap-3">
+                                <a href="{{ route('public.vendors.compare', ['ids' => $vendor->id]) }}" class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-[#C6A15B]">Compare</a>
+                                <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="text-[10px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] hover:underline">Get a Quote</a>
+                            </div>
                         </div>
                     </article>
                 @endforeach

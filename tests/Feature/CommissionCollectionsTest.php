@@ -191,6 +191,34 @@ class CommissionCollectionsTest extends TestCase
         $service->reverse((string) $pending->id, (int) $user->id);
     }
 
+    public function test_reused_reference_with_different_amount_is_a_controlled_conflict(): void
+    {
+        $tenant = $this->tenant();
+        $service = app(CommissionCollectionService::class);
+
+        $service->record((string) $tenant->id, 500.00, 'CONFLICT-REF');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $service->record((string) $tenant->id, 700.00, 'CONFLICT-REF');
+    }
+
+    public function test_rejected_or_reversed_reference_cannot_be_reused(): void
+    {
+        $tenant = $this->tenant();
+        $user = User::factory()->create(['role' => 'ROLE_PLATFORM_FINANCE', 'status' => 'ACTIVE', 'tenant_id' => null]);
+        $service = app(CommissionCollectionService::class);
+
+        $row = $service->record((string) $tenant->id, 500.00, 'REJECTED-REF');
+        $service->reject((string) $row->id, (int) $user->id, 'Invalid receipt');
+
+        try {
+            $service->record((string) $tenant->id, 500.00, 'REJECTED-REF');
+            $this->fail('A rejected reference must not be silently reused.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('new reference', $e->getMessage());
+        }
+    }
+
     public function test_revenue_service_separates_figures_and_never_counts_gmv_as_platform_income(): void
     {
         $tenant = $this->tenant();

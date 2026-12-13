@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\ContactInquiry;
 use App\Models\PlatformTask;
+use App\Services\AttributionService;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
@@ -49,7 +50,7 @@ class PublicContact extends Component
 
         $this->validate();
 
-        ContactInquiry::create([
+        $inquiry = ContactInquiry::create([
             'name' => trim($this->name),
             'email' => trim($this->email),
             'phone' => trim($this->phone),
@@ -57,6 +58,11 @@ class PublicContact extends Component
             'event_date' => ! empty($this->eventDate) ? $this->eventDate : null,
             'message' => trim($this->message),
             'status' => 'NEW',
+        ]);
+
+        app(AttributionService::class)->recordLead('CONTACT_INQUIRY', (string) $inquiry->id, [
+            'user_id' => auth()->id(),
+            'converted_at' => now(),
         ]);
 
         // Auto-create task for Super Admin follow-up

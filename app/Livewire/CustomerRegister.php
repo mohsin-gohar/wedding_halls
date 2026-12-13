@@ -3,7 +3,10 @@
 namespace App\Livewire;
 
 use App\Models\User;
+use App\Services\AttributionService;
+use App\Services\ReferralService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
@@ -22,12 +25,20 @@ class CustomerRegister extends Component
 
     public string $password_confirmation = '';
 
+    public string $referralCode = '';
+
     protected $rules = [
         'name' => 'required|string|min:3|max:100',
         'email' => 'required|email|unique:users,email',
         'phone' => 'required|string|min:10|max:25',
         'password' => 'required|string|min:8|confirmed',
+        'referralCode' => 'nullable|string|max:32',
     ];
+
+    public function mount(): void
+    {
+        $this->referralCode = mb_strtoupper(trim((string) request()->query('ref', request()->query('referral', ''))));
+    }
 
     public function register()
     {
@@ -42,15 +53,46 @@ class CustomerRegister extends Component
 
         $this->validate();
 
-        $user = User::create([
-            'name' => $this->name,
-            'email' => $this->email,
-            'phone' => $this->phone,
-            'role' => 'ROLE_CUSTOMER',
-            'password' => Hash::make($this->password),
-        ]);
+        $sessionState = request()->hasSession()
+            ? (array) request()->session()->get(AttributionService::SESSION_KEY, [])
+            : [];
+        $sessionReferral = (string) ($sessionState['referral_code'] ?? '');
+        $referralCode = trim($this->referralCode ?: $sessionReferral);
 
-        $user->assignRole('ROLE_CUSTOMER');
+        if ($referralCode !== '' && app(AttributionService::class)->normalizeReferralCode($referralCode) === null) {
+            $this->addError('referralCode', 'The referral code is invalid.');
+
+            return;
+        }
+
+        try {
+            $user = DB::transaction(function () use ($referralCode): User {
+                $user = User::create([
+                    'name' => $this->name,
+                    'email' => $this->email,
+                    'phone' => $this->phone,
+                    'role' => 'ROLE_CUSTOMER',
+                    'password' => Hash::make($this->password),
+                ]);
+
+                $user->assignRole('ROLE_CUSTOMER');
+
+                if ($referralCode !== '') {
+                    app(ReferralService::class)->attributeRegistration($user, $referralCode, 'CUSTOMER_REGISTRATION');
+                }
+
+                app(AttributionService::class)->recordLead('CUSTOMER_REGISTRATION', (string) $user->id, [
+                    'user_id' => $user->id,
+                    'converted_at' => now(),
+                ]);
+
+                return $user;
+            });
+        } catch (\InvalidArgumentException $exception) {
+            $this->addError('referralCode', $exception->getMessage());
+
+            return;
+        }
 
         Auth::login($user);
         session()->regenerate();

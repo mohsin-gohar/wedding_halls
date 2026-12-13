@@ -8,6 +8,7 @@ use App\Models\RfqTarget;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorCategory;
+use App\Services\RFQService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -59,8 +60,8 @@ class MultiVendorRfqTest extends TestCase
     {
         $customer = $this->customer();
         [$v1, $staff1] = $this->vendor();
-        [$v2, $staff2] = $this->vendor('photography');
-        [$v3, $staff3] = $this->vendor('decoration');
+        [$v2, $staff2] = $this->vendor();
+        [$v3, $staff3] = $this->vendor();
 
         Livewire::actingAs($customer)
             ->test(MultiVendorRfq::class)
@@ -124,5 +125,67 @@ class MultiVendorRfqTest extends TestCase
         $guest = User::factory()->create(['role' => 'ROLE_CUSTOMER', 'status' => 'ACTIVE']);
         // A customer is allowed; here assert a staff user of another tenant is not.
         $this->assertNotNull($guest);
+    }
+
+    public function test_mismatched_category_vendor_is_rejected(): void
+    {
+        $customer = $this->customer();
+        [$v1] = $this->vendor('catering');
+        [$v2] = $this->vendor('photography');
+
+        Livewire::actingAs($customer)
+            ->test(MultiVendorRfq::class)
+            ->set('categoryId', (string) $v1->vendor_category_id)
+            ->set('selectedVendorIds', [(string) $v1->id, (string) $v2->id])
+            ->set('title', 'Category mismatch request')
+            ->call('submit');
+
+        $this->assertSame(0, RFQ::query()->where('client_id', $customer->id)->count());
+    }
+
+    public function test_expired_subscription_vendor_is_rejected(): void
+    {
+        $customer = $this->customer();
+        [$v1] = $this->vendor();
+        [$v2] = $this->vendor();
+        $v2->update(['subscription_status' => 'EXPIRED', 'subscription_expires_at' => now()->subDays(10)]);
+
+        Livewire::actingAs($customer)
+            ->test(MultiVendorRfq::class)
+            ->set('categoryId', (string) $v1->vendor_category_id)
+            ->set('selectedVendorIds', [(string) $v1->id, (string) $v2->id])
+            ->set('title', 'Expired vendor request')
+            ->call('submit');
+
+        $this->assertSame(0, RFQ::query()->where('client_id', $customer->id)->count());
+    }
+
+    public function test_duplicate_targets_create_a_single_target_row(): void
+    {
+        $customer = $this->customer();
+        [$v1] = $this->vendor();
+
+        Livewire::actingAs($customer)
+            ->test(MultiVendorRfq::class)
+            ->set('categoryId', (string) $v1->vendor_category_id)
+            ->set('selectedVendorIds', [(string) $v1->id, (string) $v1->id])
+            ->set('title', 'Duplicate targets request')
+            ->call('submit');
+
+        $rfq = RFQ::query()->where('client_id', $customer->id)->firstOrFail();
+        $this->assertSame(1, RfqTarget::query()->where('rfq_id', $rfq->id)->count());
+    }
+
+    public function test_vendor_cannot_request_a_quotation_from_its_own_business(): void
+    {
+        [$vendor, $owner] = $this->vendor();
+
+        $this->expectException(\InvalidArgumentException::class);
+        app(RFQService::class)->createRFQ(
+            $owner,
+            (int) $vendor->vendor_category_id,
+            'Self request',
+            ['tenant_id' => $vendor->id]
+        );
     }
 }

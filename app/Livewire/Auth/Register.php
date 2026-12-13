@@ -8,6 +8,9 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorCategory;
 use App\Models\Venue;
+use App\Services\AttributionService;
+use App\Services\ReferralService;
+use App\Support\Localization;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -45,8 +48,16 @@ class Register extends Component
 
     public string $password_confirmation = '';
 
+    public string $referralCode = '';
+
     /** Selected business category (top-level). Null → legacy venue path. */
     public ?int $vendorCategoryId = null;
+
+    /** Country selected during registration; drives address/currency defaults. */
+    public string $country = 'PK';
+
+    /** Country options for the registration form. */
+    public array $countries = [];
 
     /** Active top-level categories offered during registration. */
     public array $categories = [];
@@ -57,12 +68,16 @@ class Register extends Component
         'email' => 'required|email|unique:users,email|unique:tenants,email',
         'phone' => 'required|string|min:10|max:25',
         'city' => 'required|string|max:80',
+        'country' => 'required|string|size:2',
         'vendorCategoryId' => 'nullable|integer|exists:vendor_categories,id',
         'password' => 'required|string|min:8|confirmed',
+        'referralCode' => 'nullable|string|max:32',
     ];
 
     public function mount()
     {
+        $this->referralCode = mb_strtoupper(trim((string) request()->query('ref', request()->query('referral', ''))));
+
         $isOpen = Cache::get(
             'platform_vendor_registration_open',
             (bool) config('platform.vendor_registration_open', true)
@@ -90,6 +105,14 @@ class Register extends Component
             // taxonomy rows exist yet, e.g. unseeded environments).
             $venueCategory = collect($this->categories)->firstWhere('booking_mode', 'SHIFT_VENUE');
             $this->vendorCategoryId = $venueCategory['id'] ?? null;
+        }
+
+        $this->countries = collect(Localization::supportedCountries())
+            ->mapWithKeys(fn ($code) => [$code => Localization::countryName($code)])
+            ->toArray();
+
+        if ($this->country === '' || ! array_key_exists($this->country, $this->countries)) {
+            $this->country = (string) config('localization.default_country', 'PK');
         }
     }
 
@@ -149,7 +172,52 @@ class Register extends Component
         $isVenue = $this->isVenueSelection();
         $selectedCategoryId = $this->vendorCategoryId;
 
-        $user = DB::transaction(function () use ($isVenue, $selectedCategoryId) {
+        $sessionState = request()->hasSession()
+            ? (array) request()->session()->get(AttributionService::SESSION_KEY, [])
+            : [];
+        $sessionReferral = (string) ($sessionState['referral_code'] ?? '');
+        $referralCode = trim($this->referralCode ?: $sessionReferral);
+
+        if ($referralCode !== '' && app(AttributionService::class)->normalizeReferralCode($referralCode) === null) {
+            $this->addError('referralCode', 'The referral code is invalid.');
+
+            return;
+        }
+
+        try {
+            $user = $this->registerWithReferral($isVenue, $selectedCategoryId, $referralCode);
+        } catch (\InvalidArgumentException $exception) {
+            $this->addError('referralCode', $exception->getMessage());
+
+            return;
+        }
+
+        Auth::login($user);
+        session()->regenerate();
+
+        if (! $isVenue) {
+            session()->flash(
+                'message',
+                'Congratulations! Your business has been registered and is now under platform review. '
+                .'Complete your profile, services and portfolio to go live on the marketplace.'
+            );
+
+            return redirect()->route($this->postRegistrationRoute());
+        }
+
+        session()->flash(
+            'message',
+            'Congratulations! Your hall has been registered and is now under platform review. '
+            .'The moment Riwaj Grand approves it, your hall goes live publicly. Meanwhile you can complete your images & videos.'
+        );
+
+        return redirect()->route('hall.media');
+    }
+
+    /** @param array<mixed>|int|null $selectedCategoryId */
+    private function registerWithReferral(bool $isVenue, mixed $selectedCategoryId, string $referralCode): User
+    {
+        return DB::transaction(function () use ($isVenue, $selectedCategoryId, $referralCode): User {
             // 1. Create Tenant (an independent business)
             $slug = Str::slug($this->hallName).'-'.Str::lower(Str::random(5));
             $defaultPlan = SubscriptionPlan::where('slug', 'starter-marquee')->first()
@@ -169,8 +237,9 @@ class Register extends Component
                 'slug' => $slug,
                 'email' => $this->email,
                 'phone' => $this->phone,
-                'address' => $this->city.', Pakistan',
+                'address' => $this->city.($this->country !== '' ? ', '.Localization::countryName($this->country) : ''),
                 'city' => $this->city,
+                'country' => $this->country,
                 'vendor_category_id' => $selectedCategoryId,
                 'subscription_plan' => $defaultPlan?->name ?? 'Starter Marquee',
                 'subscription_plan_id' => $defaultPlan?->id,
@@ -180,7 +249,7 @@ class Register extends Component
                 'subscription_expires_at' => $trialEndsAt,
                 'trial_ends_at' => $trialEndsAt,
                 'verification_status' => 'PENDING',
-                'currency' => 'PKR',
+                'currency' => Localization::currency(null),
                 'is_active' => true,
             ]);
 
@@ -191,7 +260,7 @@ class Register extends Component
                     'name' => $this->hallName.' Complex',
                     'slug' => Str::slug($this->hallName.'-complex'),
                     'city' => $this->city,
-                    'address' => $this->city.', Pakistan',
+                    'address' => $this->city.($this->country !== '' ? ', '.Localization::countryName($this->country) : ''),
                     'phone' => $this->phone,
                     'email' => $this->email,
                     'is_active' => true,
@@ -230,29 +299,18 @@ class Register extends Component
                 $owner->assignRole('ROLE_TENANT_OWNER');
             }
 
+            if ($referralCode !== '') {
+                app(ReferralService::class)->attributeRegistration($owner, $referralCode, 'VENDOR_REGISTRATION', $tenant);
+            }
+
+            app(AttributionService::class)->recordLead('VENDOR_REGISTRATION', (string) $owner->id, [
+                'user_id' => $owner->id,
+                'tenant_id' => $tenant->id,
+                'converted_at' => now(),
+            ]);
+
             return $owner;
         });
-
-        Auth::login($user);
-        session()->regenerate();
-
-        if (! $isVenue) {
-            session()->flash(
-                'message',
-                'Congratulations! Your business has been registered and is now under platform review. '
-                .'Complete your profile, services and portfolio to go live on the marketplace.'
-            );
-
-            return redirect()->route($this->postRegistrationRoute());
-        }
-
-        session()->flash(
-            'message',
-            'Congratulations! Your hall has been registered and is now under platform review. '
-            .'The moment Riwaj Grand approves it, your hall goes live publicly. Meanwhile you can complete your images & videos.'
-        );
-
-        return redirect()->route('hall.media');
     }
 
     /**

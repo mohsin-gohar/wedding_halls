@@ -55,6 +55,8 @@ class Tenant extends Model
         // Subscription & billing
         'subscription_plan',
         'subscription_plan_id',
+        'custom_domain',
+        'custom_domain_verified_at',
         'subscription_status',
         'billing_cycle',
         'subscription_starts_at',
@@ -104,6 +106,7 @@ class Tenant extends Model
         'service_areas' => 'array',
         'subscription_starts_at' => 'datetime',
         'subscription_expires_at' => 'datetime',
+        'custom_domain_verified_at' => 'datetime',
         'trial_ends_at' => 'datetime',
         'verified_at' => 'datetime',
         'onboarding_completed_at' => 'datetime',
@@ -466,6 +469,30 @@ class Tenant extends Model
         return $this->users()->count() < $this->subscriptionPlan->max_staff;
     }
 
+    /** Separate operational employee quota, distinct from vendor login/staff accounts. */
+    public function canAddEmployee(): bool
+    {
+        if (! $this->subscriptionPlan) {
+            return true;
+        }
+
+        $limit = (int) ($this->subscriptionPlan->max_employees ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        // Employee count includes provisioned vendor staff but not customers,
+        // the vendor owner, or platform administrators. Existing records are
+        // never removed when a lower-plan limit takes effect.
+        $employeeCount = $this->users()
+            ->where('role', '!=', 'ROLE_CUSTOMER')
+            ->where('role', '!=', 'ROLE_TENANT_OWNER')
+            ->where('role', '!=', 'ROLE_SUPER_ADMIN')
+            ->count();
+
+        return $employeeCount < $limit;
+    }
+
     /** Monthly booking volume limit from the active subscription plan (-1 = unlimited). */
     public function canAddMonthlyBooking(): bool
     {
@@ -521,6 +548,40 @@ class Tenant extends Model
         }
 
         return $this->portfolioMedia()->count() < $limit;
+    }
+
+    /** Hall image/video portfolio quota across all owned halls. */
+    public function canAddHallMedia(int $additional = 1): bool
+    {
+        if (! $this->subscriptionPlan) {
+            return true;
+        }
+
+        $limit = (int) ($this->subscriptionPlan->max_hall_media ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        $current = 0;
+        foreach ($this->halls()->get(['id', 'images', 'videos']) as $hall) {
+            $current += count((array) ($hall->images ?? [])) + count((array) ($hall->videos ?? []));
+        }
+
+        // Clamp negatives to zero (a negative must never bypass the quota) while
+        // still allowing an explicit "no additional media" check.
+        return $current + max(0, $additional) <= $limit;
+    }
+
+    public function maxSupportPriority(): string
+    {
+        $level = strtolower((string) ($this->subscriptionPlan?->support_level ?? 'community'));
+
+        return match ($level) {
+            'dedicated', 'enterprise' => 'URGENT',
+            'priority', 'pro' => 'HIGH',
+            'email' => 'MEDIUM',
+            default => 'LOW',
+        };
     }
 
     /** Plan/feature entitlement. No plan or free launch (billing off) = allowed. */

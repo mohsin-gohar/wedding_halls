@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuthenticateApiToken;
+use App\Http\Middleware\CaptureAttribution;
 use App\Http\Middleware\EnsureActiveAccount;
 use App\Http\Middleware\EnsurePortalRole;
 use App\Http\Middleware\EnsureSubscriptionActive;
@@ -47,6 +48,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Enforce HTTPS redirects early (production only via FORCE_HTTPS).
         $middleware->web(prepend: [
             ForceHttps::class,
+            CaptureAttribution::class,
         ]);
 
         // Append baseline security headers to every web response.

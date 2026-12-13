@@ -9,6 +9,7 @@ use App\Models\HallWishlist;
 use App\Models\ListingInquiry;
 use App\Models\Package;
 use App\Models\PageVisit;
+use App\Services\AttributionService;
 use App\Services\HallAvailabilityService;
 use App\Support\CalendarWindow;
 use App\Support\ShiftWindows;
@@ -141,7 +142,7 @@ class PublicHallDetails extends Component
             'inquiryMessage' => 'required|string|min:10|max:1000',
         ]);
 
-        ListingInquiry::create([
+        $inquiry = ListingInquiry::create([
             'tenant_id' => $this->hall->tenant_id,
             'hall_id' => $this->hall->id,
             'name' => $this->inquiryName,
@@ -150,6 +151,12 @@ class PublicHallDetails extends Component
             'purpose' => 'BOOKING',
             'message' => $this->inquiryMessage,
             'status' => 'NEW',
+        ]);
+
+        app(AttributionService::class)->recordLead('VENDOR_INQUIRY', (string) $inquiry->id, [
+            'user_id' => auth()->id(),
+            'tenant_id' => $this->hall->tenant_id,
+            'converted_at' => now(),
         ]);
 
         AuditLog::log(

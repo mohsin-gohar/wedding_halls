@@ -92,7 +92,13 @@ return [
     |
     */
 
-    'timezone' => 'Asia/Karachi',
+    /*
+     * Worldwide deployment: the application clock defaults to UTC so no
+     * deployment region is privileged over another. Tenants still store and
+     * use their own timezone (tenants.timezone) for local display and shift
+     * scheduling; APP_TIMEZONE only sets the server-side PHP default.
+     */
+    'timezone' => env('APP_TIMEZONE', 'UTC'),
 
     /*
     |--------------------------------------------------------------------------

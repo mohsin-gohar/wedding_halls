@@ -23,6 +23,8 @@
     <title>{{ $title ?? 'Riwaj Grand — Riwayat bhi, Jiddat bhi | Luxury Wedding Banquets & Marquees' }}</title>
     <meta name="description" content="{{ $metaDescription ?? 'Discover and reserve Pakistan\'s premier luxury wedding ballrooms, royal marquees, and banquet complexes. Concurrency-safe shift reservations, authentic Mughlai catering, and transparent pricing in PKR.' }}">
     <meta name="theme-color" content="#171513">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+    <meta property="og:locale" content="en_PK">
     <link rel="canonical" href="{{ $canonicalUrl }}">
     @if(request()->routeIs('home'))
         <link rel="alternate" type="text/markdown" href="{{ route('agent.home-markdown') }}" title="Riwaj Grand homepage in Markdown">
@@ -118,6 +120,31 @@
                 'inLanguage' => app()->getLocale(),
             ],
         ];
+
+        // AEO: answer-engine readable FAQ schema for the help center, sourced
+        // from the same maintained FAQ config that renders on the page.
+        if ($pageRouteName === 'help') {
+            $faqItems = collect((array) config('help.faqs', []))
+                ->filter(fn ($faq): bool => is_array($faq) && ! empty($faq['question']) && ! empty($faq['answer']))
+                ->map(fn (array $faq): array => [
+                    '@type' => 'Question',
+                    'name' => (string) $faq['question'],
+                    'acceptedAnswer' => [
+                        '@type' => 'Answer',
+                        'text' => (string) $faq['answer'],
+                    ],
+                ])
+                ->values()
+                ->all();
+
+            if ($faqItems !== []) {
+                $schemaGraph[] = [
+                    '@type' => 'FAQPage',
+                    '@id' => $canonicalUrl.'#faq',
+                    'mainEntity' => $faqItems,
+                ];
+            }
+        }
     @endphp
     <!-- Structured data: Organization, WebSite and page-specific WebPage schema -->
     <script type="application/ld+json">{!! json_encode([
@@ -357,6 +384,7 @@
                     <h4 class="font-cinzel text-xs font-bold uppercase tracking-[0.15em] text-[#C6A15B]">Venue Owners</h4>
                     <ul class="space-y-2.5 text-xs text-stone-200 font-normal">
                         <li><a href="{{ route('register') }}" wire:navigate.hover class="hover:text-white transition">List Your Venue</a></li>
+                        <li><a href="{{ route('public.vendor-recruitment') }}" wire:navigate.hover class="hover:text-white transition">Vendor Recruitment</a></li>
                         <li><a href="{{ route('login') }}" wire:navigate.hover class="hover:text-white transition">Vendor Portal Login</a></li>
                         <li><a href="{{ route('dashboard') }}" class="hover:text-white transition">Shift Matrix & Calendar</a></li>
                         <li><a href="{{ route('public.about') }}" wire:navigate.hover class="hover:text-white transition">Why Riwaj Grand SaaS</a></li>
@@ -376,6 +404,7 @@
                         <li><a href="{{ route('public.policies.subscription-terms') }}" wire:navigate.hover class="hover:text-white transition">Subscription Terms</a></li>
                         <li><a href="{{ route('public.policies.customer-booking-terms') }}" wire:navigate.hover class="hover:text-white transition">Customer Booking Terms</a></li>
                         <li><a href="{{ route('public.faqs') }}" wire:navigate.hover class="hover:text-white transition">Booking Security FAQ</a></li>
+                        <li><a href="{{ route('help') }}" wire:navigate.hover class="hover:text-white transition">Help Center</a></li>
                         <li><a href="{{ route('public.contact') }}" wire:navigate.hover class="hover:text-white transition">Customer Support</a></li>
                     </ul>
                 </div>

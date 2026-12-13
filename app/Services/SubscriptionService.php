@@ -87,6 +87,19 @@ class SubscriptionService
                                 (string) $tenant->id
                             );
 
+                            if ($tenant->cancel_at_period_end) {
+                                app(SubscriptionLifecycleService::class)->record(
+                                    $tenant,
+                                    'CANCELLATION_COMPLETED',
+                                    fromPlan: $tenant->subscriptionPlan,
+                                    fromStatus: $previousStatus,
+                                    toStatus: 'EXPIRED',
+                                    previousExpiresAt: $expiresAt->copy(),
+                                    newExpiresAt: $expiresAt->copy(),
+                                    effectiveAt: $expiresAt->copy(),
+                                );
+                            }
+
                             return [
                                 'tenant_id' => $tenant->id,
                                 'name' => $tenant->name,
@@ -146,7 +159,8 @@ class SubscriptionService
         string $paymentMethod = CashOnlyPayments::CASH,
         ?string $transactionReference = null,
         bool $autoApprove = false,
-        ?int $approvedByUserId = null
+        ?int $approvedByUserId = null,
+        ?string $requestedEffectiveDate = null,
     ): SubscriptionPayment {
         CashOnlyPayments::assert($paymentMethod, 'subscription payments');
 
@@ -186,7 +200,7 @@ class SubscriptionService
             throw new \InvalidArgumentException('SaaS billing is disabled; renewal submissions are blocked until BILLING_ENABLED=true.');
         }
 
-        return DB::transaction(function () use ($tenant, $plan, $billingCycle, $amount, $paymentMethod, $transactionReference, $autoApprove, $approvedByUserId): SubscriptionPayment {
+        return DB::transaction(function () use ($tenant, $plan, $billingCycle, $amount, $paymentMethod, $transactionReference, $autoApprove, $approvedByUserId, $requestedEffectiveDate): SubscriptionPayment {
             // Serialize renewals for the same tenant. A stale caller model must
             // never overwrite a more recent expiry when two approvals overlap.
             $lockedTenant = Tenant::query()
@@ -194,33 +208,74 @@ class SubscriptionService
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            $requestedAt = Carbon::now();
+            $previousPlan = $lockedTenant->subscription_plan_id
+                ? SubscriptionPlan::query()->find($lockedTenant->subscription_plan_id)
+                : null;
+            $requestedEffectiveAt = $requestedEffectiveDate
+                ? Carbon::parse($requestedEffectiveDate)
+                : (($lockedTenant->subscription_expires_at && $lockedTenant->subscription_expires_at->isFuture())
+                    ? $lockedTenant->subscription_expires_at->copy()
+                    : $requestedAt->copy());
+
             $payment = SubscriptionPayment::create([
                 'tenant_id' => $lockedTenant->id,
                 'subscription_plan_id' => $plan->id,
+                'previous_subscription_plan_id' => $lockedTenant->subscription_plan_id,
                 'billing_cycle' => $billingCycle,
                 'amount' => $amount,
                 'payment_method' => $paymentMethod,
                 'transaction_reference' => $transactionReference ?? ('RG-PAY-'.strtoupper(bin2hex(random_bytes(4)))),
                 'status' => $autoApprove ? 'APPROVED' : 'PENDING',
+                'lifecycle_state' => $autoApprove ? 'RENEWAL_APPROVED' : 'RENEWAL_REQUESTED',
+                'change_type' => 'RENEWAL',
+                'requested_at' => $requestedAt,
+                'requested_effective_at' => $requestedEffectiveAt,
                 'approved_by_user_id' => $autoApprove ? $approvedByUserId : null,
                 'approved_at' => $autoApprove ? Carbon::now() : null,
                 'notes' => $autoApprove ? 'Instant renewal activated by Super Admin.' : 'Manual cash payment submitted; pending Super Admin verification.',
             ]);
 
+            app(SubscriptionLifecycleService::class)->record(
+                $lockedTenant,
+                'RENEWAL_REQUESTED',
+                $payment,
+                $previousPlan,
+                $plan,
+                $lockedTenant->billing_cycle,
+                $billingCycle,
+                $lockedTenant->subscription_status,
+                $lockedTenant->subscription_status,
+                $lockedTenant->subscription_expires_at?->copy(),
+                null,
+                $requestedEffectiveAt,
+                auth()->id() ? (int) auth()->id() : null,
+                ['requested_at' => $requestedAt->toIso8601String(), 'rewards' => 'none'],
+            );
+            app(SubscriptionLifecycleService::class)->record($lockedTenant, 'PAYMENT_PENDING', $payment, $previousPlan, $plan, effectiveAt: $requestedEffectiveAt, actorUserId: auth()->id() ? (int) auth()->id() : null);
+
             if ($autoApprove) {
-                $this->applyApprovedSubscription($lockedTenant, $plan, $billingCycle);
+                $this->applyApprovedSubscription($lockedTenant, $plan, $billingCycle, $requestedEffectiveAt, $payment, $approvedByUserId);
             }
 
             return $payment;
         });
     }
 
-    public function applyApprovedSubscription(Tenant $tenant, SubscriptionPlan $plan, string $billingCycle): void
-    {
+    public function applyApprovedSubscription(
+        Tenant $tenant,
+        SubscriptionPlan $plan,
+        string $billingCycle,
+        ?Carbon $effectiveAt = null,
+        ?SubscriptionPayment $payment = null,
+        ?int $actorUserId = null,
+    ): void {
         $now = Carbon::now();
-        $baseDate = ($tenant->subscription_expires_at && $tenant->subscription_expires_at->isFuture())
-            ? $tenant->subscription_expires_at
-            : $now;
+        $baseDate = $effectiveAt
+            ? $effectiveAt->copy()
+            : (($tenant->subscription_expires_at && $tenant->subscription_expires_at->isFuture())
+                ? $tenant->subscription_expires_at->copy()
+                : $now->copy());
 
         $newExpiresAt = match (strtoupper($billingCycle)) {
             'WEEKLY' => $baseDate->copy()->addDays(7),
@@ -228,15 +283,47 @@ class SubscriptionService
             default => $baseDate->copy()->addMonth(),
         };
 
+        $fromPlan = $tenant->subscription_plan_id ? SubscriptionPlan::query()->find($tenant->subscription_plan_id) : null;
+        $fromBillingCycle = $tenant->billing_cycle;
+        $fromStatus = $tenant->subscription_status;
+        $previousExpiresAt = $tenant->subscription_expires_at?->copy();
+
         $tenant->update([
             'subscription_plan_id' => $plan->id,
             'subscription_plan' => $plan->name,
             'billing_cycle' => strtoupper($billingCycle),
             'subscription_status' => 'ACTIVE',
-            'subscription_starts_at' => $now,
+            'subscription_starts_at' => $baseDate,
             'subscription_expires_at' => $newExpiresAt,
             'is_active' => true,
         ]);
+
+        if ($payment) {
+            $payment->update([
+                'lifecycle_state' => 'PLAN_CHANGE_APPLIED',
+                'applied_at' => $now,
+                'effective_at' => $baseDate,
+                'approved_effective_at' => $baseDate,
+                'requested_effective_at' => $payment->requested_effective_at ?? $baseDate,
+            ]);
+        }
+
+        app(SubscriptionLifecycleService::class)->record(
+            $tenant,
+            'PLAN_CHANGE_APPLIED',
+            $payment,
+            $fromPlan,
+            $plan,
+            $fromBillingCycle,
+            strtoupper($billingCycle),
+            $fromStatus,
+            'ACTIVE',
+            $previousExpiresAt,
+            $newExpiresAt,
+            $baseDate,
+            $actorUserId,
+            ['approved_at' => $now->toIso8601String()],
+        );
 
         AuditLog::log(
             'SUBSCRIPTION_RENEWED',
@@ -271,8 +358,10 @@ class SubscriptionService
         return false;
     }
 
-    public function downgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null): ?SubscriptionPayment
+    public function downgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null, ?string $requestedEffectiveDate = null): ?SubscriptionPayment
     {
+        CashOnlyPayments::assert($paymentMethod ?? CashOnlyPayments::CASH, 'subscription payments');
+
         // Cannot downgrade from a non-payable state
         if (! in_array($tenant->subscription_status, ['ACTIVE'], true)) {
             return null;
@@ -284,8 +373,8 @@ class SubscriptionService
         }
 
         // Enforce: free tier can only upgrade, never downgrade
-        if ($tenant->subscription_plan->isFreeTier()) {
-            return null; // Free tier tenants cannot downgrage
+        if ($tenant->subscriptionPlan?->isFreeTier()) {
+            return null; // Free tier tenants cannot downgrade
         }
 
         // Cannot downgrade to free tier via this flow (use upgradeSubscription instead)
@@ -310,7 +399,7 @@ class SubscriptionService
             return null;
         }
 
-        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount): ?SubscriptionPayment {
+        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount, $billingCycle, $paymentMethod, $requestedEffectiveDate): ?SubscriptionPayment {
             $lockedTenant = Tenant::query()
                 ->whereKey($tenant->getKey())
                 ->lockForUpdate()
@@ -319,23 +408,45 @@ class SubscriptionService
             $payment = SubscriptionPayment::create([
                 'tenant_id' => $lockedTenant->id,
                 'subscription_plan_id' => $newPlan->id,
-                'billing_cycle' => 'MONTHLY',
+                'previous_subscription_plan_id' => $lockedTenant->subscription_plan_id,
+                'billing_cycle' => $billingCycle,
                 'amount' => $planAmount,
-                'payment_method' => CashOnlyPayments::CASH,
+                'payment_method' => $paymentMethod ?? CashOnlyPayments::CASH,
                 'status' => 'PENDING',
+                'lifecycle_state' => 'DOWNGRADE_REQUESTED',
+                'change_type' => 'DOWNGRADE',
+                'requested_at' => Carbon::now(),
+                'requested_effective_at' => $requestedEffectiveDate
+                    ? Carbon::parse($requestedEffectiveDate)
+                    : ($lockedTenant->subscription_expires_at?->copy() ?? Carbon::now()),
                 'transaction_reference' => $transactionReference ?? ('RG-SUB-'.strtoupper(bin2hex(random_bytes(4)))),
-                'notes' => 'Subscription downgrade payment; awaiting Super Admin verification.',
+                'notes' => 'Subscription downgrade request; awaiting verified CASH approval by platform finance.',
             ]);
 
-            // Immediately apply the downgrade (auto-approve for internal use)
-            $this->applyApprovedSubscription($lockedTenant, $newPlan, 'MONTHLY');
+            // The plan is NOT applied here. Entitlements remain on the current
+            // contract until platform finance verifies the physical cash and a
+            // Super Admin approves the payment (AdminDashboard::approveSubscriptionPayment).
+            AuditLog::log(
+                'SUBSCRIPTION_DOWNGRADE_REQUESTED',
+                "Tenant [{$lockedTenant->name}] requested a downgrade to [{$newPlan->name}]; payment [{$payment->id}] is PENDING cash verification.",
+                $lockedTenant->id,
+                'SubscriptionPayment',
+                (string) $payment->id
+            );
+
+            $lifecycle = app(SubscriptionLifecycleService::class);
+            $previousPlan = $lockedTenant->subscription_plan_id ? SubscriptionPlan::query()->find($lockedTenant->subscription_plan_id) : null;
+            $lifecycle->record($lockedTenant, 'DOWNGRADE_REQUESTED', $payment, $previousPlan, $newPlan, $lockedTenant->billing_cycle, $billingCycle, $lockedTenant->subscription_status, $lockedTenant->subscription_status, $lockedTenant->subscription_expires_at?->copy(), null, $payment->requested_effective_at, auth()->id() ? (int) auth()->id() : null);
+            $lifecycle->record($lockedTenant, 'PAYMENT_PENDING', $payment, $previousPlan, $newPlan, effectiveAt: $payment->requested_effective_at, actorUserId: auth()->id() ? (int) auth()->id() : null);
 
             return $payment;
         });
     }
 
-    public function upgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null): ?SubscriptionPayment
+    public function upgradeSubscription(Tenant $tenant, SubscriptionPlan $newPlan, ?string $paymentMethod = CashOnlyPayments::CASH, ?string $transactionReference = null, ?string $requestedEffectiveDate = null): ?SubscriptionPayment
     {
+        CashOnlyPayments::assert($paymentMethod ?? CashOnlyPayments::CASH, 'subscription payments');
+
         // Cannot upgrade from a non-payable state
         if (! in_array($tenant->subscription_status, ['ACTIVE', 'TRIAL'], true)) {
             return null;
@@ -347,9 +458,9 @@ class SubscriptionService
         }
 
         // Enforce: free tier can only upgrade, never downgrade
-        if ($tenant->subscription_plan->isFreeTier() && ! $newPlan->isFreeTier()) {
+        if ($tenant->subscriptionPlan?->isFreeTier() && ! $newPlan->isFreeTier()) {
             // Allow upgrade from free to paid
-        } elseif (! $tenant->subscription_plan->isFreeTier() && $newPlan->isFreeTier()) {
+        } elseif (! $tenant->subscriptionPlan?->isFreeTier() && $newPlan->isFreeTier()) {
             return null; // Cannot downgrade to free tier via this flow
         }
 
@@ -370,7 +481,7 @@ class SubscriptionService
             return null;
         }
 
-        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount): ?SubscriptionPayment {
+        return DB::transaction(function () use ($tenant, $newPlan, $transactionReference, $planAmount, $billingCycle, $paymentMethod, $requestedEffectiveDate): ?SubscriptionPayment {
             $lockedTenant = Tenant::query()
                 ->whereKey($tenant->getKey())
                 ->lockForUpdate()
@@ -379,16 +490,36 @@ class SubscriptionService
             $payment = SubscriptionPayment::create([
                 'tenant_id' => $lockedTenant->id,
                 'subscription_plan_id' => $newPlan->id,
-                'billing_cycle' => 'MONTHLY',
+                'previous_subscription_plan_id' => $lockedTenant->subscription_plan_id,
+                'billing_cycle' => $billingCycle,
                 'amount' => $planAmount,
-                'payment_method' => CashOnlyPayments::CASH,
+                'payment_method' => $paymentMethod ?? CashOnlyPayments::CASH,
                 'status' => 'PENDING',
+                'lifecycle_state' => 'UPGRADE_REQUESTED',
+                'change_type' => 'UPGRADE',
+                'requested_at' => Carbon::now(),
+                'requested_effective_at' => $requestedEffectiveDate
+                    ? Carbon::parse($requestedEffectiveDate)
+                    : ($lockedTenant->subscription_expires_at?->copy() ?? Carbon::now()),
                 'transaction_reference' => $transactionReference ?? ('RG-SUB-'.strtoupper(bin2hex(random_bytes(4)))),
-                'notes' => 'Subscription upgrade payment; awaiting Super Admin verification.',
+                'notes' => 'Subscription upgrade request; awaiting verified CASH approval by platform finance.',
             ]);
 
-            // Immediately apply the upgrade (auto-approve for internal use)
-            $this->applyApprovedSubscription($lockedTenant, $newPlan, 'MONTHLY');
+            // The plan is NOT applied here. Entitlements remain on the current
+            // contract until platform finance verifies the physical cash and a
+            // Super Admin approves the payment (AdminDashboard::approveSubscriptionPayment).
+            AuditLog::log(
+                'SUBSCRIPTION_UPGRADE_REQUESTED',
+                "Tenant [{$lockedTenant->name}] requested an upgrade to [{$newPlan->name}]; payment [{$payment->id}] is PENDING cash verification.",
+                $lockedTenant->id,
+                'SubscriptionPayment',
+                (string) $payment->id
+            );
+
+            $lifecycle = app(SubscriptionLifecycleService::class);
+            $previousPlan = $lockedTenant->subscription_plan_id ? SubscriptionPlan::query()->find($lockedTenant->subscription_plan_id) : null;
+            $lifecycle->record($lockedTenant, 'UPGRADE_REQUESTED', $payment, $previousPlan, $newPlan, $lockedTenant->billing_cycle, $billingCycle, $lockedTenant->subscription_status, $lockedTenant->subscription_status, $lockedTenant->subscription_expires_at?->copy(), null, $payment->requested_effective_at, auth()->id() ? (int) auth()->id() : null);
+            $lifecycle->record($lockedTenant, 'PAYMENT_PENDING', $payment, $previousPlan, $newPlan, effectiveAt: $payment->requested_effective_at, actorUserId: auth()->id() ? (int) auth()->id() : null);
 
             return $payment;
         });
@@ -406,7 +537,7 @@ class SubscriptionService
      */
     public function requestCancellation(Tenant $tenant, ?int $actorUserId = null): void
     {
-        DB::transaction(function () use ($tenant): void {
+        DB::transaction(function () use ($tenant, $actorUserId): void {
             $locked = Tenant::query()->whereKey($tenant->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->cancel_at_period_end) {
@@ -424,6 +555,18 @@ class SubscriptionService
                 $locked->id,
                 'Tenant',
                 (string) $locked->id
+            );
+
+            app(SubscriptionLifecycleService::class)->record(
+                $locked,
+                'CANCELLATION_REQUESTED',
+                fromPlan: $locked->subscriptionPlan,
+                fromStatus: $locked->subscription_status,
+                toStatus: $locked->subscription_status,
+                previousExpiresAt: $locked->subscription_expires_at?->copy(),
+                newExpiresAt: $locked->subscription_expires_at?->copy(),
+                effectiveAt: $locked->subscription_expires_at?->copy(),
+                actorUserId: $actorUserId,
             );
         });
     }

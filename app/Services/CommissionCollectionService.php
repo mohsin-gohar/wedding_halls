@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AuditLog;
 use App\Models\CommissionCollection;
+use App\Models\ServiceBooking;
 use App\Support\CashOnlyPayments;
 use Illuminate\Support\Facades\DB;
 
@@ -36,17 +37,48 @@ class CommissionCollectionService
         return DB::transaction(function () use ($tenantId, $amount, $transactionReference, $notes, $recordedByUserId, $serviceBookingId, $paymentMethod): CommissionCollection {
             $reference = $this->normalizeReference($transactionReference);
 
-            // Reference replays never create duplicate revenue.
+            // Reference replays never create duplicate revenue. An exact replay
+            // returns the canonical row; a reused reference with a different
+            // amount (or one tied to a rejected/reversed receipt) is a
+            // controlled conflict instead of silently returning wrong data.
             if ($reference !== null) {
                 $existing = CommissionCollection::query()
                     ->where('tenant_id', $tenantId)
                     ->where('transaction_reference', $reference)
-                    ->whereIn('status', [CommissionCollection::STATUS_PENDING, CommissionCollection::STATUS_VERIFIED])
                     ->lockForUpdate()
                     ->first();
 
                 if ($existing) {
+                    if (abs((float) $existing->amount - $amount) > 0.009) {
+                        throw new \InvalidArgumentException('This commission reference is already recorded with a different amount.');
+                    }
+
+                    $existingBookingId = $existing->service_booking_id === null ? '' : (string) $existing->service_booking_id;
+                    $incomingBookingId = $serviceBookingId === null ? '' : (string) $serviceBookingId;
+                    if ($existingBookingId !== $incomingBookingId) {
+                        throw new \InvalidArgumentException('This commission reference is already linked to incompatible booking details.');
+                    }
+
+                    if (strtoupper((string) $existing->payment_method) !== strtoupper($paymentMethod)) {
+                        throw new \InvalidArgumentException('This commission reference is already recorded with incompatible payment details.');
+                    }
+
+                    if (in_array($existing->status, [CommissionCollection::STATUS_REJECTED, CommissionCollection::STATUS_REVERSED], true)) {
+                        throw new \InvalidArgumentException('This commission reference belongs to a rejected or reversed receipt; use a new reference.');
+                    }
+
                     return $existing;
+                }
+            }
+
+            if ($serviceBookingId !== null && $serviceBookingId !== '') {
+                $bookingBelongsToTenant = ServiceBooking::query()
+                    ->whereKey($serviceBookingId)
+                    ->where('tenant_id', $tenantId)
+                    ->exists();
+
+                if (! $bookingBelongsToTenant) {
+                    throw new \InvalidArgumentException('The linked service booking does not belong to this commission tenant.');
                 }
             }
 

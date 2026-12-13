@@ -391,6 +391,14 @@
                     </a>
                     @endif
 
+                    @if(auth()->user()->tenant && $can('availability.view'))
+                    <a href="{{ route('vendor.availability') }}"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('vendor.availability') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        <span>Availability</span>
+                    </a>
+                    @endif
+
                     @if(! auth()->user()->isCustomer())
                     <a href="{{ route('support.center') }}" 
                         class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('support.center') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
@@ -743,6 +751,7 @@
             <!-- Footer -->
             <footer class="bg-white dark:bg-[#171513] border-t border-[#E7E5E4] dark:border-white/10 py-4 px-8 text-xs text-stone-500 dark:text-stone-400 flex flex-col sm:flex-row items-center justify-between gap-2 transition-colors duration-200">
                 <span>&copy; {{ date('Y') }} Riwaj Grand Enterprise Hospitality Architecture. All rights reserved.</span>
+                <a href="{{ route('help') }}" wire:navigate class="font-sans text-[11px] text-stone-400 dark:text-stone-500 hover:text-[#C6A15B]">Help Center</a>
                 <span class="font-sans text-[11px] text-stone-400 dark:text-stone-500">Riwayat bhi, Jiddat bhi • Verified Workspace</span>
             </footer>
 

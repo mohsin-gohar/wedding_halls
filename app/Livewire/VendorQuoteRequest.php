@@ -170,6 +170,11 @@ class VendorQuoteRequest extends Component
                 return null;
             }
 
+            $requesterTenantId = auth()->user()?->tenant_id;
+            if ($requesterTenantId !== null && (string) $vendor->id === (string) $requesterTenantId) {
+                return null; // self-requests are never created
+            }
+
             $rfq = RFQ::create([
                 'client_id' => auth()->id(),
                 'tenant_id' => $vendor->id,

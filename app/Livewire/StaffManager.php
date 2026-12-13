@@ -5,10 +5,12 @@ namespace App\Livewire;
 use App\Models\AuditLog;
 use App\Models\StaffAttendance;
 use App\Models\StaffPayroll;
+use App\Models\Tenant;
 use App\Models\User;
 use App\Support\PermissionMatrix;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -125,9 +127,10 @@ class StaffManager extends Component
     {
         $this->authorizeStaffManager();
         $tenant = Auth::user()->tenant;
-        if ($tenant && ! $tenant->canAddStaff()) {
+        if ($tenant && (! $tenant->canAddStaff() || ! $tenant->canAddEmployee())) {
             $maxStaff = $tenant->subscriptionPlan?->max_staff ?? 'plan limit';
-            $this->errorMessage = 'Staff limit reached ('.$tenant->users()->count()."/{$maxStaff}). Upgrade your SaaS subscription to add more team members.";
+            $maxEmployees = $tenant->subscriptionPlan?->max_employees ?? 'plan limit';
+            $this->errorMessage = 'Staff/employee limit reached ('.$tenant->users()->count()." login accounts; max staff {$maxStaff}, max employees {$maxEmployees}). Upgrade your SaaS subscription.";
 
             return;
         }
@@ -148,12 +151,6 @@ class StaffManager extends Component
     public function createStaffMember()
     {
         $this->authorizeStaffManager();
-        $tenant = Auth::user()->tenant;
-        if ($tenant && ! $tenant->canAddStaff()) {
-            $this->errorMessage = 'Staff limit reached. Please upgrade your subscription plan.';
-
-            return;
-        }
 
         $this->validate([
             'name' => 'required|string|max:100',
@@ -164,24 +161,41 @@ class StaffManager extends Component
             'baseSalary' => 'nullable|numeric|min:0|max:100000000',
         ]);
 
-        $user = User::create([
-            'tenant_id' => Auth::user()->tenant_id,
-            'name' => $this->name,
-            'email' => $this->email,
-            'phone' => $this->phone,
-            'role' => $this->role,
-            'base_salary' => $this->baseSalary !== '' ? (float) $this->baseSalary : null,
-            'password' => Hash::make($this->password),
-        ]);
-        $user->assignRole($this->role);
+        $tenantId = Auth::user()->tenant_id;
+        $user = DB::transaction(function () use ($tenantId): ?User {
+            $tenant = $tenantId ? Tenant::query()->whereKey($tenantId)->lockForUpdate()->first() : null;
 
-        AuditLog::log(
-            'STAFF_CREATED',
-            "Staff user [{$user->name}] created with role [{$this->role}].",
-            Auth::user()->tenant_id,
-            'User',
-            (string) $user->id
-        );
+            if ($tenant && (! $tenant->canAddStaff() || ! $tenant->canAddEmployee())) {
+                return null;
+            }
+
+            $user = User::create([
+                'tenant_id' => $tenantId,
+                'name' => $this->name,
+                'email' => $this->email,
+                'phone' => $this->phone,
+                'role' => $this->role,
+                'base_salary' => $this->baseSalary !== '' ? (float) $this->baseSalary : null,
+                'password' => Hash::make($this->password),
+            ]);
+            $user->assignRole($this->role);
+
+            AuditLog::log(
+                'STAFF_CREATED',
+                "Staff user [{$user->name}] created with role [{$this->role}].",
+                $tenantId,
+                'User',
+                (string) $user->id
+            );
+
+            return $user;
+        });
+
+        if (! $user) {
+            $this->errorMessage = 'Staff or separate employee limit reached. Please upgrade your subscription plan.';
+
+            return;
+        }
 
         $this->feedbackMessage = "Team member [{$user->name}] successfully added!";
         $this->isCreating = false;

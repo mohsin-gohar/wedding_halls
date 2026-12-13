@@ -21,6 +21,7 @@ use App\Services\BookingService;
 use App\Services\NotificationService;
 use App\Services\PlatformAnalyticsService;
 use App\Services\PlatformRevenueService;
+use App\Services\SubscriptionLifecycleService;
 use App\Services\SubscriptionService;
 use App\Support\PlatformMetrics;
 use Carbon\Carbon;
@@ -99,6 +100,10 @@ class AdminDashboard extends Component
 
     public int $planMaxStaff = 3;
 
+    public int $planMaxEmployees = -1;
+
+    public int $planMaxHallMedia = -1;
+
     public int $planMaxBookings = 20;
 
     public ?float $planCommissionRate = null;
@@ -112,6 +117,8 @@ class AdminDashboard extends Component
     public bool $planHasKot = true;
 
     public bool $planHasWhatsapp = false;
+
+    public bool $planHasCustomDomain = false;
 
     public bool $planHasAccounting = true;
 
@@ -762,6 +769,8 @@ class AdminDashboard extends Component
         $this->planPriceYearly = 150000;
         $this->planMaxHalls = 1;
         $this->planMaxStaff = 3;
+        $this->planMaxEmployees = -1;
+        $this->planMaxHallMedia = -1;
         $this->planMaxBookings = 20;
         $this->planCommissionRate = null;
         $this->planMaxBranches = 1;
@@ -769,6 +778,7 @@ class AdminDashboard extends Component
         $this->planSupportLevel = 'community';
         $this->planHasKot = true;
         $this->planHasWhatsapp = false;
+        $this->planHasCustomDomain = false;
         $this->planHasAccounting = true;
         $this->showPlanModal = true;
     }
@@ -790,6 +800,8 @@ class AdminDashboard extends Component
         $this->planPriceYearly = (float) $plan->price_yearly;
         $this->planMaxHalls = $plan->max_halls;
         $this->planMaxStaff = $plan->max_staff;
+        $this->planMaxEmployees = (int) ($plan->max_employees ?? -1);
+        $this->planMaxHallMedia = (int) ($plan->max_hall_media ?? -1);
         $this->planMaxBookings = $plan->max_monthly_bookings;
         $this->planCommissionRate = $plan->commission_rate !== null ? (float) $plan->commission_rate : null;
         $this->planMaxBranches = $plan->max_branches ?? 1;
@@ -797,6 +809,7 @@ class AdminDashboard extends Component
         $this->planSupportLevel = $plan->support_level ?? 'community';
         $this->planHasKot = (bool) $plan->has_kitchen_kot;
         $this->planHasWhatsapp = (bool) $plan->has_whatsapp_automation;
+        $this->planHasCustomDomain = (bool) $plan->has_custom_domain;
         $this->planHasAccounting = (bool) $plan->has_accounting_reports;
         $this->showPlanModal = true;
     }
@@ -820,6 +833,8 @@ class AdminDashboard extends Component
             'planPriceYearly' => 'required|numeric|min:0',
             'planMaxHalls' => 'required|integer|min:-1|max:999',
             'planMaxStaff' => 'required|integer|min:-1|max:9999',
+            'planMaxEmployees' => 'required|integer|min:-1|max:99999',
+            'planMaxHallMedia' => 'required|integer|min:-1|max:100000',
             'planMaxBookings' => 'required|integer|min:-1|max:99999',
             'planCommissionRate' => 'nullable|numeric|min:0|max:95',
             'planMaxBranches' => 'required|integer|min:-1|max:999',
@@ -850,6 +865,8 @@ class AdminDashboard extends Component
                 'price_yearly' => $this->planPriceYearly,
                 'max_halls' => $this->planMaxHalls,
                 'max_staff' => $this->planMaxStaff,
+                'max_employees' => $this->planMaxEmployees,
+                'max_hall_media' => $this->planMaxHallMedia,
                 'max_monthly_bookings' => $this->planMaxBookings,
                 'commission_rate' => $this->planCommissionRate !== null && $this->planCommissionRate !== '' ? round((float) $this->planCommissionRate, 2) : null,
                 'max_branches' => (int) $this->planMaxBranches,
@@ -857,6 +874,7 @@ class AdminDashboard extends Component
                 'support_level' => $this->planSupportLevel ?: 'community',
                 'has_kitchen_kot' => $this->planHasKot,
                 'has_whatsapp_automation' => $this->planHasWhatsapp,
+                'has_custom_domain' => $this->planHasCustomDomain,
                 'has_accounting_reports' => $this->planHasAccounting,
             ]);
             AuditLog::log('PLAN_UPDATED', "Super Admin updated SaaS plan [{$plan->name}].", null, 'SubscriptionPlan', (string) $plan->id);
@@ -871,6 +889,8 @@ class AdminDashboard extends Component
                 'price_yearly' => $this->planPriceYearly,
                 'max_halls' => $this->planMaxHalls,
                 'max_staff' => $this->planMaxStaff,
+                'max_employees' => $this->planMaxEmployees,
+                'max_hall_media' => $this->planMaxHallMedia,
                 'max_monthly_bookings' => $this->planMaxBookings,
                 'commission_rate' => $this->planCommissionRate !== null && $this->planCommissionRate !== '' ? round((float) $this->planCommissionRate, 2) : null,
                 'max_branches' => (int) $this->planMaxBranches,
@@ -878,6 +898,7 @@ class AdminDashboard extends Component
                 'support_level' => $this->planSupportLevel ?: 'community',
                 'has_kitchen_kot' => $this->planHasKot,
                 'has_whatsapp_automation' => $this->planHasWhatsapp,
+                'has_custom_domain' => $this->planHasCustomDomain,
                 'has_accounting_reports' => $this->planHasAccounting,
                 'is_active' => true,
             ]);
@@ -1032,14 +1053,28 @@ class AdminDashboard extends Component
                 ->lockForUpdate()
                 ->findOrFail($paymentId);
 
+            // Concurrent or repeated approval replays cannot extend a period
+            // or create another plan change; already-approved is idempotent.
+            if ($payment->status === 'APPROVED') {
+                $tenant = Tenant::whereKey($payment->tenant_id)->lockForUpdate()->firstOrFail();
+
+                return [
+                    'tenant_id' => (string) $tenant->id,
+                    'name' => $tenant->name,
+                    'expiry' => $tenant->subscription_expires_at ?? Carbon::now(),
+                    'duplicate' => true,
+                ];
+            }
+
             if ($payment->status !== 'PENDING') {
                 return ['error' => 'This subscription payment has already been processed.'];
             }
 
             $tenant = Tenant::whereKey($payment->tenant_id)->lockForUpdate()->firstOrFail();
 
+            $previousExpiresAt = $tenant->subscription_expires_at?->copy();
             $currentExpiry = ($tenant->subscription_expires_at && $tenant->subscription_expires_at->isFuture())
-                ? $tenant->subscription_expires_at
+                ? $tenant->subscription_expires_at->copy()
                 : Carbon::now();
 
             $newExpiry = match (strtoupper($payment->billing_cycle)) {
@@ -1048,21 +1083,57 @@ class AdminDashboard extends Component
                 default => $currentExpiry->copy()->addMonths(1),
             };
 
+            $fromPlan = $tenant->subscription_plan_id ? SubscriptionPlan::query()->find($tenant->subscription_plan_id) : null;
+            $fromPlanName = $tenant->subscription_plan;
+            $fromBillingCycle = $tenant->billing_cycle;
+            $fromStatus = $tenant->subscription_status;
+
             $tenant->update([
                 'subscription_plan_id' => $payment->subscription_plan_id,
                 'subscription_plan' => $payment->plan?->name,
                 'billing_cycle' => strtoupper($payment->billing_cycle),
                 'subscription_status' => 'ACTIVE',
-                'subscription_starts_at' => Carbon::now(),
+                'subscription_starts_at' => $currentExpiry,
                 'subscription_expires_at' => $newExpiry,
                 'is_active' => true,
             ]);
 
+            $approvedAt = Carbon::now();
             $payment->update([
                 'status' => 'APPROVED',
+                'lifecycle_state' => 'PLAN_CHANGE_APPLIED',
                 'approved_by_user_id' => Auth::id(),
-                'approved_at' => Carbon::now(),
+                'approved_at' => $approvedAt,
+                'applied_at' => $approvedAt,
+                'effective_at' => $currentExpiry,
+                'approved_effective_at' => $currentExpiry,
+                'requested_effective_at' => $payment->requested_effective_at ?? $currentExpiry,
             ]);
+
+            $lifecycle = app(SubscriptionLifecycleService::class);
+            $changeType = strtoupper((string) ($payment->change_type ?? 'RENEWAL'));
+            $specificApprovalEvent = match ($changeType) {
+                'UPGRADE' => 'UPGRADE_APPROVED',
+                'DOWNGRADE' => 'DOWNGRADE_APPROVED',
+                default => 'RENEWAL_APPROVED',
+            };
+
+            $common = [
+                'fromPlan' => $fromPlan,
+                'toPlan' => $payment->plan,
+                'fromBillingCycle' => $fromBillingCycle,
+                'toBillingCycle' => strtoupper($payment->billing_cycle),
+                'fromStatus' => $fromStatus,
+                'toStatus' => 'ACTIVE',
+                'previousExpiresAt' => $previousExpiresAt,
+                'newExpiresAt' => $newExpiry,
+                'effectiveAt' => $currentExpiry,
+                'actorUserId' => Auth::id() ? (int) Auth::id() : null,
+            ];
+
+            $lifecycle->record($tenant, 'PAYMENT_APPROVED', $payment, ...$common, metadata: ['approved_at' => $approvedAt->toIso8601String()]);
+            $lifecycle->record($tenant, $specificApprovalEvent, $payment, ...$common);
+            $lifecycle->record($tenant, 'PLAN_CHANGE_APPLIED', $payment, ...$common, metadata: ['from_plan_name' => $fromPlanName]);
 
             AuditLog::log(
                 'SUBSCRIPTION_PAYMENT_APPROVED',
@@ -1105,11 +1176,35 @@ class AdminDashboard extends Component
                 return false;
             }
 
+            $rejectedAt = Carbon::now();
             $payment->update([
                 'status' => 'REJECTED',
+                'lifecycle_state' => 'PAYMENT_REJECTED',
                 'approved_by_user_id' => Auth::id(),
-                'approved_at' => Carbon::now(),
+                'approved_at' => null,
+                'rejected_at' => $rejectedAt,
             ]);
+
+            app(SubscriptionLifecycleService::class)->record(
+                $payment->tenant,
+                'PAYMENT_REJECTED',
+                $payment,
+                toPlan: $payment->plan,
+                fromPlan: $payment->previousPlan,
+                toBillingCycle: $payment->billing_cycle,
+                fromStatus: $payment->tenant->subscription_status,
+                toStatus: $payment->tenant->subscription_status,
+                effectiveAt: $payment->requested_effective_at,
+                actorUserId: Auth::id() ? (int) Auth::id() : null,
+                metadata: ['rejected_at' => $rejectedAt->toIso8601String()],
+            );
+
+            $changeRejectionEvent = match (strtoupper((string) ($payment->change_type ?? 'RENEWAL'))) {
+                'UPGRADE' => 'UPGRADE_REJECTED',
+                'DOWNGRADE' => 'DOWNGRADE_REJECTED',
+                default => 'RENEWAL_REJECTED',
+            };
+            app(SubscriptionLifecycleService::class)->record($payment->tenant, $changeRejectionEvent, $payment, toPlan: $payment->plan, effectiveAt: $payment->requested_effective_at, actorUserId: Auth::id() ? (int) Auth::id() : null);
 
             AuditLog::log(
                 'SUBSCRIPTION_PAYMENT_REJECTED',

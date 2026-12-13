@@ -7,6 +7,7 @@ use App\Models\Tenant;
 use App\Models\VendorLocation;
 use App\Models\VendorPortfolioMedia;
 use App\Models\VendorService;
+use App\Services\CustomDomainService;
 use App\Services\SubscriptionService;
 use App\Support\TenantBrand;
 use Livewire\Attributes\Layout;
@@ -44,6 +45,15 @@ class WhiteLabelSite extends Component
             ->where('is_active', true)
             ->where('verification_status', 'APPROVED')
             ->first();
+
+        // Verified custom-domain discovery. Real host-based routing still
+        // requires server/DNS/TLS provisioning outside the application.
+        if (! $tenant) {
+            $tenant = app(CustomDomainService::class)->forDomain($this->slug);
+            if ($tenant && (! $tenant->is_active || $tenant->verification_status !== 'APPROVED')) {
+                return null;
+            }
+        }
 
         if (! $tenant || app(SubscriptionService::class)->isLocked($tenant)) {
             return null;

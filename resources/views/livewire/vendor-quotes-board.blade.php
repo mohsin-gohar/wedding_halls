@@ -17,6 +17,11 @@
             <span class="px-4 py-2 border border-[#C6A15B]/50 bg-[#C6A15B]/10 text-[#8F7239] dark:text-[#C6A15B] text-[11px] font-mono uppercase tracking-widest font-bold">
                 Open RFQs: {{ $this->openQuoteCount }}
             </span>
+            @if($this->expiredOpenCount > 0)
+                <span class="px-4 py-2 border border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-[11px] font-mono uppercase tracking-widest font-bold">
+                    Expired: {{ $this->expiredOpenCount }}
+                </span>
+            @endif
             <a href="{{ route('public.vendors') }}" target="_blank" class="btn-outline-gold !h-10 !px-4 text-xs font-mono uppercase transition flex items-center gap-2 font-bold">
                 <span>Marketplace ↗</span>
             </a>
@@ -54,7 +59,7 @@
                                     RFQ #{{ $rfq->id }}
                                 </span>
                                 <span class="px-2.5 py-0.5 bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] text-[10px] font-mono uppercase tracking-widest font-bold">
-                                    {{ strtoupper($rfq->status) }}
+                                    {{ $this->rfqState($rfq) }}
                                 </span>
                             </div>
 
@@ -77,10 +82,12 @@
                                         Mark viewed
                                     </button>
                                 @endif
-                                @if($this->hasPortalPermission('rfq.bid'))
+                                @if($this->hasPortalPermission('rfq.bid') && $rfq->isOpen() && ! $rfq->isExpired())
                                     <button wire:click="openBidModal({{ $rfq->id }})" class="btn-gold !h-9 !px-4 text-[10px] font-mono uppercase">
                                         Submit quotation
                                     </button>
+                                @elseif($rfq->isExpired())
+                                    <span class="text-[10px] font-mono uppercase text-amber-600 dark:text-amber-300">Expired — quotation closed</span>
                                 @endif
                                 @if($this->hasPortalPermission('rfq.close'))
                                     <button wire:click="declineRfq({{ $rfq->id }})" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">

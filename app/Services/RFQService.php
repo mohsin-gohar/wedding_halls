@@ -54,9 +54,9 @@ class RFQService
 
         $tenant = Tenant::query()->findOrFail($tenantId);
 
-        if (! $this->policy->canCreateRFQ($tenant)) {
-            throw new \InvalidArgumentException('This vendor cannot receive quotation requests in its current state.');
-        }
+        // Every target (primary and additional) passes the same eligibility
+        // checks; validating only the first vendor is not acceptable.
+        $this->assertEligibleTarget($requester, $category, $tenantId);
 
         return DB::transaction(function () use ($requester, $category, $tenant, $title, $attributes, $extraTargetIds): RFQ {
             $budgetMin = $attributes['budget_min'] ?? null;
@@ -100,9 +100,7 @@ class RFQService
                     continue;
                 }
 
-                if (! Tenant::query()->marketplaceVisible()->whereKey($extraTenantId)->exists()) {
-                    throw new \InvalidArgumentException('One of the selected vendors is not available for quotation requests.');
-                }
+                $this->assertEligibleTarget($requester, $category, $extraTenantId);
 
                 RfqTarget::firstOrCreate([
                     'rfq_id' => $rfq->id,
@@ -398,5 +396,27 @@ class RFQService
     private function audit(string $action, string $description, ?string $tenantId, string $entityId): void
     {
         AuditLog::log($action, $description, $tenantId, 'RFQ', $entityId);
+    }
+
+    /**
+     * Independent eligibility gate for every RFQ target:
+     * exists, active + marketplace-visible + subscription-eligible,
+     * matching the requested category, and never the requester's own business.
+     */
+    private function assertEligibleTarget(User $requester, VendorCategory $category, string $tenantId): void
+    {
+        $target = Tenant::query()->marketplaceVisible()->whereKey($tenantId)->first();
+
+        if (! $target) {
+            throw new \InvalidArgumentException('One of the selected vendors is not active, visible or eligible for quotation requests.');
+        }
+
+        if ((string) $target->vendor_category_id !== (string) $category->id) {
+            throw new \InvalidArgumentException('A selected vendor does not offer the requested service category.');
+        }
+
+        if ($requester->tenant_id !== null && (string) $target->id === (string) $requester->tenant_id) {
+            throw new \InvalidArgumentException('You cannot request a quotation from your own business.');
+        }
     }
 }

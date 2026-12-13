@@ -119,7 +119,7 @@
                     @if($activeCategory === 'ALL' || $activeCategory === $photo['cat'])
                         <div class="editorial-card group overflow-hidden bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 rounded-2xl shadow-sm hover:shadow-md transition">
                             <div class="aspect-[4/3] overflow-hidden relative bg-stone-900 rounded-xl m-2">
-                                <img src="{{ $photo['url'] }}" alt="{{ $photo['title'] }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
+                                <img src="{{ $photo['url'] }}" alt="{{ $photo['title'] }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-90"></div>
                                 <div class="absolute bottom-4 left-4 right-4 text-white">
                                     <span class="text-[10px] uppercase font-semibold tracking-wider text-[#D4AF67] font-sans px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm border border-[#C6A15B]/30 inline-block mb-1">{{ $photo['cat'] }}</span>

@@ -2,9 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Models\ChecklistTemplate;
+use App\Models\ChecklistTemplateItem;
 use App\Models\CustomerEvent;
+use App\Models\CustomerEventBudgetLine;
+use App\Models\CustomerEventComparison;
 use App\Models\CustomerEventTask;
 use App\Models\CustomerEventVendor;
+use App\Models\CustomerWedding;
 use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\VendorCategory;
@@ -36,6 +41,27 @@ class CustomerEventWorkspace extends Component
 
     public bool $isEditingEvent = false;
 
+    // Parent wedding form
+    public ?string $selectedWeddingId = null;
+
+    public ?string $eventWeddingId = null;
+
+    public bool $showWeddingModal = false;
+
+    public string $weddingName = '';
+
+    public string $weddingDate = '';
+
+    public string $weddingCity = '';
+
+    public string $weddingVenue = '';
+
+    public string $weddingGuestCount = '';
+
+    public string $weddingBudget = '';
+
+    public string $weddingNotes = '';
+
     // Event form
     public string $eventName = '';
 
@@ -60,6 +86,23 @@ class CustomerEventWorkspace extends Component
 
     public string $taskDueDate = '';
 
+    // Budget line form
+    public string $budgetLineName = '';
+
+    public string $budgetLineCategory = 'GENERAL';
+
+    public string $budgetLinePlanned = '';
+
+    public string $budgetLineActual = '';
+
+    public string $budgetLineNotes = '';
+
+    // Checklist template form
+    public string $checklistTemplateName = '';
+
+    // Saved vendor comparison form
+    public string $comparisonName = '';
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -73,6 +116,39 @@ class CustomerEventWorkspace extends Component
 
     // ── Data ──────────────────────────────────────────────────────
 
+    public function getWeddingsProperty()
+    {
+        return CustomerWedding::query()
+            ->where('user_id', Auth::id())
+            ->withCount('events')
+            ->orderBy('wedding_date')
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function getSelectedWeddingProperty(): ?CustomerWedding
+    {
+        if (! $this->selectedWeddingId) {
+            return null;
+        }
+
+        return CustomerWedding::query()
+            ->where('id', $this->selectedWeddingId)
+            ->where('user_id', Auth::id())
+            ->first();
+    }
+
+    public function getWeddingProgressProperty(): array
+    {
+        $wedding = $this->selectedWedding;
+
+        if (! $wedding) {
+            return [];
+        }
+
+        return $wedding->progress();
+    }
+
     public function getEventsProperty()
     {
         return CustomerEvent::query()
@@ -80,6 +156,21 @@ class CustomerEventWorkspace extends Component
             ->withCount(['bookings', 'tasks', 'vendors'])
             ->orderByRaw("CASE status WHEN 'PLANNING' THEN 0 WHEN 'BOOKED' THEN 1 ELSE 2 END")
             ->orderByDesc('event_date')
+            ->get();
+    }
+
+    public function getSelectedWeddingEventsProperty()
+    {
+        if (! $this->selectedWeddingId) {
+            return collect();
+        }
+
+        return CustomerEvent::query()
+            ->where('user_id', Auth::id())
+            ->where('customer_wedding_id', $this->selectedWeddingId)
+            ->withCount(['bookings', 'tasks', 'vendors'])
+            ->orderBy('event_date')
+            ->orderBy('name')
             ->get();
     }
 
@@ -137,12 +228,73 @@ class CustomerEventWorkspace extends Component
             ->get();
     }
 
+    public function getEventBudgetLinesProperty()
+    {
+        $event = $this->ownedSelectedEvent();
+
+        if (! $event) {
+            return collect();
+        }
+
+        return $event->budgetLines()->orderBy('sort')->orderBy('created_at')->get();
+    }
+
+    public function getSavedComparisonsProperty()
+    {
+        $event = $this->ownedSelectedEvent();
+
+        if (! $event) {
+            return collect();
+        }
+
+        return $event->savedComparisons()->orderBy('name')->get()->map(function (CustomerEventComparison $comparison) {
+            $ids = collect((array) ($comparison->tenant_ids ?? []))
+                ->filter(fn ($id): bool => is_string($id) || is_int($id))
+                ->map(fn ($id): string => (string) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            $validIds = $ids === []
+                ? []
+                : Tenant::query()->marketplaceVisible()->whereIn('id', $ids)->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+            // Keep saved data intact; render only currently valid, public vendors.
+            $comparison->setAttribute('tenant_ids', array_values(array_intersect($ids, $validIds)));
+
+            return $comparison;
+        })->filter(fn (CustomerEventComparison $comparison): bool => count($comparison->tenant_ids) > 0)->values();
+    }
+
+    public function getChecklistTemplatesProperty()
+    {
+        return ChecklistTemplate::query()
+            ->where('user_id', Auth::id())
+            ->with('items')
+            ->orderBy('name')
+            ->get();
+    }
+
+    public function getEventProgressProperty(): array
+    {
+        $event = $this->ownedSelectedEvent();
+
+        if (! $event) {
+            return [];
+        }
+
+        return $event->progress();
+    }
+
     public function getEventBudgetProperty(): array
     {
         $bookings = $this->eventBookings;
 
         $quoted = (float) $bookings->sum('quoted_amount');
         $paid = (float) $bookings->sum('paid_amount');
+        $event = $this->ownedSelectedEvent();
+        $linePlanned = (float) $this->eventBudgetLines->sum('planned_amount');
+        $lineActual = (float) $this->eventBudgetLines->sum('actual_amount');
 
         return [
             'quoted' => $quoted,
@@ -151,6 +303,14 @@ class CustomerEventWorkspace extends Component
             'booking_count' => $bookings->count(),
             'task_total' => $this->eventTasks->count(),
             'task_done' => $this->eventTasks->where('status', 'DONE')->count(),
+            'task_percent' => $this->eventTasks->count() > 0
+                ? (int) round($this->eventTasks->where('status', 'DONE')->count() / $this->eventTasks->count() * 100)
+                : 0,
+            'line_planned' => round($linePlanned, 2),
+            'line_actual' => round($lineActual, 2),
+            'line_variance' => round($linePlanned - $lineActual, 2),
+            'estimated_budget' => (float) ($event?->estimated_budget ?? 0),
+            'progress' => $event?->progress() ?? [],
         ];
     }
 
@@ -188,6 +348,99 @@ class CustomerEventWorkspace extends Component
         return VendorCategory::query()->where('is_active', true)->orderBy('sort')->get(['id', 'name', 'slug']);
     }
 
+    // ── Parent wedding + function actions ─────────────────────────
+
+    public function selectWedding(string $weddingId): void
+    {
+        $wedding = CustomerWedding::query()
+            ->where('id', $weddingId)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if (! $wedding) {
+            abort(404, 'Wedding not found.');
+        }
+
+        $this->selectedWeddingId = $wedding->id;
+        $this->selectedEventId = null;
+        $this->errorMessage = null;
+    }
+
+    public function clearWedding(): void
+    {
+        $this->selectedWeddingId = null;
+        $this->selectedEventId = null;
+    }
+
+    public function openCreateWeddingModal(): void
+    {
+        $this->reset(['weddingName', 'weddingCity', 'weddingVenue', 'weddingGuestCount', 'weddingBudget', 'weddingNotes']);
+        $this->weddingDate = now()->addMonths(3)->toDateString();
+        $this->showWeddingModal = true;
+        $this->errorMessage = null;
+    }
+
+    public function closeWeddingModal(): void
+    {
+        $this->showWeddingModal = false;
+    }
+
+    public function saveWedding(): void
+    {
+        $this->validate([
+            'weddingName' => ['required', 'string', 'max:150'],
+            'weddingDate' => ['nullable', 'date'],
+            'weddingCity' => ['nullable', 'string', 'max:80'],
+            'weddingVenue' => ['nullable', 'string', 'max:200'],
+            'weddingGuestCount' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'weddingBudget' => ['nullable', 'numeric', 'min:0'],
+            'weddingNotes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $wedding = CustomerWedding::create([
+            'user_id' => Auth::id(),
+            'name' => trim($this->weddingName),
+            'wedding_date' => $this->weddingDate ?: null,
+            'city' => $this->weddingCity ?: null,
+            'venue_text' => $this->weddingVenue ?: null,
+            'guest_count' => $this->weddingGuestCount !== '' ? (int) $this->weddingGuestCount : null,
+            'total_budget' => $this->weddingBudget !== '' ? round((float) $this->weddingBudget, 2) : null,
+            'notes' => $this->weddingNotes ?: null,
+            'status' => 'PLANNING',
+        ]);
+
+        $this->selectedWeddingId = $wedding->id;
+        $this->showWeddingModal = false;
+        $this->feedbackMessage = 'Wedding created. Now add each function (Mehndi, Baraat, Walima, Nikkah, …).';
+    }
+
+    public function assignEventToWedding(string $eventId, ?string $weddingId): void
+    {
+        $event = $this->ownedEvent($eventId);
+
+        if (! $event) {
+            abort(404, 'Event not found.');
+        }
+
+        if ($weddingId !== null && $weddingId !== '') {
+            $wedding = CustomerWedding::query()
+                ->where('id', $weddingId)
+                ->where('user_id', Auth::id())
+                ->first();
+
+            if (! $wedding) {
+                abort(404, 'Wedding not found.');
+            }
+
+            $weddingId = $wedding->id;
+        } else {
+            $weddingId = null;
+        }
+
+        $event->update(['customer_wedding_id' => $weddingId]);
+        $this->feedbackMessage = 'Function assignment updated.';
+    }
+
     // ── Event actions ─────────────────────────────────────────────
 
     public function selectEvent(string $eventId): void
@@ -206,6 +459,7 @@ class CustomerEventWorkspace extends Component
         $this->eventType = 'WEDDING';
         $this->eventStatus = 'PLANNING';
         $this->eventDate = now()->addMonth()->toDateString();
+        $this->eventWeddingId = $this->selectedWeddingId;
         $this->isEditingEvent = false;
         $this->showEventModal = true;
         $this->errorMessage = null;
@@ -228,6 +482,7 @@ class CustomerEventWorkspace extends Component
         $this->estimatedBudget = (string) ($event->estimated_budget ?? '');
         $this->eventNotes = (string) ($event->notes ?? '');
         $this->eventStatus = (string) $event->status;
+        $this->eventWeddingId = $event->customer_wedding_id;
 
         $this->selectedEventId = $eventId;
         $this->isEditingEvent = true;
@@ -253,9 +508,22 @@ class CustomerEventWorkspace extends Component
             'estimatedBudget' => ['nullable', 'numeric', 'min:0'],
             'eventNotes' => ['nullable', 'string', 'max:2000'],
             'eventStatus' => ['required', 'in:'.implode(',', CustomerEvent::STATUSES)],
+            'eventWeddingId' => ['nullable', 'uuid'],
         ]);
 
+        if ($this->eventWeddingId) {
+            $weddingExists = CustomerWedding::query()
+                ->where('id', $this->eventWeddingId)
+                ->where('user_id', Auth::id())
+                ->exists();
+
+            if (! $weddingExists) {
+                abort(404, 'Wedding not found.');
+            }
+        }
+
         $payload = [
+            'customer_wedding_id' => $this->eventWeddingId ?: null,
             'name' => trim($this->eventName),
             'event_type' => $this->eventType,
             'event_date' => $this->eventDate ?: null,
@@ -301,6 +569,8 @@ class CustomerEventWorkspace extends Component
 
             CustomerEventTask::query()->where('customer_event_id', $event->id)->delete();
             CustomerEventVendor::query()->where('customer_event_id', $event->id)->delete();
+            CustomerEventBudgetLine::query()->where('customer_event_id', $event->id)->delete();
+            CustomerEventComparison::query()->where('customer_event_id', $event->id)->delete();
             $event->delete();
         });
 
@@ -451,6 +721,233 @@ class CustomerEventWorkspace extends Component
         $row->update(['status' => $status]);
 
         $this->feedbackMessage = 'Vendor status updated.';
+    }
+
+    // ── Function budget line items (planned vs actual) ────────────
+
+    public function addBudgetLine(): void
+    {
+        $event = $this->currentEvent();
+
+        $this->validate([
+            'budgetLineName' => ['required', 'string', 'max:150'],
+            'budgetLineCategory' => ['required', 'string', 'max:80'],
+            'budgetLinePlanned' => ['nullable', 'numeric', 'min:0'],
+            'budgetLineActual' => ['nullable', 'numeric', 'min:0'],
+            'budgetLineNotes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $sort = (int) CustomerEventBudgetLine::query()->where('customer_event_id', $event->id)->max('sort');
+
+        CustomerEventBudgetLine::create([
+            'customer_event_id' => $event->id,
+            'name' => trim($this->budgetLineName),
+            'category' => trim($this->budgetLineCategory) ?: 'GENERAL',
+            'planned_amount' => $this->budgetLinePlanned !== '' ? round((float) $this->budgetLinePlanned, 2) : 0,
+            'actual_amount' => $this->budgetLineActual !== '' ? round((float) $this->budgetLineActual, 2) : 0,
+            'notes' => $this->budgetLineNotes ?: null,
+            'sort' => $sort + 1,
+        ]);
+
+        $this->reset(['budgetLineName', 'budgetLinePlanned', 'budgetLineActual', 'budgetLineNotes']);
+        $this->budgetLineCategory = 'GENERAL';
+        $this->feedbackMessage = 'Budget line added.';
+    }
+
+    public function updateBudgetLine(string $lineId, string $field, string $value): void
+    {
+        $event = $this->currentEvent();
+
+        $allowed = ['name', 'category', 'planned_amount', 'actual_amount', 'notes'];
+        if (! in_array($field, $allowed, true)) {
+            abort(422, 'Invalid budget field.');
+        }
+
+        $line = CustomerEventBudgetLine::query()
+            ->where('customer_event_id', $event->id)
+            ->where('id', $lineId)
+            ->first();
+
+        if (! $line) {
+            abort(404, 'Budget line not found.');
+        }
+
+        if (in_array($field, ['planned_amount', 'actual_amount'], true)) {
+            if (! is_numeric($value) || (float) $value < 0) {
+                $this->errorMessage = 'Amounts must be zero or more.';
+
+                return;
+            }
+
+            $value = (string) round((float) $value, 2);
+        }
+
+        if ($field === 'name' && trim($value) === '') {
+            $this->errorMessage = 'Budget line name cannot be empty.';
+
+            return;
+        }
+
+        $line->update([$field => $value]);
+        $this->feedbackMessage = 'Budget line updated.';
+    }
+
+    public function deleteBudgetLine(string $lineId): void
+    {
+        $event = $this->currentEvent();
+
+        CustomerEventBudgetLine::query()
+            ->where('customer_event_id', $event->id)
+            ->where('id', $lineId)
+            ->delete();
+
+        $this->feedbackMessage = 'Budget line removed.';
+    }
+
+    // ── Checklist templates ───────────────────────────────────────
+
+    public function saveChecklistTemplate(): void
+    {
+        $event = $this->currentEvent();
+
+        $this->validate([
+            'checklistTemplateName' => ['required', 'string', 'max:150'],
+        ]);
+
+        $name = trim($this->checklistTemplateName);
+        $existing = ChecklistTemplate::query()
+            ->where('user_id', Auth::id())
+            ->where('name', $name)
+            ->first();
+
+        if ($existing) {
+            $this->errorMessage = 'You already have a checklist template with that name.';
+
+            return;
+        }
+
+        $template = ChecklistTemplate::create([
+            'user_id' => Auth::id(),
+            'name' => $name,
+            'event_type' => $event->event_type,
+            'description' => 'Saved from '.$event->name,
+        ]);
+
+        $sort = 0;
+        $eventDate = $event->event_date;
+
+        foreach ($event->tasks()->get() as $task) {
+            $dueOffset = null;
+            if ($task->due_date && $eventDate) {
+                $dueOffset = $eventDate->diffInDays($task->due_date, false);
+            }
+
+            ChecklistTemplateItem::create([
+                'checklist_template_id' => $template->id,
+                'title' => $task->title,
+                'due_offset_days' => $dueOffset,
+                'sort' => $sort++,
+            ]);
+        }
+
+        $this->checklistTemplateName = '';
+        $this->feedbackMessage = 'Checklist template saved.';
+    }
+
+    public function applyChecklistTemplate(string $templateId): void
+    {
+        $event = $this->currentEvent();
+
+        $template = ChecklistTemplate::query()
+            ->where('id', $templateId)
+            ->where(function ($query): void {
+                $query->where('user_id', Auth::id())->orWhereNull('user_id');
+            })
+            ->with('items')
+            ->first();
+
+        if (! $template) {
+            abort(404, 'Checklist template not found.');
+        }
+
+        $sort = (int) CustomerEventTask::query()->where('customer_event_id', $event->id)->max('sort');
+        $baseDate = $event->event_date ? $event->event_date->copy() : now()->startOfDay();
+
+        foreach ($template->items as $item) {
+            CustomerEventTask::create([
+                'customer_event_id' => $event->id,
+                'title' => $item->title,
+                'due_date' => $item->due_offset_days === null
+                    ? null
+                    : $baseDate->copy()->addDays((int) $item->due_offset_days)->toDateString(),
+                'status' => 'PENDING',
+                'sort' => $sort + 1,
+            ]);
+            $sort++;
+        }
+
+        $this->feedbackMessage = 'Checklist template applied.';
+    }
+
+    public function deleteChecklistTemplate(string $templateId): void
+    {
+        ChecklistTemplate::query()
+            ->where('id', $templateId)
+            ->where('user_id', Auth::id())
+            ->delete();
+
+        $this->feedbackMessage = 'Checklist template removed.';
+    }
+
+    // ── Function-level saved vendor comparisons ───────────────────
+
+    public function saveVendorComparison(): void
+    {
+        $event = $this->currentEvent();
+
+        $this->validate([
+            'comparisonName' => ['required', 'string', 'max:150'],
+        ]);
+
+        $tenantIds = CustomerEventVendor::query()
+            ->where('customer_event_id', $event->id)
+            ->where('status', '!=', 'DROPPED')
+            ->orderBy('created_at')
+            ->pluck('tenant_id')
+            ->take(4)
+            ->values()
+            ->all();
+
+        if ($tenantIds === []) {
+            $this->errorMessage = 'Shortlist at least one vendor before saving a comparison.';
+
+            return;
+        }
+
+        CustomerEventComparison::updateOrCreate(
+            ['customer_event_id' => $event->id, 'name' => trim($this->comparisonName)],
+            ['tenant_ids' => $tenantIds]
+        );
+
+        $this->comparisonName = '';
+        $this->feedbackMessage = 'Vendor comparison saved for this function.';
+    }
+
+    public function deleteSavedComparison(string $comparisonId): void
+    {
+        $event = $this->currentEvent();
+
+        CustomerEventComparison::query()
+            ->where('customer_event_id', $event->id)
+            ->where('id', $comparisonId)
+            ->delete();
+
+        $this->feedbackMessage = 'Saved comparison removed.';
+    }
+
+    public function comparisonUrl(array $tenantIds): string
+    {
+        return route('public.vendors.compare', ['ids' => implode(',', $tenantIds)]);
     }
 
     // ── Booking links ─────────────────────────────────────────────

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\GuestRsvp;
 use App\Models\ProcessedWebhookMessage;
+use App\Models\Tenant;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -134,8 +135,11 @@ class WhatsAppWebhookController extends Controller
         $rsvp = $this->resolveInvitation($fromPhone, $value);
         $replyText = 'Thank you for contacting Riwaj Grand.';
 
+        $metadata = is_array($value['metadata'] ?? null) ? $value['metadata'] : [];
+        $tenantId = $value['tenant_id'] ?? $metadata['tenant_id'] ?? null;
+
         if (! $rsvp) {
-            $this->sendWhatsAppMessage($fromPhone, $replyText);
+            $this->sendWhatsAppMessage($fromPhone, $replyText, $tenantId ? (string) $tenantId : null);
 
             return [
                 'status' => 'unmatched',
@@ -163,7 +167,7 @@ class WhatsAppWebhookController extends Controller
         } else {
             // An arbitrary message (e.g. "hello" or "what time?") is not an
             // RSVP decision and must never silently confirm a guest.
-            $this->sendWhatsAppMessage($fromPhone, $replyText);
+            $this->sendWhatsAppMessage($fromPhone, $replyText, (string) $rsvp->tenant_id);
 
             return [
                 'status' => 'needs_clarification',
@@ -186,7 +190,7 @@ class WhatsAppWebhookController extends Controller
             $rsvp->id,
         );
 
-        $this->sendWhatsAppMessage($fromPhone, $replyText);
+        $this->sendWhatsAppMessage($fromPhone, $replyText, (string) $rsvp->tenant_id);
 
         return [
             'status' => 'success',
@@ -253,13 +257,24 @@ class WhatsAppWebhookController extends Controller
     }
 
     /**
-     * Dispatch an outbound WhatsApp message.
+     * Dispatch an outbound WhatsApp message when provider + entitlement checks pass.
      */
-    protected function sendWhatsAppMessage(string $toPhone, string $message): void
+    protected function sendWhatsAppMessage(string $toPhone, string $message, ?string $tenantId = null): void
     {
         $token = config('services.whatsapp.access_token');
         $phoneId = config('services.whatsapp.phone_number_id');
         $apiVersion = config('services.whatsapp.api_version', 'v26.0');
+
+        if ($tenantId !== null && $tenantId !== '') {
+            $tenant = Tenant::query()->with('subscriptionPlan')->whereKey($tenantId)->first();
+            if (! $tenant || ! $tenant->planAllows('whatsapp_automation')) {
+                return; // server-side entitlement check; no provider dispatch
+            }
+        }
+
+        if (! $token || ! $phoneId) {
+            return; // no real provider configured; automation remains disabled
+        }
 
         if ($token && $phoneId) {
             try {
@@ -280,8 +295,6 @@ class WhatsAppWebhookController extends Controller
             } catch (\Exception $e) {
                 Log::error('WhatsApp dispatch error: '.$e->getMessage());
             }
-        } else {
-            Log::info("WhatsApp Sandbox Outbound to [{$toPhone}]: {$message}");
         }
     }
 }

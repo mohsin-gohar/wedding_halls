@@ -83,7 +83,7 @@
             <!-- Right Architectural Image -->
             <div class="lg:col-span-5 bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 p-3 rounded-2xl shadow-sm">
                 <div class="aspect-[4/5] bg-stone-900 overflow-hidden relative rounded-xl">
-                    <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop" 
+                    <img loading="lazy" decoding="async" src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop" 
                          alt="Riwaj Grand Executive Headquarters" 
                          class="w-full h-full object-cover">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513]/80 via-transparent to-transparent"></div>

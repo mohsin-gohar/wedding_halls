@@ -441,6 +441,12 @@ class HallMediaManager extends Component
             'newImageUrl' => 'required|url',
         ]);
 
+        if (! $this->hallMediaWithinLimit(1)) {
+            $this->hallMediaLimitError();
+
+            return;
+        }
+
         $this->images[] = trim($this->newImageUrl);
         if (empty($this->cover_image)) {
             $this->cover_image = trim($this->newImageUrl);
@@ -484,6 +490,12 @@ class HallMediaManager extends Component
         // Support YouTube, Vimeo, Dailymotion, direct files
         $url = Media::videoEmbedUrl($url);
 
+        if (! $this->hallMediaWithinLimit(1)) {
+            $this->hallMediaLimitError();
+
+            return;
+        }
+
         $this->videos[] = $url;
         $this->newVideoUrl = '';
         $this->save();
@@ -515,6 +527,13 @@ class HallMediaManager extends Component
         }
 
         abort_unless($this->hall instanceof Hall && Auth::user()?->tenant_id, 403, 'Select an assigned hall before uploading media.');
+
+        if (! $this->hallMediaWithinLimit(count($this->imageUploads))) {
+            $this->hallMediaLimitError();
+
+            return;
+        }
+
         $tenantId = Auth::user()->tenant_id;
         $hallId = $this->hall->id;
         foreach ($this->imageUploads as $file) {
@@ -545,6 +564,13 @@ class HallMediaManager extends Component
         }
 
         abort_unless($this->hall instanceof Hall && Auth::user()?->tenant_id, 403, 'Select an assigned hall before uploading media.');
+
+        if (! $this->hallMediaWithinLimit(count($this->videoUploads))) {
+            $this->hallMediaLimitError();
+
+            return;
+        }
+
         $tenantId = Auth::user()->tenant_id;
         $hallId = $this->hall->id;
         foreach ($this->videoUploads as $file) {
@@ -557,11 +583,50 @@ class HallMediaManager extends Component
         session()->flash('message', 'Videos uploaded successfully!');
     }
 
+    private function hallMediaWithinLimit(int $additional = 0): bool
+    {
+        if (! $this->hall instanceof Hall) {
+            return true;
+        }
+
+        $tenant = $this->hall->tenant ?: Auth::user()?->tenant;
+        if (! $tenant || ! $tenant->subscriptionPlan) {
+            return true;
+        }
+
+        $limit = (int) ($tenant->subscriptionPlan->max_hall_media ?? -1);
+        if ($limit === -1) {
+            return true;
+        }
+
+        $currentElsewhere = 0;
+        foreach ($tenant->halls()->whereKeyNot($this->hall->id)->get(['id', 'images', 'videos']) as $otherHall) {
+            $currentElsewhere += count((array) ($otherHall->images ?? [])) + count((array) ($otherHall->videos ?? []));
+        }
+
+        $currentHere = count($this->images) + count($this->videos);
+
+        return $currentElsewhere + $currentHere + max(0, $additional) <= $limit;
+    }
+
+    private function hallMediaLimitError(): void
+    {
+        $message = 'Hall media portfolio limit reached. Upgrade your subscription or remove existing images/videos.';
+        $this->addError('images', $message);
+        session()->flash('error', $message);
+    }
+
     public function save()
     {
         $this->assertCanManageHall();
         abort_unless($this->hall instanceof Hall, 404, 'No hall is selected.');
         $this->validate();
+
+        if (! $this->hallMediaWithinLimit()) {
+            $this->hallMediaLimitError();
+
+            return;
+        }
 
         if (! $this->isSafePublicMediaUrl($this->cover_image)) {
             $this->addError('cover_image', 'The cover image must be a safe HTTPS or public-storage URL.');

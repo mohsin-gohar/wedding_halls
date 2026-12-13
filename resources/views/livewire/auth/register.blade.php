@@ -101,6 +101,22 @@
                         @error('city') <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span> @enderror
                     </div>
 
+                    <div>
+                        <label for="country" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">
+                            Country *
+                        </label>
+                        <select id="country" 
+                                name="country" 
+                                wire:model.live="country" 
+                                required 
+                                class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm w-full">
+                            @foreach($countries as $code => $name)
+                                <option value="{{ $code }}" {{ $country === $code ? 'selected' : '' }}>{{ $name }}</option>
+                            @endforeach
+                        </select>
+                        @error('country') <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span> @enderror
+                    </div>
+
                     @if($this->isVenueSelection())
                         <div>
                             <label for="capacity" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">
@@ -189,6 +205,14 @@
                                placeholder="management@royalballroom.pk"
                                class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm w-full">
                         @error('email') <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label for="vendor-referral" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">
+                            Referral Code (optional)
+                        </label>
+                        <input id="vendor-referral" name="referralCode" type="text" wire:model="referralCode" maxlength="32" autocomplete="off" placeholder="RG-XXXXXXXX" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm w-full">
+                        @error('referralCode') <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span> @enderror
                     </div>
 
                     <div>

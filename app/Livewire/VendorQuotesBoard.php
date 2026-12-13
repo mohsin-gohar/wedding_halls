@@ -127,7 +127,65 @@ class VendorQuotesBoard extends Component
 
         return $this->visibleRfqs($tenantId)
             ->where('status', 'OPEN')
+            ->get()
+            ->reject(fn (RFQ $rfq): bool => $rfq->isExpired())
             ->count();
+    }
+
+    public function getExpiredOpenCountProperty(): int
+    {
+        $tenantId = Auth::user()->tenant_id;
+
+        if (! $tenantId) {
+            return 0;
+        }
+
+        return $this->visibleRfqs($tenantId)
+            ->where('status', 'OPEN')
+            ->get()
+            ->filter(fn (RFQ $rfq): bool => $rfq->isExpired())
+            ->count();
+    }
+
+    /** Vendor inbox state for one invitation. */
+    public function rfqState(RFQ $rfq): string
+    {
+        $status = $rfq->normalizedStatus();
+        $tenantId = Auth::user()->tenant_id;
+
+        if ($status === RFQ::STATUS_AWARDED) {
+            return 'AWARDED';
+        }
+
+        if ($status === RFQ::STATUS_CANCELLED) {
+            return 'CANCELLED';
+        }
+
+        if ($status === RFQ::STATUS_CLOSED) {
+            return 'CLOSED';
+        }
+
+        if (! $rfq->isOpen()) {
+            return $status;
+        }
+
+        if ($rfq->isExpired()) {
+            return 'EXPIRED';
+        }
+
+        if ($rfq->bids->isNotEmpty()) {
+            return 'RESPONDED';
+        }
+
+        $target = $rfq->targets()
+            ->where('tenant_id', $tenantId)
+            ->first();
+
+        if ($target?->viewed_at) {
+            return 'VIEWED';
+        }
+
+        return 'NEW';
     }
 
     public function openBidModal(int $rfqId): void
@@ -136,6 +194,14 @@ class VendorQuotesBoard extends Component
 
         if (! $rfq) {
             $this->errorMessage = 'This quotation is not available for your business.';
+
+            return;
+        }
+
+        if (! $rfq->isOpen() || $rfq->isExpired()) {
+            $this->errorMessage = $rfq->isExpired()
+                ? 'This quotation request has expired.'
+                : 'This quotation is no longer open for offers.';
 
             return;
         }
@@ -178,6 +244,18 @@ class VendorQuotesBoard extends Component
             abort(404, 'Quotation not found.');
         }
 
+        if ($rfq->isExpired()) {
+            $this->errorMessage = 'This quotation request has expired.';
+
+            return;
+        }
+
+        if (! $rfq->isOpen()) {
+            $this->errorMessage = 'This quotation is no longer open for offers.';
+
+            return;
+        }
+
         if (! is_finite($bidAmount) || $bidAmount <= 0 || $bidAmount > 9999999999.99) {
             $this->addError('bidAmount', 'Bid amount must be greater than zero and within the supported PKR amount limit.');
 
@@ -201,7 +279,7 @@ class VendorQuotesBoard extends Component
                 ->lockForUpdate()
                 ->first();
 
-            if (! $locked || $locked->status !== 'OPEN') {
+            if (! $locked || $locked->status !== 'OPEN' || $locked->isExpired() || ! $locked->isOpen()) {
                 return false;
             }
 

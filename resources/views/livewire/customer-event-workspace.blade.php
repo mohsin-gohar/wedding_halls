@@ -30,6 +30,75 @@
         </div>
     @endif
 
+    <!-- Parent wedding + multi-function progress -->
+    <section class="space-y-4" aria-label="Multi-function weddings">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h2 class="font-serif-luxury text-xl text-[#171513] dark:text-white">Weddings &amp; functions</h2>
+                <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">Group Mehndi, Baraat, Walima, Nikkah and other functions under one wedding. Each function keeps its own date, venue, guests, budget, checklist, vendors and bookings.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                @if($selectedWeddingId)
+                    <button type="button" wire:click="clearWedding" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">All events</button>
+                    <button type="button" wire:click="openCreateEventModal" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">+ Function</button>
+                @endif
+                <a href="{{ route('help', ['search' => 'multi-function wedding']) }}" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Help</a>
+                <button type="button" wire:click="openCreateWeddingModal" class="btn-gold !h-9 !px-4 text-[10px] font-mono uppercase">+ Wedding</button>
+            </div>
+        </div>
+
+        @if($this->weddings->isEmpty())
+            <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-6 text-center shadow-sm">
+                <p class="text-sm text-stone-600 dark:text-stone-300">Create a parent wedding, then add each function under it.</p>
+            </div>
+        @else
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                @foreach($this->weddings as $wedding)
+                    <button type="button" wire:click="selectWedding('{{ $wedding->id }}')" class="text-left bg-white dark:bg-[#171513] border {{ $selectedWeddingId === $wedding->id ? 'border-[#C6A15B]' : 'border-[#E7E5E4] dark:border-[#C6A15B]/30' }} p-5 shadow-sm hover:border-[#C6A15B] transition">
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] font-bold">Wedding</span>
+                        <h3 class="font-serif-luxury text-lg text-[#171513] dark:text-white truncate">{{ $wedding->name }}</h3>
+                        <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">{{ $wedding->wedding_date?->format('M d, Y') ?? 'Date to be decided' }}@if($wedding->city) · {{ $wedding->city }}@endif</p>
+                        <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-3">{{ $wedding->events_count }} functions</p>
+                    </button>
+                @endforeach
+            </div>
+        @endif
+
+        @if($this->selectedWedding)
+            @php($wedding = $this->selectedWedding)
+            @php($progress = $this->weddingProgress)
+            <div class="bg-white dark:bg-[#171513] border border-[#C6A15B]/40 p-6 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div>
+                        <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white">{{ $wedding->name }}</h3>
+                        <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">{{ $wedding->venue_text }}@if($wedding->venue_text && $wedding->guest_count) · @endif @if($wedding->guest_count){{ $wedding->guest_count }} guests @endif</p>
+                    </div>
+                    <span class="px-3 py-1 bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B] text-[11px] font-mono uppercase tracking-widest font-bold">{{ $progress['functions_done'] ?? 0 }}/{{ $progress['functions_total'] ?? 0 }} functions</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+                    <div><span class="block text-stone-400 uppercase tracking-wider">Tasks</span><strong class="text-lg text-[#171513] dark:text-white">{{ $progress['tasks_done'] ?? 0 }}/{{ $progress['tasks_total'] ?? 0 }}</strong><span class="block text-stone-500">{{ $progress['tasks_percent'] ?? 0 }}%</span></div>
+                    <div><span class="block text-stone-400 uppercase tracking-wider">Planned</span><strong class="text-lg text-[#171513] dark:text-white">PKR {{ number_format($progress['planned_total'] ?? 0) }}</strong></div>
+                    <div><span class="block text-stone-400 uppercase tracking-wider">Actual</span><strong class="text-lg text-[#171513] dark:text-white">PKR {{ number_format($progress['actual_total'] ?? 0) }}</strong></div>
+                    <div><span class="block text-stone-400 uppercase tracking-wider">Wedding budget</span><strong class="text-lg text-[#171513] dark:text-white">PKR {{ number_format($progress['wedding_budget'] ?? 0) }}</strong></div>
+                </div>
+                <div class="h-2 bg-stone-200 dark:bg-white/10"><div class="h-2 bg-[#C6A15B]" style="width: {{ max(0, min(100, $progress['tasks_percent'] ?? 0)) }}%"></div></div>
+
+                @if($this->selectedWeddingEvents->isEmpty())
+                    <p class="text-sm text-stone-500 dark:text-stone-400">No functions yet for this wedding.</p>
+                @else
+                    <div class="divide-y divide-[#E7E5E4] dark:divide-white/10">
+                        @foreach($this->selectedWeddingEvents as $fn)
+                            <div class="py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                                <button type="button" wire:click="selectEvent('{{ $fn->id }}')" class="text-left text-sm font-bold text-[#171513] dark:text-white hover:underline">{{ $fn->name }} <span class="text-xs font-normal text-stone-500">{{ $fn->event_date?->format('M d, Y') ?? 'Date TBD' }}</span></button>
+                                <span class="text-xs text-stone-500">{{ $fn->tasks_count }} tasks · {{ $fn->vendors_count }} vendors · {{ $fn->bookings_count }} bookings</span>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
+    </section>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
         <!-- Event list -->
         <div class="lg:col-span-4 space-y-4">
@@ -208,6 +277,96 @@
                     </form>
                 </div>
 
+                <!-- Budget line items: planned vs actual -->
+                <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-6 shadow-sm dark:shadow-xl">
+                    <div class="flex items-center justify-between gap-3 flex-wrap mb-4">
+                        <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white">Budget line items</h3>
+                        <div class="text-xs text-stone-500 font-sans">Planned <strong>PKR {{ number_format($budget['line_planned']) }}</strong> · Actual <strong>PKR {{ number_format($budget['line_actual']) }}</strong> · Variance <strong>PKR {{ number_format($budget['line_variance']) }}</strong></div>
+                    </div>
+
+                    @if($this->eventBudgetLines->isEmpty())
+                        <p class="text-sm text-stone-500 dark:text-stone-400 font-sans">No budget line items yet.</p>
+                    @else
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs font-sans">
+                                <thead class="text-[10px] uppercase tracking-wider text-stone-400 font-mono">
+                                    <tr><th class="py-2 pr-3">Category</th><th class="py-2 pr-3">Item</th><th class="py-2 pr-3">Planned</th><th class="py-2 pr-3">Actual</th><th class="py-2 pr-3">Variance</th><th class="py-2">Action</th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-[#E7E5E4] dark:divide-white/10">
+                                    @foreach($this->eventBudgetLines as $line)
+                                        <tr>
+                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->category }}" wire:change="updateBudgetLine('{{ $line->id }}', 'category', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'name', $event.target.value)" class="input-luxury !py-1 !text-xs w-36"></td>
+                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->planned_amount }}" wire:change="updateBudgetLine('{{ $line->id }}', 'planned_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->actual_amount }}" wire:change="updateBudgetLine('{{ $line->id }}', 'actual_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3 {{ $line->variance() >= 0 ? 'text-emerald-600' : 'text-red-600' }}">PKR {{ number_format($line->variance()) }}</td>
+                                            <td class="py-2"><button type="button" wire:click="deleteBudgetLine('{{ $line->id }}')" class="text-[10px] font-mono uppercase text-stone-400 hover:text-red-600">Remove</button></td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
+
+                    <form wire:submit="addBudgetLine" class="mt-5 pt-5 border-t border-[#E7E5E4] dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        <input type="text" wire:model="budgetLineName" placeholder="e.g. Catering" class="input-luxury text-sm" required>
+                        <input type="text" wire:model="budgetLineCategory" placeholder="Category" class="input-luxury text-sm" required>
+                        <input type="number" min="0" step="0.01" wire:model="budgetLinePlanned" placeholder="Planned PKR" class="input-luxury text-sm">
+                        <input type="number" min="0" step="0.01" wire:model="budgetLineActual" placeholder="Actual PKR" class="input-luxury text-sm">
+                        <input type="text" wire:model="budgetLineNotes" placeholder="Notes (optional)" class="input-luxury text-sm sm:col-span-2">
+                        <button type="submit" class="btn-gold !h-10 !px-5 text-[11px] font-mono uppercase sm:col-span-2">Add budget line</button>
+                        @error('budgetLineName') <p class="text-[11px] text-red-600">{{ $message }}</p> @enderror
+                        @error('budgetLinePlanned') <p class="text-[11px] text-red-600">{{ $message }}</p> @enderror
+                        @error('budgetLineActual') <p class="text-[11px] text-red-600">{{ $message }}</p> @enderror
+                    </form>
+                </div>
+
+                <!-- Checklist templates -->
+                <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-6 shadow-sm dark:shadow-xl">
+                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white mb-4">Checklist templates</h3>
+                    @if($this->checklistTemplates->isEmpty())
+                        <p class="text-sm text-stone-500 dark:text-stone-400 font-sans">Save the current checklist as a reusable template.</p>
+                    @else
+                        <ul class="space-y-2">
+                            @foreach($this->checklistTemplates as $template)
+                                <li class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E5E4] dark:border-white/10 pb-2">
+                                    <span class="text-sm text-[#171513] dark:text-white">{{ $template->name }} <span class="text-xs text-stone-500">({{ $template->items->count() }} items)</span></span>
+                                    <span class="flex items-center gap-2">
+                                        <button type="button" wire:click="applyChecklistTemplate('{{ $template->id }}')" class="btn-outline-gold !h-8 !px-3 text-[10px] font-mono uppercase">Apply</button>
+                                        <button type="button" wire:click="deleteChecklistTemplate('{{ $template->id }}')" class="text-[10px] font-mono uppercase text-stone-400 hover:text-red-600">Remove</button>
+                                    </span>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <form wire:submit="saveChecklistTemplate" class="mt-5 pt-5 border-t border-[#E7E5E4] dark:border-white/10 flex flex-wrap items-end gap-3">
+                        <input type="text" wire:model="checklistTemplateName" placeholder="Template name" class="input-luxury flex-1 min-w-[200px] text-sm" required>
+                        <button type="submit" class="btn-gold !h-10 !px-5 text-[11px] font-mono uppercase">Save current checklist</button>
+                    </form>
+                </div>
+
+                <!-- Saved function-level vendor comparisons -->
+                <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-6 shadow-sm dark:shadow-xl">
+                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white mb-4">Saved vendor comparisons</h3>
+                    @if($this->savedComparisons->isEmpty())
+                        <p class="text-sm text-stone-500 dark:text-stone-400 font-sans">Shortlist up to four vendors, then save a comparison for this function.</p>
+                    @else
+                        <ul class="space-y-2">
+                            @foreach($this->savedComparisons as $comparison)
+                                <li class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E7E5E4] dark:border-white/10 pb-2">
+                                    <a href="{{ $this->comparisonUrl($comparison->tenant_ids) }}" class="text-sm font-bold text-[#8F7239] dark:text-[#C6A15B] hover:underline">{{ $comparison->name }} ({{ count($comparison->tenant_ids) }} vendors)</a>
+                                    <button type="button" wire:click="deleteSavedComparison('{{ $comparison->id }}')" class="text-[10px] font-mono uppercase text-stone-400 hover:text-red-600">Remove</button>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                    <form wire:submit="saveVendorComparison" class="mt-5 pt-5 border-t border-[#E7E5E4] dark:border-white/10 flex flex-wrap items-end gap-3">
+                        <input type="text" wire:model="comparisonName" placeholder="Comparison name" class="input-luxury flex-1 min-w-[200px] text-sm" required>
+                        <button type="submit" class="btn-gold !h-10 !px-5 text-[11px] font-mono uppercase">Save comparison</button>
+                    </form>
+                    @error('comparisonName') <p class="text-[11px] text-red-600 mt-1">{{ $message }}</p> @enderror
+                </div>
+
                 <!-- Bookings -->
                 <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-6 shadow-sm dark:shadow-xl">
                     <div class="flex items-start justify-between gap-3 flex-wrap mb-4">
@@ -275,6 +434,53 @@
         </div>
     </div>
 
+    <!-- Parent wedding modal -->
+    @if($showWeddingModal)
+        <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true" role="dialog" aria-labelledby="wedding-modal-title">
+            <div class="absolute inset-0 bg-[#171513]/70 backdrop-blur-sm" wire:click="closeWeddingModal"></div>
+            <div class="relative mx-auto mt-16 w-full max-w-2xl rounded-2xl bg-white dark:bg-[#171513] border border-[#C6A15B]/50 shadow-2xl p-6">
+                <h2 id="wedding-modal-title" class="font-serif-luxury text-2xl text-[#171513] dark:text-white mb-4">Create wedding</h2>
+                <form wire:submit="saveWedding" class="space-y-4">
+                    <div>
+                        <label for="wed-name" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Wedding name <span class="text-[#8F7239]">*</span></label>
+                        <input id="wed-name" type="text" wire:model="weddingName" maxlength="150" placeholder="Ayesha &amp; Bilal wedding">
+                        @error('weddingName') <p class="text-[11px] text-red-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="wed-date" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Main wedding date</label>
+                            <input id="wed-date" type="date" wire:model="weddingDate" class="input-luxury w-full text-sm">
+                        </div>
+                        <div>
+                            <label for="wed-city" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">City</label>
+                            <input id="wed-city" type="text" wire:model="weddingCity" maxlength="80">
+                        </div>
+                        <div>
+                            <label for="wed-venue" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Venue</label>
+                            <input id="wed-venue" type="text" wire:model="weddingVenue" maxlength="200">
+                        </div>
+                        <div>
+                            <label for="wed-guests" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Total guests</label>
+                            <input id="wed-guests" type="number" min="1" wire:model="weddingGuestCount">
+                        </div>
+                        <div>
+                            <label for="wed-budget" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Total budget (PKR)</label>
+                            <input id="wed-budget" type="number" min="0" step="0.01" wire:model="weddingBudget">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="wed-notes" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Notes</label>
+                        <textarea id="wed-notes" wire:model="weddingNotes" rows="3" class="input-luxury w-full text-sm resize-y"></textarea>
+                    </div>
+                    <div class="flex items-center justify-end gap-3 pt-2">
+                        <button type="button" wire:click="closeWeddingModal" class="btn-outline-gold !h-10 !px-5 text-[11px] font-mono uppercase">Cancel</button>
+                        <button type="submit" class="btn-gold !h-10 !px-6 text-[11px] font-mono uppercase">Create Wedding →</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
+
     <!-- Event modal -->
     @if($showEventModal)
         <div class="fixed inset-0 z-50 overflow-y-auto" aria-modal="true" role="dialog" aria-labelledby="event-modal-title">
@@ -286,7 +492,18 @@
 
                 <form wire:submit="saveEvent" class="space-y-4">
                     <div>
-                        <label for="evt-name" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Event name <span class="text-[#8F7239]">*</span></label>
+                        <label for="evt-wedding" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Parent wedding / function group</label>
+                        <select id="evt-wedding" wire:model="eventWeddingId" class="input-luxury w-full text-sm">
+                            <option value="">No parent wedding</option>
+                            @foreach($this->weddings as $wedding)
+                                <option value="{{ $wedding->id }}">{{ $wedding->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('eventWeddingId') <p class="text-[11px] text-red-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div>
+                        <label for="evt-name" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Function name <span class="text-[#8F7239]">*</span></label>
                         <input id="evt-name" type="text" wire:model="eventName" maxlength="150" placeholder="e.g. Ayesha & Bilal — Walima">
                         @error('eventName') <p class="text-[11px] text-red-600 mt-1">{{ $message }}</p> @enderror
                     </div>

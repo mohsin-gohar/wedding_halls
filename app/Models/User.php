@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\PermissionMatrix;
+use App\Models\VendorLocation;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,9 @@ class User extends Authenticatable
         'role',
         'status',
         'tenant_id',
+        // Branch scoping: tenant staff may be restricted to one physical
+        // branch (VendorLocation) of their business. Null = whole tenant.
+        'vendor_location_id',
         'password',
         'last_login_at',
         'base_salary',
@@ -102,6 +106,53 @@ class User extends Authenticatable
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /** The physical branch (location) this staff member is restricted to, if any. */
+    public function location(): BelongsTo
+    {
+        return $this->belongsTo(VendorLocation::class, 'vendor_location_id');
+    }
+
+    /** Alias for navigation/ERP code that speaks in "branch" terminology. */
+    public function branch(): BelongsTo
+    {
+        return $this->location();
+    }
+
+    /**
+     * True when this account is limited to a single branch of its tenant
+     * business rather than the whole tenant.
+     */
+    public function isBranchScoped(): bool
+    {
+        return $this->vendor_location_id !== null;
+    }
+
+    /** Branch id this account is confined to, or null for whole-tenant access. */
+    public function branchId(): ?string
+    {
+        return $this->vendor_location_id;
+    }
+
+    /**
+     * Scope a query to records belonging to this user's tenant and, when the
+     * user is branch-scoped, to their assigned branch only.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string  $tenantColumn Column name holding the tenant id (default 'tenant_id')
+     * @param  string|null $locationColumn Column name holding the branch id; when null,
+     *          branch scoping is skipped entirely.
+     */
+    public function scopeTenantAndBranch($query, string $tenantColumn = 'tenant_id', ?string $locationColumn = null)
+    {
+        $query->where($tenantColumn, $this->tenant_id);
+
+        if ($this->isBranchScoped() && $locationColumn !== null) {
+            $query->where($locationColumn, $this->vendor_location_id);
+        }
+
+        return $query;
     }
 
     /**

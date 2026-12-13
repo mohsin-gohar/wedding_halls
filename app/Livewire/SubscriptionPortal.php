@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Models\SubscriptionHistory;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
@@ -26,6 +27,8 @@ class SubscriptionPortal extends Component
 
     public string $transactionReference = '';
 
+    public string $requestedEffectiveDate = '';
+
     public ?string $feedbackMessage = null;
 
     public ?string $errorMessage = null;
@@ -48,6 +51,7 @@ class SubscriptionPortal extends Component
             'selectedPlanId' => 'required|integer|exists:subscription_plans,id',
             'billingCycle' => 'required|in:WEEKLY,MONTHLY,YEARLY',
             'transactionReference' => 'nullable|string|max:100',
+            'requestedEffectiveDate' => 'nullable|date',
         ]);
 
         $tenant = Tenant::query()->findOrFail($user->tenant_id);
@@ -61,11 +65,58 @@ class SubscriptionPortal extends Component
                 null,
                 'CASH',
                 $this->transactionReference ?: null,
+                false,
+                null,
+                $this->requestedEffectiveDate ?: null,
             );
 
             $this->feedbackMessage = 'Renewal request recorded as PENDING ('.$payment->billing_cycle.' · PKR '.number_format((float) $payment->amount).'). Platform finance will verify the physical cash and activate it.';
             $this->errorMessage = null;
             $this->transactionReference = '';
+        } catch (\InvalidArgumentException $exception) {
+            $this->feedbackMessage = null;
+            $this->errorMessage = $exception->getMessage();
+        }
+    }
+
+    public function requestUpgrade(): void
+    {
+        $this->requestPlanChange('UPGRADE');
+    }
+
+    public function requestDowngrade(): void
+    {
+        $this->requestPlanChange('DOWNGRADE');
+    }
+
+    private function requestPlanChange(string $changeType): void
+    {
+        $user = Auth::user();
+        abort_unless($user && $user->tenant_id && $this->canManage($user), 403);
+
+        $this->validate([
+            'selectedPlanId' => 'required|integer|exists:subscription_plans,id',
+            'transactionReference' => 'nullable|string|max:100',
+            'requestedEffectiveDate' => 'nullable|date',
+        ]);
+
+        $tenant = Tenant::query()->findOrFail($user->tenant_id);
+        $plan = SubscriptionPlan::query()->whereKey($this->selectedPlanId)->where('is_active', true)->firstOrFail();
+
+        try {
+            $service = app(SubscriptionService::class);
+            $payment = $changeType === 'UPGRADE'
+                ? $service->upgradeSubscription($tenant, $plan, 'CASH', $this->transactionReference ?: null, $this->requestedEffectiveDate ?: null)
+                : $service->downgradeSubscription($tenant, $plan, 'CASH', $this->transactionReference ?: null, $this->requestedEffectiveDate ?: null);
+
+            if ($payment === null) {
+                $this->feedbackMessage = null;
+                $this->errorMessage = 'This plan change cannot be requested from your current plan/status.';
+            } else {
+                $this->feedbackMessage = ucfirst(strtolower($changeType)).' request recorded as PENDING for verified CASH approval. Current entitlements remain unchanged.';
+                $this->errorMessage = null;
+                $this->transactionReference = '';
+            }
         } catch (\InvalidArgumentException $exception) {
             $this->feedbackMessage = null;
             $this->errorMessage = $exception->getMessage();
@@ -106,7 +157,8 @@ class SubscriptionPortal extends Component
         return view('livewire.subscription-portal', [
             'tenant' => $tenant,
             'plans' => SubscriptionPlan::query()->where('is_active', true)->orderBy('price_monthly')->get(),
-            'payments' => SubscriptionPayment::query()->where('tenant_id', $tenant->id)->latest()->take(20)->get(),
+            'payments' => SubscriptionPayment::query()->where('tenant_id', $tenant->id)->with(['plan', 'previousPlan', 'approvedBy'])->latest()->take(20)->get(),
+            'history' => SubscriptionHistory::query()->where('tenant_id', $tenant->id)->with(['payment', 'actor'])->latest('occurred_at')->take(50)->get(),
             'billingEnabled' => $service->billingEnabled(),
             'daysRemaining' => $tenant->subscription_expires_at
                 ? ($tenant->subscription_expires_at->isFuture() ? (int) now()->diffInDays($tenant->subscription_expires_at) : 0)

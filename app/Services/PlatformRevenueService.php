@@ -144,10 +144,22 @@ class PlatformRevenueService
             $monthStart = $start->copy()->addMonths($i);
             $monthEnd = $monthStart->copy()->addMonth();
 
+            // Cash revenue is recognised when physical cash was verified
+            // (approved_at), not when the row was created. Historical rows
+            // without approved_at fall back to created_at; no data is rewritten.
             $subscription = round((float) SubscriptionPayment::query()
                 ->where('status', 'APPROVED')
-                ->where('created_at', '>=', $monthStart)
-                ->where('created_at', '<', $monthEnd)
+                ->where(function ($query) use ($monthStart, $monthEnd): void {
+                    $query->where(function ($verified) use ($monthStart, $monthEnd): void {
+                        $verified->whereNotNull('approved_at')
+                            ->where('approved_at', '>=', $monthStart)
+                            ->where('approved_at', '<', $monthEnd);
+                    })->orWhere(function ($legacy) use ($monthStart, $monthEnd): void {
+                        $legacy->whereNull('approved_at')
+                            ->where('created_at', '>=', $monthStart)
+                            ->where('created_at', '<', $monthEnd);
+                    });
+                })
                 ->sum('amount'), 2);
 
             // Commission accrued in month: service wallet debits − credits,

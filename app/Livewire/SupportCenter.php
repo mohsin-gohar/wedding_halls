@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\SupportTicket;
+use App\Models\Tenant;
 use App\Models\TicketMessage;
 use App\Services\NotificationService;
 use Illuminate\Support\Facades\Auth;
@@ -153,6 +154,27 @@ class SupportCenter extends Component
             'priority' => ['required', 'in:'.implode(',', SupportTicket::PRIORITIES)],
             'body' => ['required', 'string', 'min:10', 'max:5000'],
         ]);
+
+        // Support level controls server-side priority access; it does not imply
+        // an invented guaranteed response time or other service commitment.
+        if (! $user->isSuperAdmin() && ! $user->isPlatformSupport()) {
+            $rank = ['LOW' => 0, 'MEDIUM' => 1, 'HIGH' => 2, 'URGENT' => 3];
+            if ($user->isCustomer()) {
+                $maxPriority = 'MEDIUM';
+            } else {
+                $tenant = $user->tenant_id
+                    ? Tenant::query()->with('subscriptionPlan')->find($user->tenant_id)
+                    : null;
+                $maxPriority = $tenant?->maxSupportPriority() ?? 'LOW';
+            }
+            $requestedPriority = strtoupper($this->priority);
+
+            if (($rank[$requestedPriority] ?? 0) > ($rank[$maxPriority] ?? 0)) {
+                $this->errorMessage = "Your support level permits up to {$maxPriority} priority; request a lower priority or review your plan.";
+
+                return;
+            }
+        }
 
         $ticket = DB::transaction(function () use ($user) {
             $ticket = SupportTicket::create([

@@ -2467,6 +2467,10 @@
                             <input type="number" wire:model="planMaxStaff" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                         </div>
                         <div>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Employees (-1 unlim)</label>
+                            <input type="number" wire:model="planMaxEmployees" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
+                        </div>
+                        <div>
                             <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Bookings/Mo (-1 unlim)</label>
                             <input type="number" wire:model="planMaxBookings" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                         </div>
@@ -2485,6 +2489,10 @@
                         <div>
                             <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Portfolio Items</label>
                             <input type="number" wire:model="planMaxPortfolioItems" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Max Hall Media (-1 unlim)</label>
+                            <input type="number" wire:model="planMaxHallMedia" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                         </div>
                     </div>
 
@@ -2507,6 +2515,10 @@
                         <label class="flex items-center gap-2 cursor-pointer font-mono text-[11px]">
                             <input type="checkbox" wire:model="planHasWhatsapp" class="accent-[#C6A15B] w-4 h-4">
                             <span>WhatsApp Bot</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer font-mono text-[11px]">
+                            <input type="checkbox" wire:model="planHasCustomDomain" class="accent-[#C6A15B] w-4 h-4">
+                            <span>Custom Domain</span>
                         </label>
                         <label class="flex items-center gap-2 cursor-pointer font-mono text-[11px]">
                             <input type="checkbox" wire:model="planHasAccounting" class="accent-[#C6A15B] w-4 h-4">

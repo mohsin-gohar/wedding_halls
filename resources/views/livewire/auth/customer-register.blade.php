@@ -87,6 +87,24 @@
                 @enderror
             </div>
 
+            <!-- Referral Code -->
+            <div>
+                <label for="register-referral" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">
+                    Referral Code (optional)
+                </label>
+                <input id="register-referral"
+                       name="referralCode"
+                       type="text"
+                       wire:model="referralCode"
+                       maxlength="32"
+                       autocomplete="off"
+                       placeholder="e.g. RG-XXXXXXXX"
+                       class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm w-full">
+                @error('referralCode')
+                    <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span>
+                @enderror
+            </div>
+
             <!-- Password & Confirmation -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
