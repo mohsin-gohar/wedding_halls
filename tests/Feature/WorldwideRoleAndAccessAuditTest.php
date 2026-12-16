@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorLocation;
@@ -210,7 +211,7 @@ class WorldwideRoleAndAccessAuditTest extends TestCase
         // Owner A's matrix permissions are tenant-agnostic at the string level,
         // but scopeTenantAndBranch binds tenant_id. Cross-tenant lookups must
         // bind tenantA's id, never tenantB's.
-        $query = $ownerA->scopeTenantAndBranch(\App\Models\Booking::query(), 'tenant_id');
+        $query = $ownerA->scopeTenantAndBranch(Booking::query(), 'tenant_id');
         $this->assertSame(
             (string) $tenantA->id,
             (string) $query->getQuery()->wheres[0]['value'],

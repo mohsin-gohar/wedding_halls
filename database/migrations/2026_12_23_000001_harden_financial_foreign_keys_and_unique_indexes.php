@@ -95,6 +95,14 @@ return new class extends Migration
 
     private function restrictFinancialForeignKeys(): void
     {
+        // Named foreign keys cannot be dropped/re-added in-place on SQLite, and
+        // the primary table migrations already declare these constraints. This
+        // hardening step is MySQL-specific (staging/production); skipping it on
+        // SQLite keeps portable in-memory test databases working.
+        if (Schema::getConnection()->getDriverName() !== 'mysql') {
+            return;
+        }
+
         $constraints = [
             ['expenses', 'tenant_id', 'tenants'],
             ['staff_payrolls', 'tenant_id', 'tenants'],
@@ -151,7 +159,8 @@ return new class extends Migration
         try {
             $driver = Schema::getConnection()->getDriverName();
             if ($driver !== 'mysql') {
-                return true;
+                return collect(Schema::getForeignKeys($table))
+                    ->contains(fn (array $foreignKey): bool => ($foreignKey['name'] ?? null) === $constraint);
             }
 
             $result = DB::select(

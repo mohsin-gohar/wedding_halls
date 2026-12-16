@@ -69,7 +69,17 @@ class DocumentAuthorizationTest extends TestCase
         $payroll = StaffPayroll::query()->first();
 
         if (! $payroll) {
-            $this->markTestSkipped('The database seeder does not create payroll records.');
+            $booking = Booking::query()->firstOrFail();
+            $employee = $this->tenantStaff($booking->tenant_id, 'ROLE_CHEF');
+            $payroll = StaffPayroll::create([
+                'tenant_id' => $booking->tenant_id,
+                'user_id' => $employee->id,
+                'month_year' => now()->format('Y-m'),
+                'basic_salary' => 30000,
+                'net_salary' => 30000,
+                'status' => 'PAID',
+                'payment_method' => 'CASH',
+            ]);
         }
 
         $manager = User::factory()->create([
@@ -148,7 +158,13 @@ class DocumentAuthorizationTest extends TestCase
             ->first();
 
         if (! $otherTenant) {
-            $this->markTestSkipped('A second tenant with independent payment fixtures is required.');
+            $otherTenant = Tenant::create([
+                'name' => 'Cross Tenant Document Test Venue',
+                'slug' => 'cross-tenant-doc-'.uniqid(),
+                'city' => 'Lahore',
+                'is_active' => true,
+                'verification_status' => 'APPROVED',
+            ]);
         }
 
         $manager = $this->tenantStaff($otherTenant->id, 'ROLE_MANAGER');

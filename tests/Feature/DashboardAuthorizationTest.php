@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Livewire\Dashboard;
 use App\Models\Booking;
 use App\Models\Expense;
+use App\Models\Hall;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -129,7 +131,38 @@ class DashboardAuthorizationTest extends TestCase
             ->first();
 
         if (! $foreignBooking) {
-            $this->markTestSkipped('A second tenant booking fixture is required.');
+            $foreignTenant = Tenant::create([
+                'name' => 'Foreign Expense Tenant',
+                'slug' => 'foreign-expense-'.uniqid(),
+                'city' => 'Karachi',
+                'is_active' => true,
+                'verification_status' => 'APPROVED',
+            ]);
+
+            $venue = Venue::create([
+                'tenant_id' => $foreignTenant->id,
+                'name' => 'Foreign Expense Complex',
+                'slug' => 'foreign-expense-venue-'.uniqid(),
+                'city' => 'Karachi',
+            ]);
+
+            $hall = Hall::create([
+                'tenant_id' => $foreignTenant->id,
+                'venue_id' => $venue->id,
+                'name' => 'Foreign Expense Hall',
+                'base_rent' => 100000,
+            ]);
+
+            $foreignBooking = Booking::create([
+                'tenant_id' => $foreignTenant->id,
+                'hall_id' => $hall->id,
+                'customer_name' => 'Foreign Expense Customer',
+                'customer_phone' => '03001234567',
+                'event_date' => now()->addDays(10)->format('Y-m-d'),
+                'slot_type' => 'EVENING',
+                'status' => 'CONFIRMED',
+                'grand_total' => 100000,
+            ]);
         }
 
         $accountant = User::factory()->create([

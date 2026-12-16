@@ -14,6 +14,7 @@ use App\Services\ReferralService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class ReferralAttributionTest extends TestCase
@@ -26,7 +27,7 @@ class ReferralAttributionTest extends TestCase
 
         // CustomerRegister assigns the spatie role during registration; roles
         // normally come from DatabaseSeeder, so create only what this test needs.
-        \Spatie\Permission\Models\Role::firstOrCreate(
+        Role::firstOrCreate(
             ['name' => 'ROLE_CUSTOMER', 'guard_name' => 'web']
         );
     }

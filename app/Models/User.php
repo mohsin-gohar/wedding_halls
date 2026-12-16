@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Support\PermissionMatrix;
-use App\Models\VendorLocation;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -139,10 +139,10 @@ class User extends Authenticatable
      * Scope a query to records belonging to this user's tenant and, when the
      * user is branch-scoped, to their assigned branch only.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder  $query
-     * @param  string  $tenantColumn Column name holding the tenant id (default 'tenant_id')
-     * @param  string|null $locationColumn Column name holding the branch id; when null,
-     *          branch scoping is skipped entirely.
+     * @param  Builder  $query
+     * @param  string  $tenantColumn  Column name holding the tenant id (default 'tenant_id')
+     * @param  string|null  $locationColumn  Column name holding the branch id; when null,
+     *                                       branch scoping is skipped entirely.
      */
     public function scopeTenantAndBranch($query, string $tenantColumn = 'tenant_id', ?string $locationColumn = null)
     {
@@ -176,7 +176,7 @@ class User extends Authenticatable
     public function isRoleFamily(string $canonicalRole): bool
     {
         foreach (PermissionMatrix::roleFamily($canonicalRole) as $role) {
-            if ($this->role === $role || $this->hasRole($role)) {
+            if ($this->role === $role || ($this->exists && $this->hasRole($role))) {
                 return true;
             }
         }
@@ -196,7 +196,7 @@ class User extends Authenticatable
 
     public function isFloorStaff(): bool
     {
-        return $this->role === 'ROLE_FLOOR_STAFF' || $this->hasRole('ROLE_FLOOR_STAFF');
+        return $this->role === 'ROLE_FLOOR_STAFF' || ($this->exists && $this->hasRole('ROLE_FLOOR_STAFF'));
     }
 
     /**
@@ -231,24 +231,24 @@ class User extends Authenticatable
 
     public function isCustomer(): bool
     {
-        return $this->role === 'ROLE_CUSTOMER' || $this->hasRole('ROLE_CUSTOMER');
+        return $this->role === 'ROLE_CUSTOMER' || ($this->exists && $this->hasRole('ROLE_CUSTOMER'));
     }
 
     // ── Enterprise platform roles ──────────────────────────────────
 
     public function isPlatformSupport(): bool
     {
-        return $this->role === 'ROLE_PLATFORM_SUPPORT' || $this->hasRole('ROLE_PLATFORM_SUPPORT');
+        return $this->role === 'ROLE_PLATFORM_SUPPORT' || ($this->exists && $this->hasRole('ROLE_PLATFORM_SUPPORT'));
     }
 
     public function isPlatformFinance(): bool
     {
-        return $this->role === 'ROLE_PLATFORM_FINANCE' || $this->hasRole('ROLE_PLATFORM_FINANCE');
+        return $this->role === 'ROLE_PLATFORM_FINANCE' || ($this->exists && $this->hasRole('ROLE_PLATFORM_FINANCE'));
     }
 
     public function isContentModerator(): bool
     {
-        return $this->role === 'ROLE_CONTENT_MODERATOR' || $this->hasRole('ROLE_CONTENT_MODERATOR');
+        return $this->role === 'ROLE_CONTENT_MODERATOR' || ($this->exists && $this->hasRole('ROLE_CONTENT_MODERATOR'));
     }
 
     /** Platform operations staff (support / finance / moderation). */
@@ -261,7 +261,7 @@ class User extends Authenticatable
 
     public function isPhotographer(): bool
     {
-        return $this->role === 'ROLE_PHOTOGRAPHER' || $this->hasRole('ROLE_PHOTOGRAPHER');
+        return $this->role === 'ROLE_PHOTOGRAPHER' || ($this->exists && $this->hasRole('ROLE_PHOTOGRAPHER'));
     }
 
     public function isBookingManager(): bool
@@ -273,17 +273,17 @@ class User extends Authenticatable
 
     public function isStaffMember(): bool
     {
-        return $this->role === 'ROLE_STAFF_MEMBER' || $this->hasRole('ROLE_STAFF_MEMBER');
+        return $this->role === 'ROLE_STAFF_MEMBER' || ($this->exists && $this->hasRole('ROLE_STAFF_MEMBER'));
     }
 
     public function isInventoryManager(): bool
     {
-        return $this->role === 'ROLE_INVENTORY_MANAGER' || $this->hasRole('ROLE_INVENTORY_MANAGER');
+        return $this->role === 'ROLE_INVENTORY_MANAGER' || ($this->exists && $this->hasRole('ROLE_INVENTORY_MANAGER'));
     }
 
     public function isHrManager(): bool
     {
-        return $this->role === 'ROLE_HR_MANAGER' || $this->hasRole('ROLE_HR_MANAGER');
+        return $this->role === 'ROLE_HR_MANAGER' || ($this->exists && $this->hasRole('ROLE_HR_MANAGER'));
     }
 
     /**

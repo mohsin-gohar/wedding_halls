@@ -54,6 +54,9 @@
             "@php artisan config:clear --ansi",
             "@php artisan test"
         ],
+        "test:sqlite": [
+            "@php vendor/bin/phpunit -c phpunit.sqlite.xml"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

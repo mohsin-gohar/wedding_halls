@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Booking;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorLocation;
@@ -73,7 +74,7 @@ class BranchAccessAndStaffRestrictionsTest extends TestCase
         $staffB = $this->staffUser($tenant, $branchB, 'ROLE_FRONT_DESK');
 
         // Staff A is scoped to branch A: scopeTenantAndBranch confines queries to branch A.
-        $queryA = $staffA->scopeTenantAndBranch(\App\Models\Booking::query(), 'tenant_id', 'vendor_location_id');
+        $queryA = $staffA->scopeTenantAndBranch(Booking::query(), 'tenant_id', 'vendor_location_id');
         $this->assertTrue(
             $queryA->getQuery()->wheres[0]['value'] === $tenant->id,
             'tenant_id must be bound'
@@ -84,7 +85,7 @@ class BranchAccessAndStaffRestrictionsTest extends TestCase
         );
 
         // Staff B is scoped to branch B: must NOT see branch A's id.
-        $queryB = $staffB->scopeTenantAndBranch(\App\Models\Booking::query(), 'tenant_id', 'vendor_location_id');
+        $queryB = $staffB->scopeTenantAndBranch(Booking::query(), 'tenant_id', 'vendor_location_id');
         $this->assertSame(
             (string) $branchB->id,
             (string) $queryB->getQuery()->wheres[1]['value']

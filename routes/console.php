@@ -12,3 +12,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command(CheckSubscriptionExpiry::class)->daily();
 Schedule::command(ExpireBookingHolds::class)->hourly();
+Schedule::command('backup:database --encrypt')->dailyAt('02:00')->onOneServer();

@@ -46,15 +46,10 @@ return new class extends Migration
                 ->having('aggregate', '>', 1)
                 ->count();
 
-            if ($duplicates === 0) {
-                $indexes = collect(DB::select('SHOW INDEX FROM commission_collections'))
-                    ->pluck('Key_name')->unique()->all();
-
-                if (! in_array('commission_collections_tenant_reference_unique', $indexes, true)) {
-                    Schema::table('commission_collections', function (Blueprint $table): void {
-                        $table->unique(['tenant_id', 'transaction_reference'], 'commission_collections_tenant_reference_unique');
-                    });
-                }
+            if ($duplicates === 0 && ! Schema::hasIndex('commission_collections', 'commission_collections_tenant_reference_unique')) {
+                Schema::table('commission_collections', function (Blueprint $table): void {
+                    $table->unique(['tenant_id', 'transaction_reference'], 'commission_collections_tenant_reference_unique');
+                });
             }
         }
     }

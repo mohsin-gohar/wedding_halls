@@ -454,6 +454,9 @@
     <livewire:public-chat-widget />
     @endunless
 
+    <!-- Global luxury alerts/toasts + Livewire 'luxury-alert' event listener -->
+    <x-luxury-alert-dialog />
+
     @livewireScripts
     <script>
         // WebMCP is progressive enhancement: browsers without the experimental

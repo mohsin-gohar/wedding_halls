@@ -99,12 +99,32 @@ class ChatTenantIsolationSecurityTest extends TestCase
     {
         $pending = Tenant::where('verification_status', 'PENDING')->first();
         if (! $pending) {
-            $this->markTestSkipped('No pending tenant in seed data.');
+            $pending = Tenant::create([
+                'name' => 'Pending Verification Venue',
+                'slug' => 'pending-verification-'.uniqid(),
+                'city' => 'Karachi',
+                'is_active' => true,
+                'verification_status' => 'PENDING',
+            ]);
         }
 
         $hall = Hall::where('tenant_id', $pending->id)->where('is_active', true)->first();
         if (! $hall || ! $hall->slug) {
-            $this->markTestSkipped('No active hall on pending tenant.');
+            $venue = Venue::firstOrCreate(
+                ['tenant_id' => $pending->id, 'slug' => 'pending-venue-'.$pending->id],
+                ['name' => 'Pending Verification Complex', 'city' => 'Karachi', 'is_active' => true]
+            );
+
+            $hall = Hall::create([
+                'tenant_id' => $pending->id,
+                'venue_id' => $venue->id,
+                'name' => 'Pending Verification Hall',
+                'slug' => 'pending-hall-'.uniqid(),
+                'min_capacity' => 100,
+                'max_capacity' => 400,
+                'base_rent' => 90000,
+                'is_active' => true,
+            ]);
         }
 
         $this->get(route('hall.chat', $hall->slug))->assertNotFound();

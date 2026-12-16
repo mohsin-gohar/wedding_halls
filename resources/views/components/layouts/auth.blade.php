@@ -97,6 +97,9 @@
         </div>
     </main>
 
+    <!-- Global luxury alerts/toasts + Livewire 'luxury-alert' event listener -->
+    <x-luxury-alert-dialog />
+
     @livewireScripts
 </body>
 </html>

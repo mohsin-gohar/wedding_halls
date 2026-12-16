@@ -4,7 +4,6 @@ namespace Tests\Unit;
 
 use App\Models\Tenant;
 use App\Support\TenantBrand;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -14,8 +13,6 @@ use Tests\TestCase;
  */
 class TenantBrandTest extends TestCase
 {
-    use RefreshDatabase;
-
     public function test_invalid_stored_brand_colors_fall_back_to_safe_defaults(): void
     {
         $tenant = new Tenant([

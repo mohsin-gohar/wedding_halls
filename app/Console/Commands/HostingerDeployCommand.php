@@ -13,13 +13,10 @@ class HostingerDeployCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'hostinger:setup';
+    protected $signature = 'hostinger:setup
+                            {--dry-run : Perform a preflight safety check without executing migrations or file changes}
+                            {--skip-migrate : Skip database migrations during setup}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Automate production deployment checks, storage symlinking, database migrations, and caching for Hostinger hosting';
 
     /**
@@ -31,60 +28,76 @@ class HostingerDeployCommand extends Command
         $this->info('   Riwaj Grand — Hostinger Production Setup & Optimizer ');
         $this->info('====================================================');
 
-        // 1. Remove Vite dev hot file
+        $isDryRun = (bool) $this->option('dry-run');
+        if ($isDryRun) {
+            $this->warn('PREFLIGHT DRY-RUN MODE: Validating setup requirements without executing changes.');
+        }
+
+        // 1. Check Vite dev hot file
         if (File::exists(public_path('hot'))) {
-            File::delete(public_path('hot'));
-            $this->line('<info>✅</info> Removed dev hot file (public/hot)');
+            if (! $isDryRun) {
+                File::delete(public_path('hot'));
+            }
+            $this->line('<info>✅</info> '.($isDryRun ? 'Found dev hot file (will remove)' : 'Removed dev hot file (public/hot)'));
         }
 
         // 2. Storage symlink
         $storageTarget = storage_path('app/public');
         $publicLink = public_path('storage');
 
-        if (! File::exists($storageTarget)) {
+        if (! File::exists($storageTarget) && ! $isDryRun) {
             File::makeDirectory($storageTarget, 0755, true);
         }
 
         if (! file_exists($publicLink)) {
-            // Artisan::call() returns an exit code instead of throwing, so a
-            // failed symlink must be detected explicitly. Reporting success
-            // with a broken public/storage link is a silent production outage.
-            $exit = Artisan::call('storage:link');
+            if ($isDryRun) {
+                $this->line('<info>ℹ️</info> Public storage symlink needs creation: '.$publicLink);
+            } else {
+                $exit = Artisan::call('storage:link');
+                if ($exit !== 0 || ! file_exists($publicLink)) {
+                    $this->error('Public storage symlink creation failed: '.trim(Artisan::output()));
 
-            if ($exit !== 0 || ! file_exists($publicLink)) {
-                $this->error('Public storage symlink creation failed: '.trim(Artisan::output()));
-
-                return self::FAILURE;
+                    return self::FAILURE;
+                }
+                $this->line('Public storage symlink created: '.$publicLink);
             }
-
-            $this->line('Public storage symlink created: '.$publicLink);
         } else {
-            $this->line('Public storage symlink already exists');
+            $this->line('<info>✅</info> Public storage symlink already exists');
         }
 
         // 3. Database Migration
-        $this->info('Running database migrations...');
-        try {
-            Artisan::call('migrate', ['--force' => true]);
-            $this->line(trim(Artisan::output()));
-            $this->line('<info>✅</info> Database migrations executed successfully');
-        } catch (\Throwable $e) {
-            $this->error('Database migration failed: '.$e->getMessage());
+        if ($this->option('skip-migrate')) {
+            $this->line('<info>ℹ️</info> Skipping database migrations (--skip-migrate active)');
+        } elseif ($isDryRun) {
+            $this->line('<info>ℹ️</info> Would run: php artisan migrate --force');
+        } else {
+            $this->info('Running database migrations...');
+            try {
+                Artisan::call('migrate', ['--force' => true]);
+                $this->line(trim(Artisan::output()));
+                $this->line('<info>✅</info> Database migrations executed successfully');
+            } catch (\Throwable $e) {
+                $this->error('Database migration failed: '.$e->getMessage());
 
-            return self::FAILURE;
+                return self::FAILURE;
+            }
         }
 
         // 4. Seeding is intentionally not available. Demo seeders create
         //    known credentials and must never run against production data.
 
         // 5. Caching for peak performance on Hostinger LiteSpeed/Apache
-        $this->info('Optimizing caches for production...');
-        Artisan::call('optimize:clear');
-        Artisan::call('config:cache');
-        Artisan::call('route:cache');
-        Artisan::call('view:cache');
-        Artisan::call('event:cache');
-        $this->line('<info>✅</info> Config, routes, views, and events cached');
+        if ($isDryRun) {
+            $this->line('<info>ℹ️</info> Would optimize config, route, view, and event caches');
+        } else {
+            $this->info('Optimizing caches for production...');
+            Artisan::call('optimize:clear');
+            Artisan::call('config:cache');
+            Artisan::call('route:cache');
+            Artisan::call('view:cache');
+            Artisan::call('event:cache');
+            $this->line('<info>✅</info> Config, routes, views, and events cached');
+        }
 
         // 6. Check Storage and Cache Permissions
         $writableDirs = [
