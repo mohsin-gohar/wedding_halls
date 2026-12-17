@@ -1,4 +1,4 @@
-<div class="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6 font-sans">
+﻿<div class="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6 font-sans">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E5E4] dark:border-white/10">
         <div>
             <span class="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8F7239] dark:text-[#C6A15B]">{{ $tenant->vendorCategory?->name ?? 'Vendor' }} Operations</span>
@@ -44,8 +44,8 @@
                             @forelse($bookings as $booking)
                                 <tr class="hover:bg-[#F8F5EF] dark:hover:bg-white/5">
                                     <td class="p-3 font-mono">{{ $booking->booking_reference }}</td>
-                                    <td class="p-3">{{ $booking->customer?->name ?? '—' }}</td>
-                                    <td class="p-3 whitespace-nowrap">{{ $booking->event_date?->format('d M Y') ?? '—' }}</td>
+                                    <td class="p-3">{{ $booking->customer?->name ?? 'â€”' }}</td>
+                                    <td class="p-3 whitespace-nowrap">{{ $booking->event_date?->format('d M Y') ?? 'â€”' }}</td>
                                     <td class="p-3">
                                         @if($booking->workflow_stage)
                                             <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B]">{{ $workflow['stage_labels'][$booking->workflow_stage] ?? $booking->workflow_stage }}</span>
@@ -53,7 +53,7 @@
                                             <span class="text-stone-400 text-[10px]">{{ $workflow['stage_labels'][$workflow['stages'][0]] ?? 'Not started' }}</span>
                                         @endif
                                     </td>
-                                    <td class="p-3">{{ $booking->assignedStaff?->name ?? '—' }}</td>
+                                    <td class="p-3">{{ $booking->assignedStaff?->name ?? 'â€”' }}</td>
                                     <td class="p-3 text-right">
                                         <button type="button" wire:click="openBooking('{{ $booking->id }}')" class="tbtn tbtn-dark text-[10px]">Manage</button>
                                     </td>
@@ -76,13 +76,13 @@
                     <div class="space-y-1 text-xs">
                         <p class="font-bold text-[#171513] dark:text-white">{{ $selected->booking_reference }}</p>
                         <p class="text-stone-500">{{ $selected->event_name }}</p>
-                        <p class="text-stone-500">Client: {{ $selected->customer?->name ?? '—' }}</p>
+                        <p class="text-stone-500">Client: {{ $selected->customer?->name ?? 'â€”' }}</p>
                     </div>
 
                     <div>
                         <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Workflow stage</label>
                         <select wire:model="stageInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
-                            <option value="">Select stage…</option>
+                            <option value="">Select stageâ€¦</option>
                             @foreach($workflow['stages'] as $stage)
                                 <option value="{{ $stage }}">{{ $workflow['stage_labels'][$stage] ?? $stage }}</option>
                             @endforeach
@@ -106,6 +106,116 @@
                         <input type="datetime-local" wire:model="scheduledInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
                         <button type="button" wire:click="updateSchedule" class="mt-2 tbtn tbtn-dark text-[10px]">Save Schedule</button>
                     </div>
+
+                    @if(! empty($recordTypes))
+                        <div class="border-t border-[#E7E5E4] dark:border-white/10 pt-4 space-y-3">
+                            <div>
+                                <h3 class="font-mono text-[10px] uppercase tracking-wider text-stone-500">Category Records</h3>
+                                <p class="text-[10px] text-stone-400 mt-1">Real operational records for this category (dispatch, inspections, fittings, proofs, check-ins, etc.).</p>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Record type</label>
+                                <select wire:model.live="recordTypeInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                                    <option value="">Select record type…</option>
+                                    @foreach($recordTypes as $rt)
+                                        <option value="{{ $rt['type'] }}">{{ $rt['label'] }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            <div class="space-y-2">
+                                <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Title</label>
+                                <input type="text" wire:model="recordTitleInput" placeholder="e.g. Vehicle #12 dispatch / Room 204 / Proof v2" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Status</label>
+                                    <select wire:model="recordStatusInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                                        <option value="open">Open</option>
+                                        <option value="in_progress">In progress</option>
+                                        <option value="done">Done</option>
+                                        <option value="cancelled">Cancelled</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Scheduled</label>
+                                    <input type="datetime-local" wire:model="recordScheduledInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                                </div>
+                            </div>
+
+                            <div>
+                                <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Assigned staff</label>
+                                <select wire:model="recordAssigneeInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                                    <option value="">Unassigned</option>
+                                    @foreach($staff as $member)
+                                        <option value="{{ $member->id }}">{{ $member->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+
+                            @php
+                                $selectedType = collect($recordTypes)->firstWhere('type', $recordTypeInput);
+                            @endphp
+                            @if($selectedType && ! empty($selectedType['fields']))
+                                <div class="grid grid-cols-1 gap-2">
+                                    @foreach($selectedType['fields'] as $field)
+                                        <div>
+                                            <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">{{ str($field)->replace('_', ' ')->title() }}</label>
+                                            <input type="text" wire:model="recordMetaInput.{{ $field }}" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
+                                        </div>
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            <div>
+                                <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Notes</label>
+                                <textarea wire:model="recordNotesInput" rows="2" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2"></textarea>
+                            </div>
+
+                            <button type="button" wire:click="addRecord" class="btn-gold !h-8 !px-4 text-[10px] font-bold font-mono">Add Record</button>
+                        </div>
+
+                        <div class="border-t border-[#E7E5E4] dark:border-white/10 pt-4 space-y-2">
+                            <h3 class="font-mono text-[10px] uppercase tracking-wider text-stone-500">Saved Records ({{ $records->count() }})</h3>
+                            @forelse($records as $record)
+                                <div class="border border-[#E7E5E4] dark:border-white/10 p-3 space-y-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div>
+                                            <p class="text-xs font-semibold text-[#171513] dark:text-white">{{ $record->title }}</p>
+                                            <p class="text-[10px] text-stone-500 font-mono">{{ $record->record_type }} · {{ $record->status }}</p>
+                                        </div>
+                                        <select wire:change="updateRecordStatus({{ $record->id }}, $event.target.value)" class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-[10px] px-2 py-1">
+                                            @foreach(['open','in_progress','done','cancelled'] as $s)
+                                                <option value="{{ $s }}" @selected($record->status === $s)>{{ $s }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    @if($record->scheduled_at)
+                                        <p class="text-[10px] text-stone-500">Scheduled: {{ $record->scheduled_at->format('d M Y H:i') }}</p>
+                                    @endif
+                                    @if($record->assignee)
+                                        <p class="text-[10px] text-stone-500">Assigned: {{ $record->assignee->name }}</p>
+                                    @endif
+                                    @if(! empty($record->meta))
+                                        <div class="text-[10px] text-stone-500 space-y-0.5">
+                                            @foreach($record->meta as $k => $v)
+                                                @if($v !== null && $v !== '')
+                                                    <div><span class="font-mono">{{ str($k)->replace('_',' ') }}:</span> {{ $v }}</div>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    @if($record->notes)
+                                        <p class="text-[10px] text-stone-500">Notes: {{ $record->notes }}</p>
+                                    @endif
+                                </div>
+                            @empty
+                                <p class="text-[10px] text-stone-400">No records yet for this booking.</p>
+                            @endforelse
+                        </div>
+                    @endif
                 @endif
             </div>
         </div>

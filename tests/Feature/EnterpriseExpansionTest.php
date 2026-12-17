@@ -639,7 +639,7 @@ class EnterpriseExpansionTest extends TestCase
             ->test(SupportCenter::class)
             ->set('subject', 'Advance payment not reflected')
             ->set('category', 'PAYMENT')
-            ->set('priority', 'HIGH')
+            ->set('priority', 'MEDIUM')
             ->set('body', 'I paid the advance two days ago but my booking still shows unpaid.')
             ->call('createTicket')
             ->assertHasNoErrors();

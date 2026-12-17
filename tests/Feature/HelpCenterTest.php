@@ -3,12 +3,15 @@
 namespace Tests\Feature;
 
 use App\Livewire\HelpCenter;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 class HelpCenterTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_help_center_is_public_searchable_and_links_only_to_real_routes(): void
     {
         $this->get(route('help'))->assertOk();

@@ -15,6 +15,17 @@ class CommissionRateServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // This suite exercises the stored-rate precedence ladder itself, which
+        // only applies while platform billing is on. The permanent billing-off
+        // behaviour (every rate resolves to 0) is pinned separately by
+        // FreeLaunchNoCommissionPolicyTest.
+        config(['platform.billing_enabled' => true]);
+    }
+
     private function tenant(array $attributes = []): Tenant
     {
         return Tenant::create(array_merge([

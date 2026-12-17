@@ -122,6 +122,11 @@ class ServiceBooking extends Model
         return $this->belongsTo(User::class, 'assigned_user_id')->withTrashed();
     }
 
+    public function operationRecords(): HasMany
+    {
+        return $this->hasMany(ServiceBookingOperationRecord::class, 'service_booking_id');
+    }
+
     public function isCancellable(): bool
     {
         return in_array($this->status, ['PENDING_VENDOR', 'QUOTE_SENT', 'ACCEPTED', 'CONFIRMED'], true);

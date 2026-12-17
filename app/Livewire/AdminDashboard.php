@@ -22,6 +22,7 @@ use App\Services\NotificationService;
 use App\Services\PlatformAnalyticsService;
 use App\Services\PlatformRevenueService;
 use App\Services\SubscriptionLifecycleService;
+use App\Services\SubscriptionProrationService;
 use App\Services\SubscriptionService;
 use App\Support\PlatformMetrics;
 use Carbon\Carbon;
@@ -1054,18 +1055,7 @@ class AdminDashboard extends Component
                 ->findOrFail($paymentId);
 
             // Concurrent or repeated approval replays cannot extend a period
-            // or create another plan change; already-approved is idempotent.
-            if ($payment->status === 'APPROVED') {
-                $tenant = Tenant::whereKey($payment->tenant_id)->lockForUpdate()->firstOrFail();
-
-                return [
-                    'tenant_id' => (string) $tenant->id,
-                    'name' => $tenant->name,
-                    'expiry' => $tenant->subscription_expires_at ?? Carbon::now(),
-                    'duplicate' => true,
-                ];
-            }
-
+            // or create another plan change; already-approved/rejected is final.
             if ($payment->status !== 'PENDING') {
                 return ['error' => 'This subscription payment has already been processed.'];
             }
@@ -1087,6 +1077,22 @@ class AdminDashboard extends Component
             $fromPlanName = $tenant->subscription_plan;
             $fromBillingCycle = $tenant->billing_cycle;
             $fromStatus = $tenant->subscription_status;
+
+            // Opt-in proration only. Disabled by default: no credit is computed
+            // or persisted, so the legacy approval money math is untouched.
+            $proration = app(SubscriptionProrationService::class);
+            if ($proration->isEnabled()) {
+                $proration->creditForChange(
+                    $fromPlan,
+                    $fromBillingCycle,
+                    $tenant->subscription_starts_at?->copy(),
+                    $previousExpiresAt,
+                    $currentExpiry,
+                    $newExpiry,
+                    (string) $payment->id,
+                    (string) $tenant->id
+                );
+            }
 
             $tenant->update([
                 'subscription_plan_id' => $payment->subscription_plan_id,

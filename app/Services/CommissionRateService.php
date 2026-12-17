@@ -12,6 +12,11 @@ use App\Models\Tenant;
  * Stored fractional rates (0.05 = 5%) are also accepted. Results are
  * returned as fractional rates clamped to [0.0, 0.95].
  *
+ * FREE-LAUNCH POLICY: while `platform.billing_enabled` is false the
+ * platform charges nothing, so this service resolves to 0.0000 regardless
+ * of any stored tenant/plan/category/global rate. Stored rates are only
+ * ever consulted once the owner explicitly turns billing on.
+ *
  * Precedence (most specific wins; nothing is hardcoded in controllers/UI):
  *   1. Individual tenant/business explicitly configured rate
  *      (tenants.commission_rate with commission_rate_override = true).
@@ -31,6 +36,14 @@ class CommissionRateService
 {
     public function forTenant(Tenant $tenant, ?string $categorySlug = null, ?string $bookingType = null): float
     {
+        // Free-launch policy: billing disabled => the platform charges no
+        // commission at all, so the resolved rate is always zero. Stored
+        // tenant/plan/category/global rates are only consulted once the
+        // owner explicitly enables platform billing.
+        if (! (bool) config('platform.billing_enabled', false)) {
+            return 0.0;
+        }
+
         // 1. Individual tenant / business explicitly configured agreement.
         $tenantRate = $this->normalize($tenant->commission_rate ?? null);
         if ($tenant->commission_rate_override && $tenantRate !== null) {

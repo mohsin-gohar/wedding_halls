@@ -326,7 +326,7 @@ class InteractiveActionSmokeTest extends TestCase
         $component = Livewire::actingAs($customer)->test(SupportCenter::class)
             ->set('subject', 'Smoke test ticket')
             ->set('category', 'BOOKING')
-            ->set('priority', 'HIGH')
+            ->set('priority', 'MEDIUM')
             ->set('body', 'This ticket is created by the interactive action smoke test.')
             ->call('createTicket')
             ->assertHasNoErrors();

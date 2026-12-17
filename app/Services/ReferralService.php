@@ -174,9 +174,21 @@ class ReferralService
                 'rejection_reason' => null,
             ]);
 
+            // Reward issuance is gated behind an owner-enabled policy. While
+            // disabled this is a no-op and the log text stays identical to the
+            // attribution-only behaviour that preceded the feature.
+            $reward = (bool) config('referral.rewards_enabled', false)
+                ? app(ReferralRewardService::class)->issueForConversion($conversion->fresh(), $adminUserId)
+                : null;
+
+            $message = "Referral conversion [{$conversion->id}] marked qualified by admin [{$adminUserId}]";
+            $message .= $reward
+                ? "; reward [{$reward->id}] issued."
+                : ((bool) config('referral.rewards_enabled', false) ? '; no reward issued.' : '; no reward policy is applied.');
+
             AuditLog::log(
                 'REFERRAL_CONVERSION_QUALIFIED',
-                "Referral conversion [{$conversion->id}] marked qualified by admin [{$adminUserId}]; no reward policy is applied.",
+                $message,
                 $conversion->referred_tenant_id,
                 'ReferralConversion',
                 (string) $conversion->id

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\ServiceBooking;
+use App\Models\ServiceBookingOperationRecord;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\CategoryWorkflowService;
@@ -32,6 +33,21 @@ class VendorCategoryOperations extends Component
 
     public ?string $errorMessage = null;
 
+    public string $recordTypeInput = '';
+
+    public string $recordTitleInput = '';
+
+    public string $recordStatusInput = 'open';
+
+    public string $recordScheduledInput = '';
+
+    public string $recordAssigneeInput = '';
+
+    public string $recordNotesInput = '';
+
+    /** @var array<string, string> */
+    public array $recordMetaInput = [];
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -51,6 +67,7 @@ class VendorCategoryOperations extends Component
         $this->scheduledInput = $booking->scheduled_at?->format('Y-m-d\TH:i') ?? '';
         $this->feedbackMessage = null;
         $this->errorMessage = null;
+        $this->resetRecordForm();
     }
 
     public function updateStage(): void
@@ -75,6 +92,58 @@ class VendorCategoryOperations extends Component
             $service->schedule($booking, $this->scheduledInput ?: null, $actor);
             $this->feedbackMessage = 'Schedule updated.';
         });
+    }
+
+    public function addRecord(): void
+    {
+        $this->run(function (CategoryWorkflowService $service, ServiceBooking $booking, User $actor): void {
+            $service->addRecord($booking, [
+                'record_type' => $this->recordTypeInput,
+                'title' => $this->recordTitleInput,
+                'status' => $this->recordStatusInput,
+                'scheduled_at' => $this->recordScheduledInput ?: null,
+                'assigned_user_id' => $this->recordAssigneeInput !== '' ? (int) $this->recordAssigneeInput : null,
+                'meta' => $this->recordMetaInput,
+                'notes' => $this->recordNotesInput,
+            ], $actor);
+            $this->feedbackMessage = 'Operational record added.';
+            $this->resetRecordForm();
+        });
+    }
+
+    public function updateRecordStatus(int $recordId, string $status): void
+    {
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
+
+        if (! $this->selectedBookingId) {
+            $this->errorMessage = 'Select a booking first.';
+
+            return;
+        }
+
+        $record = ServiceBookingOperationRecord::query()
+            ->where('tenant_id', Auth::user()->tenant_id)
+            ->where('service_booking_id', $this->selectedBookingId)
+            ->findOrFail($recordId);
+
+        try {
+            app(CategoryWorkflowService::class)->updateRecord($record, ['status' => $status], Auth::user());
+            $this->feedbackMessage = 'Record status updated.';
+        } catch (\InvalidArgumentException $exception) {
+            $this->errorMessage = $exception->getMessage();
+        }
+    }
+
+    private function resetRecordForm(): void
+    {
+        $this->recordTypeInput = '';
+        $this->recordTitleInput = '';
+        $this->recordStatusInput = 'open';
+        $this->recordScheduledInput = '';
+        $this->recordAssigneeInput = '';
+        $this->recordNotesInput = '';
+        $this->recordMetaInput = [];
     }
 
     private function run(callable $action): void
@@ -129,12 +198,25 @@ class VendorCategoryOperations extends Component
             ? $bookings->firstWhere('id', $this->selectedBookingId)
             : null;
 
+        $recordTypes = CategoryWorkflows::recordTypes($tenant->vendorCategory?->slug);
+
+        $records = $selected
+            ? ServiceBookingOperationRecord::query()
+                ->where('tenant_id', $tenant->id)
+                ->where('service_booking_id', $selected->id)
+                ->with('assignee:id,name')
+                ->latest()
+                ->get()
+            : collect();
+
         return view('livewire.vendor-category-operations', [
             'tenant' => $tenant,
             'workflow' => $workflow,
             'bookings' => $bookings,
             'staff' => $staff,
             'selected' => $selected,
+            'recordTypes' => $recordTypes,
+            'records' => $records,
         ]);
     }
 }

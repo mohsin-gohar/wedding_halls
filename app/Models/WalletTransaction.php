@@ -24,7 +24,13 @@ class WalletTransaction extends Model
 
     public const TYPES = ['CREDIT', 'DEBIT'];
 
-    public const SOURCES = ['BOOKING_PAYMENT', 'COMMISSION', 'PAYOUT', 'REFUND', 'ADJUSTMENT', 'SUBSCRIPTION'];
+    public const SOURCES = [
+        'BOOKING_PAYMENT', 'COMMISSION', 'PAYOUT', 'REFUND', 'ADJUSTMENT', 'SUBSCRIPTION',
+        // Config-gated commission withholding (disabled by default).
+        'COMMISSION_WITHHOLDING', 'COMMISSION_WITHHOLDING_RELEASE',
+        // Config-gated referral rewards (disabled by default).
+        'REFERRAL_REWARD',
+    ];
 
     public function tenant(): BelongsTo
     {

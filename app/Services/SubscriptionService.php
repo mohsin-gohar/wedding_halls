@@ -288,6 +288,22 @@ class SubscriptionService
         $fromStatus = $tenant->subscription_status;
         $previousExpiresAt = $tenant->subscription_expires_at?->copy();
 
+        // Opt-in proration only. When disabled (the shipped default) this is a
+        // no-op: no credit is computed, persisted or applied to the renewal.
+        $proration = app(SubscriptionProrationService::class);
+        if ($proration->isEnabled()) {
+            $proration->creditForChange(
+                $fromPlan,
+                $fromBillingCycle,
+                $tenant->subscription_starts_at?->copy(),
+                $previousExpiresAt,
+                $baseDate,
+                $newExpiresAt,
+                $payment?->id ? (string) $payment->id : null,
+                (string) $tenant->id
+            );
+        }
+
         $tenant->update([
             'subscription_plan_id' => $plan->id,
             'subscription_plan' => $plan->name,

@@ -437,7 +437,7 @@ class ServiceBookingService
 
         $existing = ServiceBooking::query()
             ->where('tenant_id', $tenant->id)
-            ->where('event_date', $eventDate)
+            ->whereDate('event_date', $eventDate)
             ->whereIn('status', ['PENDING_VENDOR', 'QUOTE_SENT', 'ACCEPTED', 'CONFIRMED', 'IN_PROGRESS'])
             ->whereNotNull('start_time')
             ->get(['id', 'booking_reference', 'start_time', 'hours']);
@@ -952,7 +952,12 @@ class ServiceBookingService
     public function calculateFinancials(float $quotedAmount, ?float $discountAmount = 0.0, ?Tenant $tenant = null): array
     {
         $subtotal = max(0.0, $quotedAmount - (float) ($discountAmount ?? 0.0));
-        $rate = $tenant ? $this->commissionRateFor($tenant) : (float) PlatformSetting::get('marketplace.commission.default_rate', 0.05);
+        // Free-launch policy: no commission while platform billing is off
+        // (the tenant path already resolves to 0 via CommissionRateService;
+        // this guard also covers the no-tenant default-rate fallback).
+        $rate = (bool) config('platform.billing_enabled', false)
+            ? ($tenant ? $this->commissionRateFor($tenant) : (float) PlatformSetting::get('marketplace.commission.default_rate', 0.05))
+            : 0.0;
         $commission = round($subtotal * $rate, 2);
         $net = round($subtotal - $commission, 2);
         $advancePercent = $this->resolveAdvancePercent();
@@ -1090,15 +1095,29 @@ class ServiceBookingService
                 );
             }
 
+            // Config-gated commission withholding. With the flag off this is a
+            // no-op and the full amount is paid exactly as before. When enabled,
+            // the held portion is debited into the existing wallet ledger and
+            // only the remainder is paid out to the vendor.
+            $withheld = 0.0;
+            $withholding = app(CommissionWithholdingService::class);
+            if ($withholding->isEnabled()) {
+                $withheld = $withholding->withholdForPayout($locked, $processorUserId);
+            }
+
+            $payable = round(max(0.0, $amount - $withheld), 2);
+
             // Debit first: a failed debit must never leave a payout marked PAID.
-            $this->debitWallet(
-                $locked->tenant_id,
-                (int) $wallet->id,
-                $amount,
-                'PAYOUT',
-                $locked->id,
-                'Vendor payout processed via wallet settlement.'
-            );
+            if ($payable > 0) {
+                $this->debitWallet(
+                    $locked->tenant_id,
+                    (int) $wallet->id,
+                    $payable,
+                    'PAYOUT',
+                    $locked->id,
+                    'Vendor payout processed via wallet settlement.'
+                );
+            }
 
             $locked->update([
                 'status' => 'PAID',

@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // 1. Enhanced subscription plans table for Jashn Planner enterprise tiers
+        // 1. Enhanced subscription plans table for Riwaj Grand enterprise tiers
         if (! Schema::hasTable('subscription_plans')) {
             Schema::create('subscription_plans', function (Blueprint $table) {
                 $table->id();

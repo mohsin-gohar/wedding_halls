@@ -168,4 +168,73 @@ class CategoryWorkflows
     {
         return self::for($categorySlug)['stages'] ?? [];
     }
+
+    /**
+     * Category-specific operational record definitions.
+     *
+     * These are real, persisted records (service_booking_operation_records) —
+     * not labels. Each type declares the scalar/meta fields the UI captures.
+     *
+     * @return array<int, array{type:string,label:string,fields:array<int,string>}>
+     */
+    public static function recordTypes(?string $categorySlug): array
+    {
+        return match ($categorySlug) {
+            'transport' => [
+                ['type' => 'vehicle_dispatch', 'label' => 'Vehicle dispatch', 'fields' => ['vehicle', 'driver_name', 'driver_phone', 'route', 'departure_at', 'return_at', 'odometer_out', 'odometer_in']],
+                ['type' => 'maintenance', 'label' => 'Maintenance record', 'fields' => ['vehicle', 'maintenance_type', 'service_at', 'cost', 'vendor']],
+            ],
+            'equipment-rentals' => [
+                ['type' => 'rental_issuance', 'label' => 'Rental issuance / return', 'fields' => ['item_name', 'quantity', 'issued_at', 'returned_at', 'condition_out', 'condition_in']],
+                ['type' => 'damage_inspection', 'label' => 'Inspection / damage', 'fields' => ['item_name', 'inspected_at', 'damage_found', 'damage_note', 'charge_amount']],
+            ],
+            'travel-hospitality' => [
+                ['type' => 'room_reservation', 'label' => 'Room reservation', 'fields' => ['property_name', 'room_number', 'guest_name', 'check_in_at', 'check_out_at', 'confirmation_ref']],
+                ['type' => 'guest_transfer', 'label' => 'Guest transfer / itinerary', 'fields' => ['pickup_location', 'dropoff_location', 'transfer_at', 'guest_name', 'vehicle']],
+            ],
+            'invitations-printing' => [
+                ['type' => 'print_proof', 'label' => 'Design proof', 'fields' => ['proof_version', 'proof_status', 'approved_at', 'approved_by']],
+                ['type' => 'production_run', 'label' => 'Production run', 'fields' => ['quantity', 'paper_stock', 'finish', 'production_status', 'printed_at', 'delivered_at']],
+            ],
+            'clothing-fashion' => [
+                ['type' => 'measurement', 'label' => 'Measurement record', 'fields' => ['garment', 'measurements', 'measured_at', 'measured_by']],
+                ['type' => 'fitting', 'label' => 'Fitting / alteration', 'fields' => ['garment', 'fitting_at', 'fit_status', 'alteration_notes', 'delivery_at']],
+            ],
+            'entertainment' => [
+                ['type' => 'rehearsal', 'label' => 'Rehearsal / sound check', 'fields' => ['session_type', 'scheduled_at', 'location', 'crew', 'sound_check_status']],
+                ['type' => 'performance_log', 'label' => 'Performance log', 'fields' => ['performance_at', 'setlist', 'duration_minutes', 'notes']],
+            ],
+            'photography' => [
+                ['type' => 'shoot_session', 'label' => 'Shoot session', 'fields' => ['location', 'shoot_at', 'crew', 'shot_list']],
+                ['type' => 'delivery_item', 'label' => 'Delivery item', 'fields' => ['item_name', 'delivery_status', 'delivered_at', 'link']],
+            ],
+            'catering' => [
+                ['type' => 'menu_plan', 'label' => 'Menu plan', 'fields' => ['menu_name', 'guest_count', 'service_style', 'approved_at']],
+                ['type' => 'service_batch', 'label' => 'Service batch', 'fields' => ['batch_name', 'served_at', 'headcount', 'notes']],
+            ],
+            'decoration' => [
+                ['type' => 'setup_teardown', 'label' => 'Setup / teardown', 'fields' => ['area', 'setup_at', 'teardown_at', 'team']],
+                ['type' => 'design_approval', 'label' => 'Design approval', 'fields' => ['design_name', 'approved_at', 'approved_by', 'notes']],
+            ],
+            'beauty-bridal' => [
+                ['type' => 'appointment', 'label' => 'Appointment / trial', 'fields' => ['service_name', 'appointment_at', 'artist', 'result_notes']],
+            ],
+            'wedding-planners' => [
+                ['type' => 'coordination_checkpoint', 'label' => 'Coordination checkpoint', 'fields' => ['checkpoint', 'due_at', 'owner', 'status_note']],
+            ],
+            'cakes-desserts' => [
+                ['type' => 'production_batch', 'label' => 'Production batch', 'fields' => ['item_name', 'quantity', 'baked_at', 'decorated_at', 'delivered_at']],
+            ],
+            'event-services' => [
+                ['type' => 'staff_deployment', 'label' => 'Staff deployment', 'fields' => ['role', 'staff_name', 'start_at', 'end_at', 'report_note']],
+            ],
+            default => [],
+        };
+    }
+
+    /** @return array<int, string> */
+    public static function recordTypeKeys(?string $categorySlug): array
+    {
+        return array_values(array_map(static fn (array $r) => $r['type'], self::recordTypes($categorySlug)));
+    }
 }

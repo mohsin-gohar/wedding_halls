@@ -31,13 +31,13 @@ class DispatchService
 
     private function sendWhatsAppBookingConfirmation(string $phone, string $name, string $reference, string $currency, float $amount): void
     {
-        $message = "🎉 Booking Confirmed! Reference: {$reference}. Total: {$currency}".number_format($amount, 2).'. Welcome to Jashn Planner!';
+        $message = "🎉 Booking Confirmed! Reference: {$reference}. Total: {$currency}".number_format($amount, 2).'. Welcome to Riwaj Grand!';
         $this->sendWhatsApp($phone, $message);
     }
 
     private function sendSMSConfirmation(string $phone, string $name, string $reference, string $currency, float $amount): void
     {
-        $message = "Jashn Planner: Your event is confirmed! Ref: {$reference}. Total: {$currency}".number_format($amount, 2).'. Visit jashnplanner.com';
+        $message = 'Riwaj Grand: Your event is confirmed! Ref: '.$reference.'. Total: '.$currency.number_format($amount, 2).'. Visit '.config('app.url');
         $this->sendSMS($phone, $message);
     }
 

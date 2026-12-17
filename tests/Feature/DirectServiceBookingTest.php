@@ -271,6 +271,10 @@ class DirectServiceBookingTest extends TestCase
 
     public function test_per_head_service_books_with_a_server_computed_price(): void
     {
+        // Commission math is only exercised with billing on; the permanent
+        // billing-off / zero-commission policy lives in
+        // FreeLaunchNoCommissionPolicyTest.
+        config(['platform.billing_enabled' => true]);
         $vendor = $this->vendor('nawab-caterers'); // catering → PER_HEAD
         $service = $this->makeService($vendor, ['name' => 'Mughlai Feast', 'price_from' => 1850]);
         $customer = $this->customer();
@@ -308,6 +312,11 @@ class DirectServiceBookingTest extends TestCase
 
     public function test_extra_money_keys_in_the_attributes_are_ignored(): void
     {
+        // Commission math is only exercised with billing on; the permanent
+        // billing-off / zero-commission policy lives in
+        // FreeLaunchNoCommissionPolicyTest.
+        config(['platform.billing_enabled' => true]);
+
         $vendor = $this->vendor('nawab-caterers');
         $service = $this->makeService($vendor, ['price_from' => 2000]);
         $customer = $this->customer();
