@@ -26,7 +26,14 @@ test -r "$AGE_IDENTITY" || { echo "AGE_IDENTITY is not readable" >&2; exit 1; }
 test -s "$ARCHIVE" || { echo "Backup archive is missing or empty" >&2; exit 1; }
 command -v sha256sum >/dev/null || { echo "sha256sum is required" >&2; exit 1; }
 test -s "$ARCHIVE.sha256" || { echo "Backup checksum file is missing" >&2; exit 1; }
-(cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
+# Bind the sidecar to the archive selected by the operator. A valid
+# checksum for a different file must not authorize this restore.
+archive_name="$(basename -- "$ARCHIVE")"
+if ! computed="$(cd "$(dirname -- "$ARCHIVE")" && sha256sum -- "$archive_name")" \
+  || [[ "$(cat -- "$ARCHIVE.sha256")" != "$computed" ]]; then
+  echo "Backup checksum does not match the selected archive" >&2
+  exit 1
+fi
 
 if [[ "$RESTORE_DB_DATABASE" == "$DB_DATABASE" ]]; then
   echo "Refusing to restore into the production database" >&2

@@ -40,6 +40,12 @@ hero does not depend on an external image service.
    enabled integrations, and validate the actual [ClamAV](../RIWAJ_GRAND_FINAL_CLAMAV_VERIFICATION.md)
    setup before enabling uploads that rely on it.
 
+Run the local backup safety smoke with
+`bash tests/Operations/backup-safety.sh` on Linux with age and flock. It
+checks backup locking, exact-archive checksums, and data round trips using
+synthetic files. MySQL, Docker and remote copy are test doubles in that
+smoke; it does not replace the staging/off-site restore drill.
+
 Keep the [free-launch policy](../WORLDWIDE_FREE_LAUNCH_POLICY.md) and cash-only
 behavior unchanged. Per-booking ERP records already exist; reusable fleet and
 driver masters, room inventory, proof-file versioning, and measurement

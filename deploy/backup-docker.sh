@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Encrypted, consistent MySQL backup for the Docker Compose deployment.
-# Required: age, rclone, Docker Compose, AGE_RECIPIENT, RCLONE_REMOTE.
+# Required: age, rclone, flock, Docker Compose, AGE_RECIPIENT, RCLONE_REMOTE.
 set -Eeuo pipefail
 umask 077
 
@@ -14,17 +14,34 @@ BACKUP_DIR="${BACKUP_DIR:-/var/backups/riwaj-grand}"
 
 command -v age >/dev/null || { echo "age is required" >&2; exit 1; }
 command -v rclone >/dev/null || { echo "rclone is required for off-site backup" >&2; exit 1; }
+command -v flock >/dev/null || { echo "flock is required for the backup lock" >&2; exit 1; }
 docker compose config -q
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 
+# Serialize manual and scheduled backups using the same destination. Archive
+# names have second precision; overlapping runs must never delete or replace
+# a backup another process is still writing.
+exec 9>"$BACKUP_DIR/.backup.lock"
+if ! flock -n 9; then
+  echo "A backup is already running for this directory" >&2
+  exit 1
+fi
+
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-plain="$(mktemp "$BACKUP_DIR/.riwaj-grand-$stamp.XXXXXX.sql.gz")"
-media_plain="$(mktemp "$BACKUP_DIR/.riwaj-storage-$stamp.XXXXXX.tar.gz")"
 archive="$BACKUP_DIR/riwaj-grand-$stamp.sql.gz.age"
 checksum="$archive.sha256"
 media_archive="$BACKUP_DIR/riwaj-storage-$stamp.tar.gz.age"
 media_checksum="$media_archive.sha256"
+for file in "$archive" "$checksum" "$media_archive" "$media_checksum"; do
+  if [[ -e "$file" || -L "$file" ]]; then
+    echo "A backup already exists for this timestamp" >&2
+    exit 1
+  fi
+done
+
+plain="$(mktemp "$BACKUP_DIR/.riwaj-grand-$stamp.XXXXXX.sql.gz")"
+media_plain="$(mktemp "$BACKUP_DIR/.riwaj-storage-$stamp.XXXXXX.tar.gz")"
 success=0
 cleanup() {
   rm -f "$plain" "$media_plain"

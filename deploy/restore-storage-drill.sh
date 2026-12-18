@@ -45,7 +45,14 @@ if [[ -e "$restore_path" ]]; then
 fi
 
 test -s "$ARCHIVE.sha256" || { echo "Backup checksum file is missing" >&2; exit 1; }
-(cd "$(dirname "$ARCHIVE")" && sha256sum -c "$(basename "$ARCHIVE").sha256")
+# Bind the sidecar to the archive selected by the operator. A valid
+# checksum for a different file must not authorize this restore.
+archive_name="$(basename -- "$ARCHIVE")"
+if ! computed="$(cd "$(dirname -- "$ARCHIVE")" && sha256sum -- "$archive_name")" \
+  || [[ "$(cat -- "$ARCHIVE.sha256")" != "$computed" ]]; then
+  echo "Backup checksum does not match the selected archive" >&2
+  exit 1
+fi
 
 mkdir -p "$(dirname "$restore_path")"
 mkdir "$restore_path"
