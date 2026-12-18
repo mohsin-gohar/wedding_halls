@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -31,6 +32,14 @@ class WalletTransaction extends Model
         // Config-gated referral rewards (disabled by default).
         'REFERRAL_REWARD',
     ];
+
+    /** @param Builder<WalletTransaction> $query */
+    public function scopeInLedgerOrder(Builder $query): Builder
+    {
+        // A settlement can post credit and debit in the same DB second.
+        // Time-ordered UUIDs break timestamp ties without changing any balances.
+        return $query->orderByDesc('created_at')->orderByDesc('id');
+    }
 
     public function tenant(): BelongsTo
     {

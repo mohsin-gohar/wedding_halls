@@ -9,7 +9,24 @@
         callback: null,
         toasts: [],
 
-        openDialog(detail) {
+        init() {
+            window.luxuryAlert = (title, message, options = {}) => {
+                this.openDialog({ title, message, ...options });
+            };
+            window.luxuryToast = (message, type = 'gold') => {
+                this.addToast(message, type);
+            };
+            window.alert = (message) => {
+                this.openDialog({
+                    title: 'Royal Notification',
+                    message: String(message),
+                    type: 'gold',
+                    confirmText: 'Acknowledge'
+                });
+            };
+        },
+
+        openDialog(detail = {}) {
             this.title = detail.title || 'Riwaj Grand Notice';
             this.message = detail.message || '';
             this.type = detail.type || 'gold';
@@ -21,11 +38,14 @@
         },
 
         confirmAction() {
+            const callback = this.callback;
+            this.closeDialog();
+            if (callback) callback();
+        },
+
+        closeDialog() {
             this.dialogOpen = false;
-            if (this.callback) {
-                this.callback();
-                this.callback = null;
-            }
+            this.callback = null;
         },
 
         addToast(msg, type = 'gold') {
@@ -36,31 +56,15 @@
             }, 4000);
         }
     }"
-    x-init="
-        window.luxuryAlert = (title, message, options = {}) => {
-            openDialog({ title, message, ...options });
-        };
-        window.luxuryToast = (message, type = 'gold') => {
-            addToast(message, type);
-        };
-        // Universal interceptor: upgrade any native browser alert() to luxury modal
-        window.alert = (msg) => {
-            openDialog({
-                title: 'Royal Notification',
-                message: String(msg),
-                type: 'gold',
-                confirmText: 'Acknowledge'
-            });
-        };
-    "
     @luxury-alert.window="openDialog($event.detail)"
     @luxury-toast.window="addToast($event.detail.message, $event.detail.type || 'gold')"
     class="relative z-[9999]">
 
     <!-- GLOBAL LUXURY MODAL DIALOG -->
     <template x-teleport="body">
-        <div x-cloak 
-             x-show="dialogOpen" 
+        <div x-cloak
+             x-show="dialogOpen"
+             x-trap.inert.noscroll="dialogOpen"
              x-transition:enter="transition ease-out duration-300"
              x-transition:enter-start="opacity-0"
              x-transition:enter-end="opacity-100"
@@ -68,7 +72,7 @@
              x-transition:leave-start="opacity-100"
              x-transition:leave-end="opacity-0"
              class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-             @keydown.escape.window="dialogOpen = false"
+             @keydown.escape.window="if (dialogOpen) closeDialog()"
              role="dialog"
              aria-modal="true"
              aria-labelledby="luxury-dialog-title">
@@ -81,7 +85,7 @@
                  x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                  x-transition:leave-end="opacity-0 scale-95 translate-y-3"
                  class="relative w-full max-w-lg bg-[#171513] border border-[#C6A15B]/50 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.85)] text-white overflow-hidden p-6 sm:p-8 space-y-6"
-                 @click.outside="dialogOpen = false">
+                 @click.outside="closeDialog()">
 
                 <!-- Gold Crest Emblem -->
                 <div class="relative mx-auto w-14 h-14 rounded-full bg-[#C6A15B]/15 border border-[#C6A15B]/50 flex items-center justify-center">
@@ -121,7 +125,7 @@
                     </button>
                     <button type="button" 
                             x-show="showCancel"
-                            @click="dialogOpen = false"
+                            @click="closeDialog()"
                             class="w-full sm:w-auto px-5 h-11 border border-[#C6A15B]/40 hover:border-[#C6A15B] text-stone-300 hover:text-white text-xs font-sans uppercase tracking-wider rounded-xl transition cursor-pointer"
                             x-text="cancelText">
                     </button>

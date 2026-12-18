@@ -213,12 +213,12 @@ class PublicVenues extends Component
         $selectedDate = CalendarWindow::parseDate($this->selectedCalendarDate);
 
         if (! $selectedDate || ! CalendarWindow::contains($selectedDate)) {
-            $this->dispatch('luxury-alert', [
-                'title' => 'Select a Valid Date',
-                'message' => 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
-                'type' => 'gold',
-                'confirmText' => 'Choose Date',
-            ]);
+            $this->dispatch('luxury-alert',
+                title: 'Select a Valid Date',
+                message: 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
+                type: 'gold',
+                confirmText: 'Choose Date',
+            );
 
             return;
         }
@@ -229,23 +229,23 @@ class PublicVenues extends Component
 
         if ($isBooked) {
             $formattedDate = $selectedDate->format('l, M jS, Y');
-            $this->dispatch('luxury-alert', [
-                'title' => 'Shift Already Booked',
-                'message' => "The {$slotType} shift on {$formattedDate} has already been reserved and locked for another royal celebration. In strict compliance with our single-host protocol, double bookings are prohibited. Please choose another shift or date.",
-                'type' => 'gold',
-                'confirmText' => 'Acknowledge',
-            ]);
+            $this->dispatch('luxury-alert',
+                title: 'Shift Already Booked',
+                message: "The {$slotType} shift on {$formattedDate} has already been reserved and locked for another royal celebration. In strict compliance with our single-host protocol, double bookings are prohibited. Please choose another shift or date.",
+                type: 'gold',
+                confirmText: 'Acknowledge',
+            );
 
             return;
         }
 
         if (empty($this->calendarHallId)) {
-            $this->dispatch('luxury-alert', [
-                'title' => 'Select a Hall First',
-                'message' => 'The availability matrix is currently showing all certified halls. Choose a specific hall from the "Hall Filter" selector above so we can reserve the correct venue for your event.',
-                'type' => 'gold',
-                'confirmText' => 'Choose Hall',
-            ]);
+            $this->dispatch('luxury-alert',
+                title: 'Select a Hall First',
+                message: 'The availability matrix is currently showing all certified halls. Choose a specific hall from the "Hall Filter" selector above so we can reserve the correct venue for your event.',
+                type: 'gold',
+                confirmText: 'Choose Hall',
+            );
 
             return;
         }

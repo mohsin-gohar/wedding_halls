@@ -1739,15 +1739,3 @@ html.dark :is(.public-page-content, .app-page-content, .auth-page-content) selec
 .skip-to-main:focus {
     top: 0;
 }
-
-/* Full-width invisible hit area around the compact hero slideshow dots. */
-.slideshow-dot {
-    position: relative;
-}
-
-.slideshow-dot::after {
-    content: "";
-    position: absolute;
-    inset: -11px;
-}
-

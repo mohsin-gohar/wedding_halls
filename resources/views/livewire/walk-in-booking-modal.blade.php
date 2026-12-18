@@ -1,19 +1,21 @@
 <div>
     @if($isOpen)
-    <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md overflow-y-auto">
-        <div class="bg-white dark:bg-[#171513] border border-[#C6A15B]/40 max-w-2xl w-full shadow-[0_25px_70px_rgba(0,0,0,0.6)] rounded-3xl overflow-hidden my-8 p-6 sm:p-8 space-y-6 relative transform transition-all text-[#171513] dark:text-[#F8F5EF]">
+    <div x-data x-trap.inert.noscroll="true" @keydown.escape.window="$wire.closeModal()"
+         role="dialog" aria-modal="true" aria-labelledby="walk-in-reservation-title"
+         class="fixed inset-0 z-50 flex flex-col items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-md sm:p-8">
+        <div class="bg-white dark:bg-[#171513] border border-[#C6A15B]/40 max-w-2xl w-full shrink-0 shadow-[0_25px_70px_rgba(0,0,0,0.6)] rounded-3xl overflow-hidden my-auto p-6 sm:p-8 space-y-6 relative transform transition-all text-[#171513] dark:text-[#F8F5EF]">
             
             <!-- Modal Header (Editorial Luxury Style Matching Home Hero) -->
             <div class="border-b border-[#E7E5E4] dark:border-white/10 pb-5 flex items-start justify-between">
                 <div>
-                    <h2 class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal tracking-wide mt-1" style="text-wrap: balance;">
+                    <h2 id="walk-in-reservation-title" class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal tracking-wide mt-1" style="text-wrap: balance;">
                         Walk-in Reservation Wizard
                     </h2>
                     <p class="text-xs text-stone-600 dark:text-stone-300 font-sans mt-1" style="text-wrap: pretty;">
                         Select wedding space, event date, operational shift slot, and catering package.
                     </p>
                 </div>
-                <button wire:click="closeModal" class="w-9 h-9 rounded-full border border-[#E7E5E4] dark:border-white/20 hover:border-[#C6A15B] text-stone-600 dark:text-white/70 hover:text-[#171513] dark:hover:text-white hover:bg-[#F8F5EF] dark:hover:bg-[#C6A15B]/10 flex items-center justify-center transition text-xl font-bold leading-none">&times;</button>
+                <button type="button" wire:click="closeModal" aria-label="Close reservation wizard" class="w-9 h-9 rounded-full border border-[#E7E5E4] dark:border-white/20 hover:border-[#C6A15B] text-stone-600 dark:text-white/70 hover:text-[#171513] dark:hover:text-white hover:bg-[#F8F5EF] dark:hover:bg-[#C6A15B]/10 flex items-center justify-center transition text-xl font-bold leading-none">&times;</button>
             </div>
 
             <!-- Wizard Progress Steps (Minimalist Editorial Tabs) -->
@@ -51,8 +53,8 @@
             <div class="space-y-5">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Select Banquet Hall</label>
-                        <select wire:model.live="hall_id" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
+                        <label for="walk-in-hall" class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Select Banquet Hall</label>
+                        <select id="walk-in-hall" wire:model.live="hall_id" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
                             @foreach($halls as $hall)
                                 <option value="{{ $hall->id }}">{{ $hall->name }} (Rent: PKR {{ number_format($hall->base_rent) }})</option>
                             @endforeach
@@ -60,14 +62,14 @@
                     </div>
 
                     <div>
-                        <label class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Event Date</label>
-                        <input type="date" wire:model.live="event_date" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
+                        <label for="walk-in-date" class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Event Date</label>
+                        <input type="date" id="walk-in-date" wire:model.live="event_date" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Event Function Type</label>
-                    <select wire:model.live="event_type" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
+                    <label for="walk-in-type" class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Event Function Type</label>
+                    <select id="walk-in-type" wire:model.live="event_type" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
                         <option value="Barat">Barat Ceremony</option>
                         <option value="Valima">Valima Reception</option>
                         <option value="Mehndi">Mehndi Celebration</option>

@@ -29,7 +29,7 @@ class ServiceSettlementIntegrityTest extends TestCase
         $tenant->commission_rate = 50;
         $tenant->save();
 
-        app(ServiceBookingService::class)->recordServicePayment($booking, 1000, 'CASH', 'FULL');
+        $this->freezeTime(fn () => app(ServiceBookingService::class)->recordServicePayment($booking, 1000, 'CASH', 'FULL'));
 
         $this->assertSame('900.00', (string) $wallet->fresh()->balance);
 
@@ -50,11 +50,13 @@ class ServiceSettlementIntegrityTest extends TestCase
         $this->assertSame('900.00', (string) $commission->balance_after);
         $this->assertSame((string) $booking->id, (string) $commission->service_booking_id);
 
-        // The last ledger balance must equal the stored wallet balance.
+        // The last ledger row must be correct even when both share a timestamp.
+        $this->assertEquals($credit->created_at, $commission->created_at);
         $latest = WalletTransaction::query()
             ->where('vendor_wallet_id', $wallet->id)
-            ->latest('created_at')
+            ->inLedgerOrder()
             ->firstOrFail();
+        $this->assertTrue($commission->is($latest));
         $this->assertSame((string) $wallet->fresh()->balance, (string) $latest->balance_after);
 
         $this->assertDatabaseHas('vendor_payouts', [

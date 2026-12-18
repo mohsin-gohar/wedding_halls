@@ -1,114 +1,45 @@
 <x-layouts.public title="Riwaj Grand — Riwayat bhi, Jiddat bhi | Luxury Wedding Banquets & Marquees">
 
-    <!-- ===================================================================
-         1. CINEMATIC LUXURY HERO SECTION (With Smooth Visual Depth)
-         =================================================================== -->
-    <section class="relative text-white min-h-[92vh] flex items-center justify-center overflow-hidden border-b border-[#C6A15B]/30 bg-[#171513]">
-        <!-- Cinematic Wedding Hall Background Image Slideshow -->
-        <div class="hero-slideshow absolute inset-0 z-0 overflow-hidden" id="heroSlideshow">
-            <!-- Slide 1: Elegant Wedding Venue -->
-            <div class="slideshow-slide absolute inset-0 w-full h-full">
-                <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop" alt="Luxury Wedding Venue" fetchpriority="high" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
-            </div>
-            <!-- Slide 2: Grand Wedding Ballroom -->
-            <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=2000&auto=format&fit=crop" alt="Grand Wedding Ballroom" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
-            </div>
-            <!-- Slide 3: Wedding Ceremony Decor -->
-            <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=2000&auto=format&fit=crop" alt="Wedding Ceremony Decor" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
-            </div>
-            <!-- Slide 4: Elegant Banquet Hall -->
-            <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2000&auto=format&fit=crop" alt="Elegant Banquet Hall" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
-            </div>
-            <!-- Slide 5: Grand Wedding Reception -->
-            <div class="slideshow-slide absolute inset-0 w-full h-full opacity-0">
-                <img src="https://images.unsplash.com/photo-1520854221256-17451cc331bf?q=80&w=2000&auto=format&fit=crop" alt="Grand Wedding Reception" loading="lazy" decoding="async" class="w-full h-full object-cover slideshow-image transition-opacity duration-750">
-            </div>
-
-            <!-- Slideshow Navigation Dots -->
-            <div class="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-3">
-                <button class="slideshow-dot w-2 h-2 rounded-full bg-[#C6A15B] transition-all duration-300" onclick="setSlide(0)" aria-label="Slide 1"></button>
-                <button class="slideshow-dot w-2 h-2 rounded-full bg-white/30 hover:bg-[#C6A15B] transition-all duration-300" onclick="setSlide(1)" aria-label="Slide 2"></button>
-                <button class="slideshow-dot w-2 h-2 rounded-full bg-white/30 hover:bg-[#C6A15B] transition-all duration-300" onclick="setSlide(2)" aria-label="Slide 3"></button>
-                <button class="slideshow-dot w-2 h-2 rounded-full bg-white/30 hover:bg-[#C6A15B] transition-all duration-300" onclick="setSlide(3)" aria-label="Slide 4"></button>
-                <button class="slideshow-dot w-2 h-2 rounded-full bg-white/30 hover:bg-[#C6A15B] transition-all duration-300" onclick="setSlide(4)" aria-label="Slide 5"></button>
-            </div>
-
-            <!-- Rich obsidian gradient overlay for editorial text readability -->
-            <div class="absolute inset-0 bg-gradient-to-b from-[#171513]/85 via-[#171513]/65 to-[#171513]/92 z-[1]"></div>
+    <section aria-labelledby="riwaj-home-heading" class="relative isolate flex min-h-[min(650px,85svh)] items-center sm:min-h-[min(760px,85svh)] overflow-hidden border-b border-[#C6A15B]/30 bg-[#171513] text-[#F8F5EF]">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-20">
+            <img
+                src="{{ asset('images/riwaj-home-hero-1536.webp') }}"
+                srcset="{{ asset('images/riwaj-home-hero-640.webp') }} 640w, {{ asset('images/riwaj-home-hero-1536.webp') }} 1536w"
+                sizes="100vw" alt="" fetchpriority="high" decoding="async"
+                class="!h-full w-full object-cover object-[58%_center] sm:object-center">
         </div>
+        <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-t from-[#171513] via-[#171513]/75 to-[#171513]/35 sm:bg-gradient-to-r sm:from-[#171513] sm:via-[#171513]/80 sm:to-[#171513]/25"></div>
 
-        <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-24 text-center space-y-4 sm:space-y-7 flex flex-col items-center">
-            
-            <!-- Prestige Eyebrow Badge -->
-            <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#C6A15B]/30 bg-[#171513]/85 text-[#F2DE9A] text-[11px] font-medium tracking-[0.18em] uppercase backdrop-blur-md">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#C6A15B]"></span>
-                <span>Riwaj Grand &bull; Riwayat bhi, Jiddat bhi</span>
-            </div>
-
-            <!-- Headline: Playfair Editorial Luxury -->
-            <h1 class="font-serif-luxury text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-normal leading-[1.08] tracking-tight max-w-4xl text-[#F8F5EF]">
-                Transform Your Wedding Dreams <br class="hidden sm:block">
-                Into <span class="italic font-light text-[#C6A15B]">Timeless Luxury.</span>
-            </h1>
-
-            <!-- Subtitle -->
-            <p class="text-sm sm:text-base md:text-lg text-stone-300/90 max-w-2xl mx-auto font-light leading-relaxed">
-                Discover, tour, and reserve verified 5-star wedding ballrooms, open-air marquees, and bespoke catering services across Lahore, Karachi, and Islamabad with guaranteed single-host shift exclusivity.
+        <div class="mx-auto w-full max-w-7xl px-5 pb-20 pt-16 sm:px-8 sm:py-28 lg:px-12">
+            <p class="mb-5 inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#F2DE9A] sm:mb-7">
+                <span aria-hidden="true" class="h-px w-8 bg-[#C6A15B]"></span>
+                Riwayat bhi, Jiddat bhi
             </p>
-
-            <!-- Action CTAs (Handcrafted Tactile Luxury) -->
-            <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
-                <a href="#search-section" class="btn-gold !h-12 !px-8 text-xs font-semibold uppercase tracking-wider">
-                    <span>Explore Wedding Halls &rarr;</span>
-                </a>
-                <a href="#featured-venues" class="btn-outline-gold !h-12 !px-7 text-xs font-semibold uppercase tracking-wider flex items-center gap-2">
-                    <svg class="w-4 h-4 text-[#C6A15B]" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-                    <span>View Featured Venues</span>
-                </a>
-                @guest
-                    <a href="{{ route('register') }}" class="btn-obsidian !h-12 !px-7 text-xs font-semibold uppercase tracking-wider flex items-center gap-2 border-[#C6A15B]/40 hover:border-[#C6A15B]">
-                        <svg class="w-4 h-4 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                        <span>List Your Venue &rarr;</span>
-                    </a>
-                @endguest
+            <h1 id="riwaj-home-heading" class="max-w-3xl font-serif-luxury text-4xl font-normal leading-[1.04] tracking-tight sm:text-6xl lg:text-8xl">
+                Find a setting<br class="hidden sm:block"> <span class="italic text-[#E8CC8E]">worthy of your wedding.</span>
+            </h1>
+            <p class="mt-5 max-w-xl text-sm leading-relaxed text-stone-200 sm:mt-7 sm:text-lg">
+                Explore wedding halls, marquees and event vendors across Pakistan. Compare venues by date, city and guest count before planning a visit.
+            </p>
+            <div class="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row">
+                <a href="#search-section" class="btn-gold !min-h-12 !px-7 text-xs font-semibold uppercase tracking-wider">Find a venue</a>
+                <a href="{{ route('public.vendors') }}" class="btn-outline-gold !min-h-12 !px-7 text-xs font-semibold uppercase tracking-wider">Browse event vendors</a>
             </div>
-
-            <!-- Trust Metrics Bar -->
-            <div class="pt-4 mt-2 border-t border-white/10 grid grid-cols-2 gap-4 text-left w-full max-w-3xl sm:mt-6 sm:grid-cols-4 sm:gap-8 sm:pt-10">
-                <div class="border-l-2 border-[#C6A15B] pl-4">
-                    <span class="font-cinzel text-2xl font-bold text-white block">100%</span>
-                    <span class="text-[11px] uppercase tracking-wider text-stone-300 mt-1 block font-medium font-sans">Single-Host Exclusivity</span>
-                </div>
-                <div class="border-l-2 border-[#C6A15B] pl-4">
-                    <span class="font-cinzel text-2xl font-bold text-white block">PKR Standard</span>
-                    <span class="text-[11px] uppercase tracking-wider text-stone-300 mt-1 block font-medium font-sans">Direct Transparent Rates</span>
-                </div>
-                <div class="border-l-2 border-[#C6A15B] pl-4">
-                    <span class="font-cinzel text-2xl font-bold text-white block">3 Shifts</span>
-                    <span class="text-[11px] uppercase tracking-wider text-stone-300 mt-1 block font-medium font-sans">Lunch, Dinner &amp; Night</span>
-                </div>
-                <div class="border-l-2 border-[#C6A15B] pl-4">
-                    <span class="font-cinzel text-2xl font-bold text-white block">Direct Portals</span>
-                    <span class="text-[11px] uppercase tracking-wider text-stone-300 mt-1 block font-medium font-sans">Verified Hall Showcases</span>
-                </div>
-            </div>
-            <div class="h-8 w-full sm:hidden" aria-hidden="true"></div>
-
+            @guest
+                <a href="{{ route('register') }}" class="mt-5 inline-flex min-h-11 items-center text-sm text-[#F2DE9A] underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E8CC8E]">List your venue</a>
+            @endguest
         </div>
     </section>
 
     <!-- ===================================================================
          2. FUNCTIONAL SEARCH BAR (Bespoke Concierge Search Console)
          =================================================================== -->
-    <section class="relative -mt-10 z-20 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8" id="search-section">
+    <section class="relative -mt-10 z-20 max-w-6xl mx-auto scroll-mt-24 px-4 sm:px-6 lg:px-8" id="search-section" aria-labelledby="find-venue-heading">
         <div class="bg-white dark:bg-[#1C1917] border border-[#C6A15B]/30 rounded-2xl p-6 sm:p-8 shadow-[0_12px_36px_-8px_rgba(23,21,19,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.7)]">
             <div class="text-center mb-6">
                 <span class="text-[11px] uppercase tracking-[0.2em] text-[#8F7239] dark:text-[#C6A15B] font-semibold block mb-1.5 font-sans">Find Your Perfect Venue</span>
-                <h3 class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal">Check Real-Time Availability</h3>
-                <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mt-1">Select date, shift, and guest count to view live availability across all verified halls.</p>
+                <h2 id="find-venue-heading" class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal">Search wedding venues</h2>
+                <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mt-1">Browse all venues, or narrow your search by city, date and capacity.</p>
             </div>
             <form action="{{ route('public.venues') }}" method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                 <!-- City -->
@@ -116,7 +47,7 @@
                     <label for="city" class="block text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-700 dark:text-stone-300 mb-1.5 font-sans">City</label>
                     <select name="city" id="city" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/15 text-sm focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25 rounded-lg">
                         <option value="All">All Cities</option>
-                        <option value="Lahore" selected>Lahore</option>
+                        <option value="Lahore">Lahore</option>
                         <option value="Karachi">Karachi</option>
                         <option value="Islamabad">Islamabad</option>
                         <option value="Rawalpindi">Rawalpindi</option>
@@ -128,7 +59,7 @@
                 <!-- Event Date -->
                 <div>
                     <label for="date" class="block text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Event Date</label>
-                    <input type="date" name="date" id="date" min="{{ now()->toDateString() }}" max="{{ \App\Support\CalendarWindow::lastMonth()->endOfMonth()->toDateString() }}" value="{{ \Carbon\Carbon::tomorrow()->format('Y-m-d') }}" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/15 text-sm focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25 rounded-lg">
+                    <input type="date" name="date" id="date" min="{{ now()->toDateString() }}" max="{{ \App\Support\CalendarWindow::lastMonth()->endOfMonth()->toDateString() }}" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/15 text-sm focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25 rounded-lg">
                 </div>
 
                 <!-- Shift -->
@@ -136,7 +67,7 @@
                     <label for="shift" class="block text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Shift</label>
                     <select name="shift" id="shift" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/15 text-sm focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25 rounded-lg">
                         <option value="ALL">Any Shift</option>
-                        <option value="EVENING" selected>Evening Dinner ({{ \App\Support\ShiftWindows::labelForSlot(null, 'EVENING') }})</option>
+                        <option value="EVENING">Evening Dinner ({{ \App\Support\ShiftWindows::labelForSlot(null, 'EVENING') }})</option>
                         <option value="AFTERNOON">Afternoon Lunch ({{ \App\Support\ShiftWindows::labelForSlot(null, 'AFTERNOON') }})</option>
                         <option value="NIGHT">Late Night Mehndi ({{ \App\Support\ShiftWindows::labelForSlot(null, 'NIGHT') }})</option>
                     </select>
@@ -146,8 +77,9 @@
                 <div>
                     <label for="guests" class="block text-[11px] font-semibold uppercase tracking-[0.06em] text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Guest Count</label>
                     <select name="guests" id="guests" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/15 text-sm focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25 rounded-lg">
+                        <option value="">Any guest count</option>
                         <option value="100">100+ Guests</option>
-                        <option value="250" selected>250+ Guests</option>
+                        <option value="250">250+ Guests</option>
                         <option value="500">500+ Guests</option>
                         <option value="800">800+ Guests</option>
                         <option value="1200">1,200+ Guests</option>
@@ -222,7 +154,7 @@
                     <p class="text-xs text-stone-400 leading-relaxed font-light">
                         Authentic Mughlai, BBQ, and continental feasts curated by master bawarchis with live counters and silver service.
                     </p>
-                    <a href="{{ route('public.packages') }}" class="text-[11px] font-semibold uppercase tracking-wider text-[#C6A15B] hover:text-[#E8DCBE] transition inline-flex items-center gap-1.5">
+                    <a href="{{ route('public.menus') }}" class="text-[11px] font-semibold uppercase tracking-wider text-[#C6A15B] hover:text-[#E8DCBE] transition inline-flex items-center gap-1.5">
                         View Menus <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                     </a>
                 </div>
@@ -544,7 +476,7 @@
                                 <span class="text-[10px] uppercase font-semibold tracking-wider text-stone-500 dark:text-stone-400 block font-sans">Per Head Rate</span>
                                 <strong class="font-cinzel text-xl text-[#171513] dark:text-[#C6A15B]">PKR {{ number_format($pkg->per_head_price) }}</strong>
                             </div>
-                            <button onclick="Livewire.dispatch('openWalkInModal', { package_id: @js($pkg->id) })" class="btn-obsidian !h-9 !px-4 text-xs font-semibold hover:border-[#C6A15B] hover:text-[#E8DCBE] transition-all flex items-center gap-1.5">
+                            <button onclick="Livewire.dispatch('openWalkInModal', { payload: { package_id: @js($pkg->id) } })" class="btn-obsidian !h-9 !px-4 text-xs font-semibold hover:border-[#C6A15B] hover:text-[#E8DCBE] transition-all flex items-center gap-1.5">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                                 Reserve
                             </button>
@@ -808,44 +740,4 @@
         </div>
     </section>
 
-    <script>
-        let currentSlide = 0;
-        const totalSlides = 5;
-        let slideInterval;
-
-        function showSlide(index) {
-            const slides = document.querySelectorAll('.slideshow-slide');
-            const dots = document.querySelectorAll('.slideshow-dot');
-            slides.forEach((slide, i) => {
-                slide.classList.toggle('opacity-0', i !== index);
-                slide.classList.toggle('opacity-100', i === index);
-            });
-            dots.forEach((dot, i) => {
-                dot.classList.toggle('bg-[#C6A15B]', i === index);
-                dot.classList.toggle('bg-white/30', i !== index);
-            });
-            currentSlide = index;
-        }
-
-        function nextSlide() { showSlide((currentSlide + 1) % totalSlides); resetInterval(); }
-        function setSlide(index) { showSlide(index); resetInterval(); }
-        function startInterval() { slideInterval = setInterval(() => { nextSlide(); }, 3500); }
-        function resetInterval() { clearInterval(slideInterval); startInterval(); }
-
-        function initHeroSlideshow() {
-            if (slideInterval) clearInterval(slideInterval);
-            const slideshow = document.querySelector('.hero-slideshow');
-            if (!slideshow) return;
-            showSlide(currentSlide);
-            startInterval();
-            if (!slideshow.dataset.listenerAttached) {
-                slideshow.dataset.listenerAttached = 'true';
-                slideshow.addEventListener('mouseenter', () => clearInterval(slideInterval));
-                slideshow.addEventListener('mouseleave', () => startInterval());
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', initHeroSlideshow);
-        document.addEventListener('livewire:navigated', initHeroSlideshow);
-    </script>
 </x-layouts.public>

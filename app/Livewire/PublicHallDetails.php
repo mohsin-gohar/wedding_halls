@@ -279,12 +279,12 @@ class PublicHallDetails extends Component
         $selectedDate = CalendarWindow::parseDate($this->selectedDate);
 
         if (! $selectedDate || ! CalendarWindow::contains($selectedDate)) {
-            $this->dispatch('luxury-alert', [
-                'title' => 'Select a Valid Date',
-                'message' => 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
-                'type' => 'gold',
-                'confirmText' => 'Choose Date',
-            ]);
+            $this->dispatch('luxury-alert',
+                title: 'Select a Valid Date',
+                message: 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
+                type: 'gold',
+                confirmText: 'Choose Date',
+            );
 
             return;
         }
@@ -295,12 +295,12 @@ class PublicHallDetails extends Component
 
         if ($isBooked) {
             $formattedDate = $selectedDate->format('l, M jS, Y');
-            $this->dispatch('luxury-alert', [
-                'title' => 'Shift Already Booked',
-                'message' => "The {$slotType} shift on {$formattedDate} for {$this->hall->name} has already been reserved and locked for an event. In strict compliance with our single-host protocol, double bookings are prohibited. Please choose another shift or date.",
-                'type' => 'gold',
-                'confirmText' => 'Acknowledge',
-            ]);
+            $this->dispatch('luxury-alert',
+                title: 'Shift Already Booked',
+                message: "The {$slotType} shift on {$formattedDate} for {$this->hall->name} has already been reserved and locked for an event. In strict compliance with our single-host protocol, double bookings are prohibited. Please choose another shift or date.",
+                type: 'gold',
+                confirmText: 'Acknowledge',
+            );
 
             return;
         }

@@ -113,7 +113,7 @@ class VendorFinanceBoard extends Component
         return WalletTransaction::query()
             ->where('tenant_id', Auth::user()->tenant_id)
             ->with(['serviceBooking:id,booking_reference,event_name', 'payout:id,reference,status'])
-            ->orderByDesc('created_at')
+            ->inLedgerOrder()
             ->limit(50)
             ->get();
     }

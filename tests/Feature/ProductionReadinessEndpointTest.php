@@ -2,14 +2,18 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ProductionReadinessEndpointTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_readiness_probe_checks_dependencies_and_returns_no_internal_details(): void
     {
+        config(['booking.lock_store' => 'database']);
         Storage::fake('local');
 
         $this->getJson('/ready')

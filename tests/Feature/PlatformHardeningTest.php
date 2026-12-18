@@ -168,6 +168,11 @@ class PlatformHardeningTest extends TestCase
             $calendar->call('selectCalendarDate', '2030-06-20')
                 ->call('triggerBooking', 'EVENING', false)
                 ->assertDispatched('openWalkInModal', fn (string $event, array $params): bool => ($params[0]['event_date'] ?? null) === '2030-06-20');
+
+            $calendar->call('triggerBooking', 'EVENING', true)
+                ->assertDispatched('luxury-alert', fn (string $event, array $params): bool => ($params['title'] ?? null) === 'Shift Already Booked'
+                    && str_contains($params['message'] ?? '', 'Jun 20th, 2030'))
+                ->assertNotDispatched('openWalkInModal');
         } finally {
             Carbon::setTestNow();
         }
