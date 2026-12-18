@@ -15,7 +15,7 @@ return new class extends Migration
         Schema::create('service_booking_operation_records', function (Blueprint $table): void {
             $table->id();
             $table->foreignUuid('tenant_id')->constrained('tenants')->cascadeOnDelete();
-            $table->foreignId('service_booking_id')->constrained('service_bookings')->cascadeOnDelete();
+            $table->foreignUuid('service_booking_id')->constrained('service_bookings')->cascadeOnDelete();
             $table->string('category_slug', 80);
             $table->string('record_type', 80);
             $table->string('title', 190);

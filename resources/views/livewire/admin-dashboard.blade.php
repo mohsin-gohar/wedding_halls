@@ -2196,7 +2196,7 @@
          MODAL 1: REGISTER & PROVISION NEW HALL (Super Admin Onboarding)
          =================================================================== -->
     @if($showProvisionModal)
-        <div class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="fixed inset-0 z-50 bg-black/85 flex items-start justify-center p-4 overflow-y-auto">
             <div class="bg-[#171513] border-2 border-[#C6A15B] max-w-2xl w-full p-6 sm:p-8 space-y-6 shadow-2xl text-white my-8">
                 <div class="border-b border-white/10 pb-4 flex items-center justify-between">
                     <div>
@@ -2360,7 +2360,7 @@
          MODAL 2: EDIT VENDOR DETAILS
          =================================================================== -->
     @if($showEditVendorModal)
-        <div class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="fixed inset-0 z-50 bg-black/85 flex items-start justify-center p-4 overflow-y-auto">
             <div class="bg-[#171513] border-2 border-[#C6A15B] max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl text-white my-8">
                 <div class="border-b border-white/10 pb-4 flex items-center justify-between">
                     <div>
@@ -2423,7 +2423,7 @@
          MODAL 3: CREATE / EDIT SAAS SUBSCRIPTION PLAN
          =================================================================== -->
     @if($showPlanModal && config('platform.billing_enabled'))
-        <div class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="fixed inset-0 z-50 bg-black/85 flex items-start justify-center p-4 overflow-y-auto">
             <div class="bg-[#171513] border-2 border-[#C6A15B] max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl text-white my-8">
                 <div class="border-b border-white/10 pb-4 flex items-center justify-between">
                     <div>
@@ -2541,7 +2541,7 @@
          MODAL 4: EDIT PLATFORM HALL DETAILS
          =================================================================== -->
     @if($showEditHallModal)
-        <div class="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="fixed inset-0 z-50 bg-black/85 flex items-start justify-center p-4 overflow-y-auto">
             <div class="bg-[#171513] border-2 border-[#C6A15B] max-w-md w-full p-6 sm:p-8 space-y-6 shadow-2xl text-white my-8">
                 <div class="border-b border-white/10 pb-4 flex items-center justify-between">
                     <div>

@@ -1,4 +1,4 @@
-﻿<div class="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6 font-sans">
+<div class="max-w-7xl mx-auto px-4 sm:px-8 py-6 space-y-6 font-sans">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E5E4] dark:border-white/10">
         <div>
             <span class="text-[10px] font-mono font-bold uppercase tracking-[0.2em] text-[#8F7239] dark:text-[#C6A15B]">{{ $tenant->vendorCategory?->name ?? 'Vendor' }} Operations</span>
@@ -44,8 +44,8 @@
                             @forelse($bookings as $booking)
                                 <tr class="hover:bg-[#F8F5EF] dark:hover:bg-white/5">
                                     <td class="p-3 font-mono">{{ $booking->booking_reference }}</td>
-                                    <td class="p-3">{{ $booking->customer?->name ?? 'â€”' }}</td>
-                                    <td class="p-3 whitespace-nowrap">{{ $booking->event_date?->format('d M Y') ?? 'â€”' }}</td>
+                                    <td class="p-3">{{ $booking->customer?->name ?? '-' }}</td>
+                                    <td class="p-3 whitespace-nowrap">{{ $booking->event_date?->format('d M Y') ?? '-' }}</td>
                                     <td class="p-3">
                                         @if($booking->workflow_stage)
                                             <span class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B]">{{ $workflow['stage_labels'][$booking->workflow_stage] ?? $booking->workflow_stage }}</span>
@@ -53,7 +53,7 @@
                                             <span class="text-stone-400 text-[10px]">{{ $workflow['stage_labels'][$workflow['stages'][0]] ?? 'Not started' }}</span>
                                         @endif
                                     </td>
-                                    <td class="p-3">{{ $booking->assignedStaff?->name ?? 'â€”' }}</td>
+                                    <td class="p-3">{{ $booking->assignedStaff?->name ?? '-' }}</td>
                                     <td class="p-3 text-right">
                                         <button type="button" wire:click="openBooking('{{ $booking->id }}')" class="tbtn tbtn-dark text-[10px]">Manage</button>
                                     </td>
@@ -76,13 +76,13 @@
                     <div class="space-y-1 text-xs">
                         <p class="font-bold text-[#171513] dark:text-white">{{ $selected->booking_reference }}</p>
                         <p class="text-stone-500">{{ $selected->event_name }}</p>
-                        <p class="text-stone-500">Client: {{ $selected->customer?->name ?? 'â€”' }}</p>
+                        <p class="text-stone-500">Client: {{ $selected->customer?->name ?? '-' }}</p>
                     </div>
 
                     <div>
                         <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Workflow stage</label>
                         <select wire:model="stageInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
-                            <option value="">Select stageâ€¦</option>
+                            <option value="">Select stage...</option>
                             @foreach($workflow['stages'] as $stage)
                                 <option value="{{ $stage }}">{{ $workflow['stage_labels'][$stage] ?? $stage }}</option>
                             @endforeach
@@ -117,7 +117,7 @@
                             <div class="space-y-2">
                                 <label class="block text-[10px] uppercase tracking-wider text-stone-500 mb-1 font-mono">Record type</label>
                                 <select wire:model.live="recordTypeInput" class="w-full bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-xs px-3 py-2">
-                                    <option value="">Select record type…</option>
+                                    <option value="">Select record type...</option>
                                     @foreach($recordTypes as $rt)
                                         <option value="{{ $rt['type'] }}">{{ $rt['label'] }}</option>
                                     @endforeach
