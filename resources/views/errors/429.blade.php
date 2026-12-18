@@ -4,17 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Server Protection — {{ config('app.name', 'Riwaj Grand') }}</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root { --gold: #C6A15B; --gold-light: #DFC07A; --ink: #171513; --cream: #F8F5EF; }
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: radial-gradient(1200px 600px at 50% -10%, #24201B 0%, #171513 65%); color: var(--cream); display: flex; align-items: center; justify-content: center; padding: 2rem; line-height: 1.5; }
+        body { margin: 0; min-height: 100vh; font-family: system-ui, sans-serif; background: radial-gradient(1200px 600px at 50% -10%, #24201B 0%, #171513 65%); color: var(--cream); display: flex; align-items: center; justify-content: center; padding: 2rem; line-height: 1.5; }
         .card { max-width: 600px; text-align: center; background: rgba(28, 25, 23, 0.92); border: 1px solid rgba(198, 161, 91, 0.35); border-radius: 1.25rem; padding: 3rem 2.25rem; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7); backdrop-filter: blur(12px); }
         .eyebrow { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem; border-radius: 9999px; border: 1px solid rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); color: #f87171; font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; margin-bottom: 1.25rem; }
-        .code { font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(4.5rem, 14vw, 7.5rem); line-height: 1; color: var(--gold); font-weight: 700; letter-spacing: -0.02em; }
-        h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: clamp(1.75rem, 5vw, 2.25rem); margin: 0.75rem 0 0.5rem; font-weight: 700; color: #fff; }
+        .code { font-family: Georgia, serif; font-size: clamp(4.5rem, 14vw, 7.5rem); line-height: 1; color: var(--gold); font-weight: 700; letter-spacing: -0.02em; }
+        h1 { font-family: Georgia, serif; font-size: clamp(1.75rem, 5vw, 2.25rem); margin: 0.75rem 0 0.5rem; font-weight: 700; color: #fff; }
         .subhead { color: var(--gold-light); font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem; letter-spacing: 0.05em; }
         p { color: #d1c8b8; font-size: 0.92rem; margin: 0 0 1.5rem; line-height: 1.6; }
         .timer-box { background: rgba(198, 161, 91, 0.08); border: 1px dashed rgba(198, 161, 91, 0.35); border-radius: 0.75rem; padding: 1rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: var(--cream); }

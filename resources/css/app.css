@@ -1,3 +1,8 @@
+@import '@fontsource-variable/cinzel';
+@import '@fontsource-variable/playfair-display';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/noto-nastaliq-urdu';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
@@ -66,7 +71,7 @@ html, body {
     padding: 0;
     background-color: var(--ivory);
     color: var(--charcoal);
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, -apple-system, sans-serif;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     transition: background-color 0.25s ease, color 0.25s ease;
@@ -109,19 +114,19 @@ input:not(input[type="range"]):user-valid {
 
 /* Typography */
 .font-cinzel {
-    font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
+    font-family: 'Cinzel Variable', 'Playfair Display Variable', Georgia, serif;
     letter-spacing: 0.06em;
 }
 
 .font-serif-luxury {
-    font-family: 'Playfair Display', 'Cinzel', Georgia, serif;
+    font-family: 'Playfair Display Variable', 'Cinzel Variable', Georgia, serif;
     letter-spacing: -0.015em;
 }
 
 /* Urdu (Nastaliq) — brand tagline "روایت کے رنگ، جذبات کے سنگ".
    letter-spacing must stay 0 or Arabic-script joining breaks. */
 .font-urdu {
-    font-family: 'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif;
+    font-family: 'Noto Nastaliq Urdu Variable', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif;
     letter-spacing: 0;
     word-spacing: 0.08em;
 }
@@ -1145,7 +1150,7 @@ p, .prose {
     letter-spacing: 0.03em;
     text-transform: uppercase;
     text-wrap: wrap;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 }
 .badge-confirmed {
     background-color: #F8F5EF;
@@ -1376,7 +1381,7 @@ p, .prose {
     letter-spacing: 0.06em;
     text-transform: uppercase;
     text-wrap: wrap;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
     background: #171513;
     color: #E8DCBE;
     border: 1px solid rgba(198, 161, 91, 0.4);
@@ -1394,7 +1399,7 @@ p, .prose {
     letter-spacing: 0.06em;
     text-transform: uppercase;
     text-wrap: wrap;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
     background: #C6A15B;
     color: #171513;
     border: 1px solid #C6A15B;
@@ -1439,7 +1444,7 @@ p, .prose {
     padding: 0 20px;
     border-radius: 8px;
     border: 1px solid transparent;
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
     font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.05em;

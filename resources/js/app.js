@@ -1,5 +1,6 @@
 import '../css/app.css';
 import './bootstrap';
+import venueImageFallback from '../images/venue-image-unavailable.svg?url';
 
 /**
  * Riwaj Grand Luxury Interactive Engine
@@ -7,14 +8,30 @@ import './bootstrap';
  * Do NOT import or start a second Alpine instance here, as it breaks wire:submit / wire:click.
  */
 
-document.addEventListener('DOMContentLoaded', () => {
-    initScrollEngine();
-});
+function useVenueImageFallback(image) {
+    if (!(image instanceof HTMLImageElement) || image.dataset.venueImageFallback) return;
 
-// Re-initialize when Livewire navigates or updates DOM
-document.addEventListener('livewire:navigated', () => {
+    const source = image.currentSrc || image.getAttribute('src');
+    if (!source || !source.startsWith('https://images.unsplash.com/')) return;
+
+    image.dataset.venueImageFallback = 'applied';
+    image.removeAttribute('srcset');
+    image.src = venueImageFallback;
+}
+
+// Capture image errors even though the native error event does not bubble.
+document.addEventListener('error', event => useVenueImageFallback(event.target), true);
+
+function initPage() {
     initScrollEngine();
-});
+    // Handle cached failures that occurred before the bundled JS loaded.
+    for (const image of document.images) {
+        if (image.complete && image.naturalWidth === 0) useVenueImageFallback(image);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', initPage);
+document.addEventListener('livewire:navigated', initPage);
 
 // Livewire re-runs initScrollEngine() on every navigation. Keep the handler
 // references so the previous listeners/observer are removed first; otherwise

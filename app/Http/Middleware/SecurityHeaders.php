@@ -12,7 +12,7 @@ class SecurityHeaders
      * Attach a baseline set of HTTP security headers to every web response.
      *
      * The Content-Security-Policy is tuned for this stack (Livewire + Alpine.js
-     * + Tailwind + Google Fonts). Alpine/Livewire evaluate expressions at
+     * + Tailwind + self-hosted fonts). Alpine/Livewire evaluate expressions at
      * runtime, so 'unsafe-inline' and 'unsafe-eval' are required for scripts.
      */
     public function handle(Request $request, Closure $next): Response
@@ -58,15 +58,16 @@ class SecurityHeaders
                 'http://127.0.0.1:5173',
             ];
 
-        $scriptSrc = trim("'self' 'unsafe-inline' 'unsafe-eval' https://fonts.googleapis.com ".implode(' ', $viteOrigins));
-        $styleSrc = trim("'self' 'unsafe-inline' https://fonts.googleapis.com ".implode(' ', $viteOrigins));
+        $scriptSrc = trim("'self' 'unsafe-inline' 'unsafe-eval' ".implode(' ', $viteOrigins));
+        $styleSrc = trim("'self' 'unsafe-inline' ".implode(' ', $viteOrigins));
+        $fontSrc = trim("'self' data: ".implode(' ', $viteOrigins));
         $connectSrc = trim("'self'".(app()->isProduction() ? '' : ' ws: wss: http://localhost:5173 http://127.0.0.1:5173'));
 
         return collect([
             "default-src 'self'",
             "script-src {$scriptSrc}",
             "style-src {$styleSrc}",
-            "font-src 'self' data: https://fonts.gstatic.com",
+            "font-src {$fontSrc}",
             "img-src 'self' data: blob: https:",
             "media-src 'self' data: blob: https:",
             "connect-src {$connectSrc}",

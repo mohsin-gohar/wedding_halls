@@ -19,7 +19,11 @@ remains the source of truth for go-live.
 
 The home hero is illustrative editorial artwork, not a photo of a listed
 venue. Responsive WebP variants are served from the application so the
-hero does not depend on an external image service.
+hero does not depend on an external image service. The branded Latin and Urdu fonts are
+self-hosted through [Fontsource](https://fontsource.org/docs/getting-started/install),
+with their licenses under public/licenses. If the stock photo provider is
+unreachable, the browser uses an abstract fallback, not a different
+venue's photograph.
 
 ## Verification sequence
 
