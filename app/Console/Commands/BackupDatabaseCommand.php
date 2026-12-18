@@ -79,6 +79,10 @@ class BackupDatabaseCommand extends Command
                     // to be reported as a successful backup.
                     $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
                 }
+            } elseif (DB::connection($connection)->getPdo()->inTransaction()) {
+                // An external mysqldump cannot see this connection's uncommitted
+                // rows, and its table locks can wait on this very transaction.
+                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
             } else {
                 // MySQL / MariaDB dump generator
                 $host = escapeshellarg((string) ($dbConfig['host'] ?? '127.0.0.1'));

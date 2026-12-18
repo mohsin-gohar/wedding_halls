@@ -6,6 +6,7 @@ use App\Console\Commands\BackupDatabaseCommand;
 use App\Models\PlatformSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use ReflectionMethod;
 use Tests\TestCase;
@@ -117,6 +118,7 @@ class BackupAndDisasterRecoveryTest extends TestCase
     {
         PlatformSetting::set('round.trip.probe', 'value-'.uniqid(), 'scalar', 'round trip probe');
 
+        $this->assertTrue(DB::connection()->getPdo()->inTransaction());
         $exitCode = Artisan::call('backup:database', ['--destination' => $this->testBackupDir]);
 
         $this->assertSame(0, $exitCode);
@@ -130,6 +132,7 @@ class BackupAndDisasterRecoveryTest extends TestCase
 
         $sql = File::get($dumps[0]->getPathname());
 
+        $this->assertStringContainsString('(built-in PHP exporter)', $sql);
         $this->assertStringContainsString('CREATE TABLE', $sql);
         $this->assertStringContainsString('round.trip.probe', $sql);
     }
