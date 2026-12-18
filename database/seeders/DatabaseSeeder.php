@@ -20,7 +20,6 @@ use App\Models\Venue;
 use App\Support\ShiftWindows;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
 class DatabaseSeeder extends Seeder
@@ -30,11 +29,7 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // Demo seeders contain well-known credentials for local QA. They must
-        // never create accounts on a production database.
-        if (app()->environment('production')) {
-            throw new \RuntimeException('Demo seeding is disabled in the production environment.');
-        }
+        DemoAccountSafety::assertLocal();
 
         // Idempotency guard: on an already-seeded database (or a re-run of
         // `db:seed`), only refresh the enterprise-expansion seeders and skip
@@ -153,7 +148,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@riwajgrand.com',
             'phone' => '+92 42 35789000',
             'role' => 'ROLE_SUPER_ADMIN',
-            'password' => Hash::make($this->demoPassword('DEMO_ADMIN_PASSWORD', 'admin1235')),
+            'password' => DemoAccountSafety::passwordHash('DEMO_ADMIN_PASSWORD'),
         ]);
         $adminUser->assignRole('ROLE_SUPER_ADMIN');
 
@@ -163,7 +158,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'owner@riwajgrand.com',
             'phone' => '+92 300 7654321',
             'role' => 'ROLE_TENANT_OWNER',
-            'password' => Hash::make($this->demoPassword()),
+            'password' => DemoAccountSafety::passwordHash(),
         ]);
         $ownerUser->assignRole('ROLE_TENANT_OWNER');
 
@@ -173,7 +168,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'customer@example.com',
             'phone' => '+92 301 1122334',
             'role' => 'ROLE_CUSTOMER',
-            'password' => Hash::make($this->demoPassword()),
+            'password' => DemoAccountSafety::passwordHash(),
         ]);
         $customerUser->assignRole('ROLE_CUSTOMER');
 
@@ -183,7 +178,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'reception@riwajgrand.com',
             'phone' => '+92 321 4455667',
             'role' => 'ROLE_FRONT_DESK',
-            'password' => Hash::make($this->demoPassword()),
+            'password' => DemoAccountSafety::passwordHash(),
         ]);
         $frontDeskUser->assignRole('ROLE_FRONT_DESK');
 
@@ -193,7 +188,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'chef@riwajgrand.com',
             'phone' => '+92 333 9988776',
             'role' => 'ROLE_CHEF',
-            'password' => Hash::make($this->demoPassword()),
+            'password' => DemoAccountSafety::passwordHash(),
         ]);
         $chefUser->assignRole('ROLE_CHEF');
 
@@ -748,13 +743,5 @@ class DatabaseSeeder extends Seeder
             VendorEcosystemSeeder::class,
             CommercialSubscriptionTiersSeeder::class,
         ]);
-    }
-
-    /** Local/testing only. Override with DEMO_*_PASSWORD environment variables. */
-    private function demoPassword(string $key = 'DEMO_PASSWORD', string $fallback = 'password'): string
-    {
-        $value = env($key);
-
-        return is_string($value) && $value !== '' ? $value : $fallback;
     }
 }

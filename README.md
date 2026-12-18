@@ -41,6 +41,16 @@ php artisan db:seed
 composer run dev
 ```
 
+Demo seeders are restricted to local and testing environments. If you want
+to sign in to accounts created by the first local seed, provide unique
+values for DEMO_ADMIN_PASSWORD and DEMO_PASSWORD in your local environment
+before seeding. No default demo password is shipped. Existing accounts are
+not re-keyed by reseeding; rotate any demo credentials previously used on a
+shared deployment. The authenticated
+Playwright tests create throwaway users and require the dedicated local
+MySQL database riwaj_grand_browser or a temporary SQLite file ending in
+-browser.sqlite; never point them at a shared or live database.
+
 ## Verification
 
 ```powershell

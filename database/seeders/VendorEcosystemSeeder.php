@@ -9,7 +9,6 @@ use App\Models\VendorCategory;
 use App\Models\VendorPortfolioMedia;
 use App\Models\VendorService;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 
 /**
  * Enterprise expansion seed data: platform defaults + demo marketplace vendors
@@ -20,9 +19,7 @@ class VendorEcosystemSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new \RuntimeException('Demo seeding is disabled in the production environment.');
-        }
+        DemoAccountSafety::assertLocal();
 
         // ---------------------------------------------------------------
         // Platform settings (commission + defaults)
@@ -143,15 +140,15 @@ class VendorEcosystemSeeder extends Seeder
         foreach ($vendors as $spec) {
             $category = $categories[$spec['category']];
 
-            $owner = User::withTrashed()->updateOrCreate(
-                ['email' => $spec['owner_email']],
-                [
-                    'name' => $spec['owner'],
-                    'role' => 'ROLE_TENANT_OWNER',
-                    'password' => Hash::make('password'),
-                    'status' => 'ACTIVE',
-                ]
-            );
+            $owner = User::withTrashed()->firstOrNew(['email' => $spec['owner_email']]);
+            $owner->fill([
+                'name' => $spec['owner'],
+                'role' => 'ROLE_TENANT_OWNER',
+                'status' => 'ACTIVE',
+            ]);
+            if (! $owner->exists) {
+                $owner->password = DemoAccountSafety::passwordHash();
+            }
             $owner->forceFill(['deleted_at' => null])->save();
             $owner->assignRole('ROLE_TENANT_OWNER');
 

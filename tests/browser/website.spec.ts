@@ -1,4 +1,16 @@
 import { test, expect, Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+type Login = { email: string; password: string };
+let browserLogins: Record<'admin' | 'owner' | 'customer', Login> | undefined;
+
+function browserLogin(persona: 'admin' | 'owner' | 'customer'): Login {
+  browserLogins ??= JSON.parse(execFileSync('php', [
+    fileURLToPath(new URL('./fixtures/create-auth-users.php', import.meta.url)),
+  ], { encoding: 'utf8' }));
+  return browserLogins![persona];
+}
 
 const publicSeeds = [
   '/',
@@ -185,12 +197,13 @@ test.describe('Authentication and RBAC', () => {
   });
 
   for (const persona of [
-    { name: 'Super Admin', email: 'admin@riwajgrand.com', password: 'admin1235', routes: ['/admin', '/dashboard'] },
-    { name: 'Tenant Owner', email: 'owner@riwajgrand.com', password: 'password', routes: ['/dashboard', '/staff', '/staff/payroll', '/calendar'] },
-    { name: 'Customer', email: 'customer@example.com', password: 'password', routes: ['/customer/dashboard', '/customer/events'] },
+    { name: 'Super Admin', key: 'admin' as const, routes: ['/admin', '/dashboard'] },
+    { name: 'Tenant Owner', key: 'owner' as const, routes: ['/dashboard', '/staff', '/staff/payroll', '/calendar'] },
+    { name: 'Customer', key: 'customer' as const, routes: ['/customer/dashboard', '/customer/events'] },
   ]) {
     test(`${persona.name} can login and open authorized dashboards`, async ({ page }) => {
-      await nativeLogin(page, persona.name === 'Customer' ? '/customer/login' : '/login', persona.email, persona.password);
+      const login = browserLogin(persona.key);
+      await nativeLogin(page, persona.key === 'customer' ? '/customer/login' : '/login', login.email, login.password);
 
       expect(page.url(), 'Login should leave the authentication page').not.toContain(persona.name === 'Customer' ? '/customer/login' : '/login');
 
@@ -214,7 +227,8 @@ test.describe('Authentication and RBAC', () => {
   }
 
   test('customer cannot open tenant administration routes', async ({ page }) => {
-    await nativeLogin(page, '/customer/login', 'customer@example.com', 'password');
+    const login = browserLogin('customer');
+    await nativeLogin(page, '/customer/login', login.email, login.password);
 
     for (const route of ['/dashboard', '/admin', '/staff/payroll', '/vendor/finance']) {
       const response = await page.goto(route, { waitUntil: 'domcontentloaded', timeout: 90_000 });

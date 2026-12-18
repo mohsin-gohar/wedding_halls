@@ -11,16 +11,13 @@ use App\Models\Venue;
 use App\Support\ShiftWindows;
 use Carbon\Carbon;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class DemoVenuesSeeder extends Seeder
 {
     public function run(): void
     {
-        if (app()->environment('production')) {
-            throw new \RuntimeException('Demo seeding is disabled in the production environment.');
-        }
+        DemoAccountSafety::assertLocal();
 
         // 1. Ensure existing Riwaj Grand tenant is APPROVED and ACTIVE
         $riwajGrand = Tenant::whereIn('slug', ['riwaj-grand', 'venue-cloud'])->first();
@@ -286,7 +283,7 @@ class DemoVenuesSeeder extends Seeder
                     'tenant_id' => $tenant->id,
                     'name' => $vData['tenant_name'].' Owner',
                     'phone' => $vData['phone'],
-                    'password' => Hash::make('password'),
+                    'password' => DemoAccountSafety::passwordHash(),
                     'role' => 'ROLE_TENANT_OWNER',
                 ]
             );
