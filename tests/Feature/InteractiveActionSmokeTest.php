@@ -28,6 +28,8 @@ use App\Models\VendorPayout;
 use App\Models\VendorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
@@ -365,6 +367,8 @@ class InteractiveActionSmokeTest extends TestCase
     public function test_two_factor_setup_verification_and_disable_run(): void
     {
         $owner = $this->vendorOwner($this->cateringVendor());
+        $currentPassword = Str::random(48);
+        $owner->forceFill(['password' => Hash::make($currentPassword)])->save();
 
         $component = Livewire::actingAs($owner)->test(TwoFactorAuthComponent::class);
 
@@ -393,10 +397,12 @@ class InteractiveActionSmokeTest extends TestCase
         $this->assertStringNotContainsString($component->get('secret'), (string) $raw);
 
         // Disabling requires the password.
-        $component->set('password', 'wrong-password')->call('disableTwoFactor')->assertSet('errorMessage', 'Your password is incorrect.');
+        $component->set('password', Str::random(48))->call('disableTwoFactor')->assertSet('errorMessage', 'Your password is incorrect.');
         $this->assertTrue((bool) $owner->fresh()->two_factor_enabled);
 
-        $component->set('password', 'password')->call('disableTwoFactor')->assertHasNoErrors();
+        $component->set('password', $currentPassword)->call('disableTwoFactor')
+            ->assertHasNoErrors()
+            ->assertSet('errorMessage', null);
         $this->assertFalse((bool) $owner->fresh()->two_factor_enabled);
     }
 

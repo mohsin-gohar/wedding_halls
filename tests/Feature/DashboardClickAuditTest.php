@@ -22,6 +22,7 @@ use App\Models\Booking;
 use App\Models\Hall;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -29,9 +30,19 @@ class DashboardClickAuditTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $demoPassword;
+
+    private string $demoAdminPassword;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->demoPassword = Str::random(48);
+        $this->demoAdminPassword = Str::random(48);
+        config([
+            'demo.password' => $this->demoPassword,
+            'demo.admin_password' => $this->demoAdminPassword,
+        ]);
         $this->seed();
     }
 
@@ -39,7 +50,7 @@ class DashboardClickAuditTest extends TestCase
     {
         Livewire::test(Login::class)
             ->set('email', 'owner@riwajgrand.com')
-            ->set('password', 'password')
+            ->set('password', $this->demoPassword)
             ->call('login')
             ->assertHasNoErrors()
             ->assertRedirect(route('dashboard'));
@@ -48,7 +59,7 @@ class DashboardClickAuditTest extends TestCase
 
         Livewire::test(Login::class)
             ->set('email', 'customer@example.com')
-            ->set('password', 'password')
+            ->set('password', $this->demoPassword)
             ->call('login')
             ->assertHasNoErrors()
             ->assertRedirect(route('customer.dashboard'));
@@ -57,7 +68,7 @@ class DashboardClickAuditTest extends TestCase
 
         Livewire::test(Login::class)
             ->set('email', 'admin@riwajgrand.com')
-            ->set('password', 'admin1235')
+            ->set('password', $this->demoAdminPassword)
             ->call('login')
             ->assertHasNoErrors()
             ->assertRedirect(route('admin.dashboard'));

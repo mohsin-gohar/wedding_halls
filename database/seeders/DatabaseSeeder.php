@@ -148,7 +148,7 @@ class DatabaseSeeder extends Seeder
             'email' => 'admin@riwajgrand.com',
             'phone' => '+92 42 35789000',
             'role' => 'ROLE_SUPER_ADMIN',
-            'password' => DemoAccountSafety::passwordHash('DEMO_ADMIN_PASSWORD'),
+            'password' => DemoAccountSafety::passwordHash(admin: true),
         ]);
         $adminUser->assignRole('ROLE_SUPER_ADMIN');
 

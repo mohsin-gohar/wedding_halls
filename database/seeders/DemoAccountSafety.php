@@ -15,9 +15,9 @@ final class DemoAccountSafety
         }
     }
 
-    public static function passwordHash(string $key = 'DEMO_PASSWORD'): string
+    public static function passwordHash(bool $admin = false): string
     {
-        $configured = env($key);
+        $configured = config($admin ? 'demo.admin_password' : 'demo.password');
 
         return Hash::make(is_string($configured) && $configured !== '' ? $configured : Str::random(48));
     }

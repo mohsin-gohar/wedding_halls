@@ -9,6 +9,7 @@ use App\Models\Tenant;
 use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -163,12 +164,18 @@ class PremiumAuditComplianceTest extends TestCase
 
     public function test_native_http_post_login_authenticates_and_redirects_all_portal_roles(): void
     {
+        $demoPassword = Str::random(48);
+        $demoAdminPassword = Str::random(48);
+        config([
+            'demo.password' => $demoPassword,
+            'demo.admin_password' => $demoAdminPassword,
+        ]);
         $this->seed();
 
         // 1. Super Admin via POST /login
         $response = $this->post(route('login.perform'), [
             'email' => 'admin@riwajgrand.com',
-            'password' => 'admin1235',
+            'password' => $demoAdminPassword,
         ]);
         $response->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticated();
@@ -177,7 +184,7 @@ class PremiumAuditComplianceTest extends TestCase
         // 2. Hall Owner via POST /login (can switch directly even while logged in)
         $response = $this->post(route('login.perform'), [
             'email' => 'owner@riwajgrand.com',
-            'password' => 'password',
+            'password' => $demoPassword,
         ]);
         $response->assertRedirect(route('dashboard'));
         $this->get('/dashboard')->assertStatus(200);
@@ -185,7 +192,7 @@ class PremiumAuditComplianceTest extends TestCase
         // 3. Customer via POST /customer/login
         $response = $this->post(route('customer.login.perform'), [
             'email' => 'customer@example.com',
-            'password' => 'password',
+            'password' => $demoPassword,
         ]);
         $response->assertRedirect(route('customer.dashboard'));
         $this->get('/customer/dashboard')->assertStatus(200);
@@ -193,14 +200,14 @@ class PremiumAuditComplianceTest extends TestCase
         // 4. Customer via Livewire Login component
         Livewire::test(Login::class)
             ->set('email', 'customer@example.com')
-            ->set('password', 'password')
+            ->set('password', $demoPassword)
             ->call('login')
             ->assertRedirect(route('customer.dashboard'));
 
         // 5. Customer via Livewire CustomerLogin component
         Livewire::test(CustomerLogin::class)
             ->set('email', 'customer@example.com')
-            ->set('password', 'password')
+            ->set('password', $demoPassword)
             ->call('login')
             ->assertRedirect(route('customer.dashboard'));
     }
