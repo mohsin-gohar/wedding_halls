@@ -32,16 +32,27 @@ test.describe('Public venue journeys', () => {
     const notice = page.getByRole('dialog', { name: 'Availability notice' });
     await page.waitForFunction(() => typeof (window as any).luxuryAlert === 'function');
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    const trigger = page.getByRole('link', { name: 'Find a venue', exact: true });
+    await trigger.focus();
     await page.evaluate(() => {
+      // A slow first paint must not race the transfer of keyboard focus.
+      const raf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => window.setTimeout(() => raf(callback), 100);
       window.dispatchEvent(new CustomEvent('luxury-alert', { detail: {
         title: 'Availability notice', message: 'Please choose another date.', confirmText: 'Choose date',
+        showCancel: true,
       } }));
+      window.setTimeout(() => { window.requestAnimationFrame = raf; }, 150);
     });
     await expect(notice).toBeVisible();
     await expect(notice.getByText('Please choose another date.')).toBeVisible();
     await expect(notice.getByRole('button', { name: 'Choose date' })).toBeFocused();
+    await expect(notice.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(notice.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(notice).toBeHidden();
+    await expect(trigger).toBeFocused();
   });
 
   test('a public reservation retains the selected shift and is dismissible on mobile', async ({ page }) => {

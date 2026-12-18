@@ -1,5 +1,4 @@
 <div x-data="{
-        dialogOpen: false,
         title: 'Riwaj Grand Royal Notification',
         message: '',
         type: 'gold',
@@ -34,7 +33,8 @@
             this.showCancel = !!detail.showCancel;
             this.cancelText = detail.cancelText || 'Cancel';
             this.callback = typeof detail.onConfirm === 'function' ? detail.onConfirm : null;
-            this.dialogOpen = true;
+            const dialog = document.getElementById('luxury-global-dialog');
+            if (dialog && !dialog.open) dialog.showModal();
         },
 
         confirmAction() {
@@ -44,7 +44,8 @@
         },
 
         closeDialog() {
-            this.dialogOpen = false;
+            const dialog = document.getElementById('luxury-global-dialog');
+            if (dialog?.open) dialog.close();
             this.callback = null;
         },
 
@@ -62,30 +63,15 @@
 
     <!-- GLOBAL LUXURY MODAL DIALOG -->
     <template x-teleport="body">
-        <div x-cloak
-             x-show="dialogOpen"
-             x-trap.inert.noscroll="dialogOpen"
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="transition ease-in duration-200"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0"
-             class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
-             @keydown.escape.window="if (dialogOpen) closeDialog()"
-             role="dialog"
-             aria-modal="true"
-             aria-labelledby="luxury-dialog-title">
+        <dialog id="luxury-global-dialog"
+                class="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-start justify-center overflow-y-auto bg-transparent p-4 open:flex backdrop:bg-black/80 backdrop:backdrop-blur-md"
+                @cancel.prevent="closeDialog()"
+                @click.self="closeDialog()"
+                aria-modal="true"
+                aria-labelledby="luxury-dialog-title"
+                aria-describedby="luxury-dialog-message">
 
-            <div x-show="dialogOpen"
-                 x-transition:enter="transition ease-out duration-300"
-                 x-transition:enter-start="opacity-0 scale-95 translate-y-3"
-                 x-transition:enter-end="opacity-100 scale-100 translate-y-0"
-                 x-transition:leave="transition ease-in duration-200"
-                 x-transition:leave-start="opacity-100 scale-100 translate-y-0"
-                 x-transition:leave-end="opacity-0 scale-95 translate-y-3"
-                 class="relative w-full max-w-lg bg-[#171513] border border-[#C6A15B]/50 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.85)] text-white overflow-hidden p-6 sm:p-8 space-y-6"
-                 @click.outside="closeDialog()">
+            <div class="relative my-auto w-full max-w-lg bg-[#171513] border border-[#C6A15B]/50 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.85)] text-white overflow-hidden p-6 sm:p-8 space-y-6">
 
                 <!-- Gold Crest Emblem -->
                 <div class="relative mx-auto w-14 h-14 rounded-full bg-[#C6A15B]/15 border border-[#C6A15B]/50 flex items-center justify-center">
@@ -113,25 +99,25 @@
                 <div class="text-center space-y-2">
                     <span class="text-[10px] font-sans uppercase tracking-[0.2em] text-[#C6A15B] font-semibold block" x-text="type === 'error' ? 'Notice' : 'Concierge Verification'"></span>
                     <h3 id="luxury-dialog-title" class="font-serif-luxury text-2xl text-white font-medium" x-text="title"></h3>
-                    <p class="text-sm font-sans text-stone-300 leading-relaxed whitespace-pre-line" x-text="message"></p>
+                    <p id="luxury-dialog-message" class="text-sm font-sans text-stone-300 leading-relaxed whitespace-pre-line" x-text="message"></p>
                 </div>
 
                 <!-- Modal Actions -->
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-                    <button type="button" 
+                    <button type="button" autofocus
                             @click="confirmAction()"
                             class="btn-gold !w-full sm:!w-auto !min-w-[140px] !h-11 font-sans uppercase tracking-wider text-xs font-semibold rounded-xl cursor-pointer shadow-sm transition"
                             x-text="confirmText">
                     </button>
-                    <button type="button" 
-                            x-show="showCancel"
+                    <button type="button" hidden
+                            :hidden="!showCancel"
                             @click="closeDialog()"
                             class="w-full sm:w-auto px-5 h-11 border border-[#C6A15B]/40 hover:border-[#C6A15B] text-stone-300 hover:text-white text-xs font-sans uppercase tracking-wider rounded-xl transition cursor-pointer"
                             x-text="cancelText">
                     </button>
                 </div>
             </div>
-        </div>
+        </dialog>
     </template>
 
     <!-- LUXURY FLOATING TOASTS NOTIFICATION TRAY -->

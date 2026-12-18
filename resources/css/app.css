@@ -11,6 +11,10 @@
     display: none !important;
 }
 
+html:has(#luxury-global-dialog[open]) {
+    overflow: hidden;
+}
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
