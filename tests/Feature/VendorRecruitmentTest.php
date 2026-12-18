@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\VendorRecruitmentApplication;
 use App\Services\VendorRecruitmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -67,6 +68,28 @@ class VendorRecruitmentTest extends TestCase
             ->set('phone', '+92 300 9999999')
             ->call('submit')
             ->assertSet('error', 'An application with this email address already exists.');
+    }
+
+    public function test_application_with_document_fails_closed_if_scanner_is_unavailable(): void
+    {
+        config([
+            'services.clamav.enabled' => true,
+            'services.clamav.fail_closed' => true,
+            'services.clamav.mode' => 'socket',
+            'services.clamav.socket' => sys_get_temp_dir().'/riwaj-unavailable-'.bin2hex(random_bytes(8)).'.sock',
+        ]);
+
+        Livewire::test(VendorRecruitment::class)
+            ->set('name', 'Upload Check')
+            ->set('businessName', 'Upload Test Studio')
+            ->set('email', 'upload-check@example.com')
+            ->set('phone', '+92 300 1112233')
+            ->set('documents', [UploadedFile::fake()->createWithContent('proof.pdf', "%PDF-1.4\n%%EOF\n")])
+            ->call('submit')
+            ->assertHasErrors(['documents.0'])
+            ->assertSee('Upload rejected per fail-closed security policy.');
+
+        $this->assertDatabaseMissing('vendor_recruitment_applications', ['email' => 'upload-check@example.com']);
     }
 
     public function test_duplicate_phone_and_honeypot_are_blocked(): void

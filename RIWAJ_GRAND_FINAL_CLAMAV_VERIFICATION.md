@@ -1,116 +1,43 @@
-# RIWAJ GRAND — FINAL CLAMAV VERIFICATION
+# ClamAV upload scanning
 
-**Date:** 2026-12-16  
-**Branch:** `fix/riwaj-grand-remaining-completion-20261210`  
-**HEAD:** `84fccee`  
+This is an opt-in release control. With scanning enabled, the upload handlers
+for vendor applications and portfolios, hall photos and videos, and hall and
+public venue voice messages validate the file before permanent storage.
 
----
+## Staging configuration
 
-## 1. ClamAV Status — BLOCKED (No Daemon Available)
+- Use local Livewire temporary storage. Set LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK
+  to local where the default disk is object storage; the scanner must be able
+  to open the temporary upload in the PHP process.
+- Set CLAMAV_ENABLED=true and CLAMAV_FAIL_CLOSED=true. Do not use mock or
+  fail-open mode to claim production protection.
+- Set CLAMAV_MODE=socket and CLAMAV_SOCKET to the actual absolute clamd socket
+  path, with access for the PHP user. For a container or private service use
+  CLAMAV_MODE=daemon with CLAMAV_HOST and CLAMAV_PORT on the private network.
+  Never publish clamd's unauthenticated TCP port to the Internet.
+- CLAMAV_MODE=binary uses clamdscan configured on the host.
+- CLAMAV_MAX_FILE_SIZE defaults to 24 MiB. To support 50 MiB videos when
+  scanning is enabled, align the application, PHP/proxy and daemon limits,
+  including clamd StreamMaxLength and its other size limits.
+- Keep the quarantine directory private and outside the web root.
+- Do not open the upload flows on a host that cannot run or reach the
+  required scanner until there is a supported scanning setup.
 
-| Check | Result |
-|-------|--------|
-| ClamAV service code | ✅ Present (`app/Services/ClamAvScannerService.php`) |
-| ClamAV rule | ✅ Present (`app/Rules/ClamAvClean.php`) |
-| ClamAV test | ✅ Present (`tests/Feature/ClamAvMalwareScanningTest.php`) |
-| ClamAV config | ✅ Present (`config/services.php`) |
-| EICAR test string detection | ✅ Verified in test |
-| Fail-closed behavior | ✅ Verified in test (`CLAMAV_FAIL_CLOSED=true`) |
-| Quarantine engine | ✅ Verified in test |
-| Actual ClamAV daemon | **CANNOT BE TESTED** (no daemon installed) |
-| Real malware scanning | **NOT DONE** (no daemon, no EICAR file available for daemon testing) |
-| ClamAV socket/CLI connection | **NOT CONFIGURED** (mock mode available) |
+## Verification
 
----
+Run the focused application tests:
 
-## 2. Code Audit — ClamAV Implementation
+    vendor/bin/phpunit --filter 'ClamAv|VendorRecruitmentTest'
 
-### Service
+The tests cover the application validation rule, quarantine/baseline
+detection, TCP and Unix INSTREAM framing against a test responder, and
+fail-closed behavior. This does not prove that a real daemon is reachable
+from the hosting account or that definitions are up to date.
 
-| Component | Path | Status |
-|-----------|------|--------|
-| Scanner service | `app/Services/ClamAvScannerService.php` | ✅ Present |
-| Validation rule | `app/Rules/ClamAvClean.php` | ✅ Present |
-| Test | `tests/Feature/ClamAvMalwareScanningTest.php` | ✅ Present (4 tests, 10 assertions) |
-
-### Configuration (`config/services.php`)
-
-| Key | Default | Env var |
-|-----|---------|---------|
-| `services.clamav.enabled` | `false` | `CLAMAV_ENABLED` |
-| `services.clamav.mode` | `mock` | `CLAMAV_MODE` |
-| `services.clamav.fail_closed` | `true` | `CLAMAV_FAIL_CLOSED` |
-| `services.clamav.quarantine_dir` | `storage/app/quarantine` | `CLAMAV_QUARANTINE_DIR` |
-
-### Security properties
-
-| Property | Implementation |
-|----------|---------------|
-| Fail-closed | Rejects uploads when scanner enabled but unreachable |
-| EICAR detection | Detects standard EICAR test string |
-| Quarantine | Moves infected uploads to `storage/app/quarantine` with SHA-256 metadata |
-| Audit logging | All scan results logged |
-| Private storage | Quarantined files stored outside public web root |
-
----
-
-## 3. What Cannot Be Verified (BLOCKED)
-
-| Item | Reason |
-|------|--------|
-| Actual ClamAV daemon communication | No ClamAV daemon installed on this workstation |
-| EICAR detection via real daemon | No daemon to connect to |
-| Socket/CLI scanner connection | `services.clamav.mode` not set to real daemon |
-| Real malware file testing | No malware samples available (and should not be used) |
-| ClamAV log rotation | No daemon running |
-
----
-
-## 4. Owner ClamAV Setup Checklist
-
-```bash
-# 1. Install ClamAV on the production server:
-# Ubuntu/Debian: apt-get install clamav clamav-daemon
-# CentOS/RHEL: yum install clamav clamav-scanner
-
-# 2. Configure .env on production server:
-CLAMAV_ENABLED=true
-CLAMAV_MODE=daemon (or socket or cli)
-CLAMAV_FAIL_CLOSED=true
-CLAMAV_QUARANTINE_DIR=/path/to/storage/app/quarantine
-CLAMAV_HOST=127.0.0.1 (if using TCP daemon)
-CLAMAV_PORT=3310 (default ClamAV port)
-CLAMAV_SOCKET=/var/run/clamav/clamd.ctl (if using socket)
-
-# 3. Start ClamAV daemon:
-systemctl start clamav-daemon
-systemctl enable clamav-daemon
-
-# 4. Update virus definitions:
-freshclam
-
-# 5. Run ClamAV tests:
-vendor/bin/phpunit --filter ClamAvMalwareScanningTest
-```
-
----
-
-## 5. Mock Mode Behavior
-
-When `CLAMAV_ENABLED=false` or `CLAMAV_MODE=mock`:
-- Scanner returns "clean" for all files
-- No actual scanning occurs
-- Uploads proceed normally
-- Suitable for development and environments without ClamAV
-
-When `CLAMAV_ENABLED=true` and daemon is unreachable (fail-closed):
-- All file uploads are rejected
-- Audit log records the rejection
-- No files are accepted without scanning
-
----
-
-## Verdict
-
-**CLAMAV VERIFICATION: BLOCKED**  
-Application-level ClamAV code is complete and tested (EICAR detection, fail-closed, quarantine, audit logging). Actual daemon communication cannot be tested without a ClamAV server. Owner must install and configure ClamAV on the production server for production malware scanning.
+On isolated staging, verify a benign upload succeeds and that the application
+rejects an upload when clamd is unreachable. Verify EICAR separately through
+the real clamd service using its native client; the application's in-process
+EICAR check runs before contacting clamd, so it cannot establish daemon
+detection on its own. Check daemon and app logs without disclosing upload
+contents or secrets. Record real-daemon, DNS/TLS, mail, and backup evidence
+in the production release checklist before go-live.

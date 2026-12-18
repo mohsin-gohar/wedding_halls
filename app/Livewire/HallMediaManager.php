@@ -5,6 +5,7 @@ namespace App\Livewire;
 use App\Models\Hall;
 use App\Models\Tenant;
 use App\Models\Venue;
+use App\Rules\ClamAvClean;
 use App\Support\Media;
 use App\Support\PermissionMatrix;
 use Carbon\Carbon;
@@ -517,7 +518,7 @@ class HallMediaManager extends Component
         $this->assertCanManageHall();
 
         $this->validate([
-            'imageUploads.*' => 'image|mimes:jpg,jpeg,png,webp|max:5120', // 5MB per image
+            'imageUploads.*' => ['bail', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', new ClamAvClean], // 5MB per image
         ]);
 
         if (empty($this->imageUploads)) {
@@ -554,7 +555,7 @@ class HallMediaManager extends Component
         $this->assertCanManageHall();
 
         $this->validate([
-            'videoUploads.*' => 'mimetypes:video/mp4,video/webm,video/ogg,video/quicktime|max:51200', // 50MB
+            'videoUploads.*' => ['bail', 'file', 'mimetypes:video/mp4,video/webm,video/ogg,video/quicktime', 'max:51200', new ClamAvClean], // 50MB
         ]);
 
         if (empty($this->videoUploads)) {

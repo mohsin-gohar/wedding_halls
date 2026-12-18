@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\Tenant;
 use App\Models\VendorPortfolioMedia;
+use App\Rules\ClamAvClean;
 use App\Support\Media;
 use App\Support\PermissionMatrix;
 use Illuminate\Support\Facades\Auth;
@@ -122,12 +123,14 @@ class VendorPortfolioManager extends Component
             'mediaCaption' => ['nullable', 'string', 'max:160'],
             'mediaCategory' => ['nullable', 'string', 'max:80'],
             'file' => [
+                'bail',
                 'required',
                 'file',
                 // MIME type is authoritative; the extension must also match.
                 'mimetypes:image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/x-matroska',
                 'mimes:jpeg,png,jpg,webp,mp4,mov,m4v',
                 'max:51200', // 50MB
+                new ClamAvClean,
             ],
         ])['file'] ?? null;
 

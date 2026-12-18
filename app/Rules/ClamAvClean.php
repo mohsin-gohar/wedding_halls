@@ -17,7 +17,7 @@ class ClamAvClean implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! $value instanceof UploadedFile && ! is_string($value)) {
+        if (! config('services.clamav.enabled') || (! $value instanceof UploadedFile && ! is_string($value))) {
             return;
         }
 

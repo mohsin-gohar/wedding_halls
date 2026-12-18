@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\VendorCategory;
+use App\Rules\ClamAvClean;
 use App\Services\AttributionService;
 use App\Services\VendorRecruitmentService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -67,15 +68,15 @@ class VendorRecruitment extends Component
             'services' => ['nullable', 'string', 'max:3000'],
             'message' => ['nullable', 'string', 'max:3000'],
             'documents' => ['array', 'max:5'],
-            'documents.*' => ['file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'documents.*' => ['bail', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', new ClamAvClean],
             // Hidden honeypot; real applicants leave this empty.
             'websiteHoneypot' => ['nullable', 'string', 'max:120'],
         ]);
 
         try {
             // The recruitment record is created first; uploads are private and
-            // never exposed through public storage. Production must enable the
-            // documented external ClamAV scan hook before relying on uploads.
+            // never exposed through public storage. Validation above scans them
+            // before storage when ClamAV is enabled.
             $documentRecords = [];
             // Documents are staged after validation; failed inserts leave only
             // orphaned private files, never public or fabricated evidence.

@@ -23,7 +23,7 @@ class ClamAvScannerService
         $filePath = $file instanceof UploadedFile ? $file->getRealPath() : $file;
         $originalName = $file instanceof UploadedFile ? $file->getClientOriginalName() : basename($filePath);
 
-        if (! File::exists($filePath) || ! is_readable($filePath)) {
+        if (! is_string($filePath) || ! is_file($filePath) || ! is_readable($filePath)) {
             return [
                 'clean' => false,
                 'status' => 'FILE_UNREADABLE',
@@ -179,41 +179,89 @@ class ClamAvScannerService
             return ['status' => 'ERROR', 'message' => "Binary execution returned exit code {$code}"];
         }
 
-        // TCP Socket Daemon (STREAM / INSTREAM)
-        $host = (string) Config::get('services.clamav.host', '127.0.0.1');
-        $port = (int) Config::get('services.clamav.port', 3310);
+        if ($mode === 'socket') {
+            $path = (string) Config::get('services.clamav.socket', '/var/run/clamav/clamd.ctl');
+            if (! str_starts_with($path, '/')) {
+                return ['status' => 'ERROR', 'message' => 'ClamAV Unix socket must be an absolute path.'];
+            }
 
-        $socket = @fsockopen($host, $port, $errno, $errstr, 2.0);
+            $socket = @stream_socket_client('unix://'.$path, $errno, $errstr, 2.0);
+        } elseif ($mode === 'daemon') {
+            $host = (string) Config::get('services.clamav.host', '127.0.0.1');
+            $port = (int) Config::get('services.clamav.port', 3310);
+            $socket = @fsockopen($host, $port, $errno, $errstr, 2.0);
+        } else {
+            return ['status' => 'ERROR', 'message' => 'Unsupported ClamAV mode.'];
+        }
+
         if (! $socket) {
-            return ['status' => 'ERROR', 'message' => "Failed to connect to ClamAV daemon at {$host}:{$port} ({$errstr})"];
+            return ['status' => 'ERROR', 'message' => "Failed to connect to ClamAV daemon: {$errstr}"];
         }
 
-        // Send nINSTREAM command
-        fwrite($socket, "nINSTREAM\n");
-        $handle = fopen($filePath, 'rb');
-        while (! feof($handle)) {
-            $chunk = fread($handle, 8192);
-            $size = pack('N', strlen($chunk));
-            fwrite($socket, $size.$chunk);
+        try {
+            stream_set_timeout($socket, 5);
+            $handle = @fopen($filePath, 'rb');
+            if (! $handle) {
+                return ['status' => 'ERROR', 'message' => 'Could not open file for scanning.'];
+            }
+
+            try {
+                if (! $this->writeAll($socket, "nINSTREAM\n")) {
+                    return ['status' => 'ERROR', 'message' => 'Could not start ClamAV scan.'];
+                }
+
+                while (! feof($handle)) {
+                    $chunk = fread($handle, 8192);
+                    if ($chunk === false || ($chunk === '' && ! feof($handle))) {
+                        return ['status' => 'ERROR', 'message' => 'Could not read file for scanning.'];
+                    }
+
+                    if ($chunk !== '' && ! $this->writeAll($socket, pack('N', strlen($chunk)).$chunk)) {
+                        return ['status' => 'ERROR', 'message' => 'Could not send upload to ClamAV.'];
+                    }
+                }
+            } finally {
+                fclose($handle);
+            }
+
+            if (! $this->writeAll($socket, pack('N', 0))) {
+                return ['status' => 'ERROR', 'message' => 'Could not finish upload to ClamAV.'];
+            }
+
+            $response = @fgets($socket, 4096);
+        } finally {
+            fclose($socket);
         }
-        fclose($handle);
-        fwrite($socket, pack('N', 0)); // Zero-length chunk ends stream
 
-        $response = trim((string) fgets($socket));
-        fclose($socket);
-
-        if (str_contains($response, 'FOUND')) {
-            $parts = explode(':', $response);
-            $virus = trim(str_replace('FOUND', '', end($parts)));
-
-            return ['status' => 'INFECTED', 'virus' => $virus];
+        if ($response === false || ! str_ends_with($response, "\n")) {
+            return ['status' => 'ERROR', 'message' => 'Incomplete ClamAV daemon response.'];
         }
 
-        if (str_contains($response, 'OK')) {
+        $response = rtrim($response, "\r\n");
+        if (preg_match('/^stream: (.+) FOUND$/D', $response, $matches) === 1) {
+            return ['status' => 'INFECTED', 'virus' => $matches[1]];
+        }
+
+        if ($response === 'stream: OK') {
             return ['status' => 'CLEAN'];
         }
 
-        return ['status' => 'ERROR', 'message' => "Unexpected daemon response: {$response}"];
+        return ['status' => 'ERROR', 'message' => 'Unexpected ClamAV daemon response.'];
+    }
+
+    /** @param resource $socket */
+    private function writeAll($socket, string $bytes): bool
+    {
+        while ($bytes !== '') {
+            $written = @fwrite($socket, $bytes);
+            if ($written === false || $written === 0) {
+                return false;
+            }
+
+            $bytes = substr($bytes, $written);
+        }
+
+        return true;
     }
 
     /**
