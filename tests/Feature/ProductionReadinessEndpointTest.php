@@ -39,14 +39,48 @@ class ProductionReadinessEndpointTest extends TestCase
 
     public function test_readiness_probe_returns_generic_503_when_a_dependency_fails(): void
     {
-        DB::shouldReceive('select')
-            ->once()
-            ->with('SELECT 1')
-            ->andThrow(new \RuntimeException('sensitive database connection details'));
+        $originalDatabase = config('database.default');
+        config([
+            'session.driver' => 'database',
+            'session.connection' => 'readiness_unavailable',
+            'cache.default' => 'database',
+            'booking.lock_store' => 'database',
+            'database.default' => 'readiness_unavailable',
+            'database.connections.readiness_unavailable' => [
+                'driver' => 'sqlite',
+                'database' => database_path('nonexistent-readiness-fixture.sqlite'),
+            ],
+        ]);
 
+        try {
+            $this->withCookie(config('session.cookie'), 'previous-web-session')
+                ->getJson('/ready')
+                ->assertStatus(503)
+                ->assertExactJson(['status' => 'not_ready'])
+                ->assertHeaderMissing('Set-Cookie')
+                ->assertDontSee('nonexistent-readiness-fixture.sqlite');
+
+            $this->get('/up')->assertOk();
+        } finally {
+            config(['database.default' => $originalDatabase]);
+        }
+    }
+
+    public function test_readiness_rate_limit_does_not_consume_a_second_database_request(): void
+    {
+        $cachePath = Storage::fake('local')->path(uniqid('readiness-rate-limit-', true));
+        config([
+            'rate-limits.readiness_per_minute' => 1,
+            'cache.stores.file.path' => $cachePath,
+            'cache.stores.file.lock_path' => $cachePath,
+        ]);
+        DB::shouldReceive('select')->once()->with('SELECT 1')->andThrow(new \RuntimeException);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.101']);
+        $this->getJson('/ready')->assertStatus(503);
         $this->getJson('/ready')
-            ->assertStatus(503)
-            ->assertExactJson(['status' => 'not_ready'])
-            ->assertDontSee('sensitive database connection details');
+            ->assertStatus(429)
+            ->assertExactJson(['status' => 'rate_limited'])
+            ->assertHeader('Retry-After');
     }
 }

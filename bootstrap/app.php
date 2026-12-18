@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ReadinessController;
 use App\Http\Middleware\AuthenticateApiToken;
 use App\Http\Middleware\CaptureAttribution;
 use App\Http\Middleware\EnsureActiveAccount;
@@ -16,6 +17,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,6 +25,12 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function (): void {
+            // Health checks must not start a DB-backed web session or rate limiter.
+            Route::get('/ready', ReadinessController::class)
+                ->middleware([ForceHttps::class, SecurityHeaders::class])
+                ->name('health.ready');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Honor forwarded HTTPS/client information only from explicitly
