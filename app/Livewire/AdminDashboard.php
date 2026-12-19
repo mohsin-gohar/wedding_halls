@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\VendorWallet;
 use App\Models\Venue;
 use App\Services\BookingService;
+use App\Services\MarketplaceListingService;
 use App\Services\NotificationService;
 use App\Services\PlatformAnalyticsService;
 use App\Services\PlatformRevenueService;
@@ -688,14 +689,34 @@ class AdminDashboard extends Component
         }
 
         AuditLog::log('VENDOR_APPROVED', "Super Admin approved vendor [{$tenant->name}] for KYC.", $tenant->id, 'Tenant', $tenant->id);
-        $this->feedbackMessage = $tenant->canAcceptBookings()
-            ? "Vendor [{$tenant->name}] has been approved and is now live on the public website."
-            : "Vendor [{$tenant->name}] has passed KYC, but subscription or account restrictions still prevent public activation.";
+        $this->feedbackMessage = match (true) {
+            ! $tenant->canAcceptBookings() => "Vendor [{$tenant->name}] has passed KYC, but subscription or account restrictions still prevent public activation.",
+            ! $tenant->marketplace_visible => "Vendor [{$tenant->name}] has passed KYC. Marketplace directory opt-in is still off.",
+            default => "Vendor [{$tenant->name}] has passed KYC. Marketplace directory opt-in is already on.",
+        };
     }
 
     public function approveTenant(string $tenantId)
     {
         $this->approveVendor($tenantId);
+    }
+
+    public function publishVendorListing(string $tenantId, string $consentId): void
+    {
+        $this->ensureSuperAdmin();
+        $this->feedbackMessage = null;
+        $this->resetErrorBag('listing');
+        app(MarketplaceListingService::class)->publish(Auth::user(), $tenantId, $consentId);
+        $this->feedbackMessage = 'Vendor directory listing published.';
+    }
+
+    public function removeVendorListing(string $tenantId): void
+    {
+        $this->ensureSuperAdmin();
+        $this->feedbackMessage = null;
+        $this->resetErrorBag('listing');
+        app(MarketplaceListingService::class)->unpublish(Auth::user(), $tenantId);
+        $this->feedbackMessage = 'Vendor listing or request removed. A new owner request is needed to publish.';
     }
 
     public function suspendVendor(string $tenantId)

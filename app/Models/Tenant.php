@@ -127,6 +127,7 @@ class Tenant extends Model
         'max_budget' => 'decimal:2',
         'is_featured' => 'boolean',
         'marketplace_visible' => 'boolean',
+        'marketplace_consent_at' => 'datetime',
         'onboarding_step' => 'integer',
         'profile_views' => 'integer',
     ];

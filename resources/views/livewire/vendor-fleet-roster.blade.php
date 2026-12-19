@@ -174,7 +174,7 @@
             </label>
             <form wire:submit="scheduleDispatch" class="grid gap-3 rounded-xl bg-stone-50 p-4 text-sm md:grid-cols-3">
                 <label class="space-y-1">Booking
-                    <select wire:model="dispatch.bookingId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                    <select wire:model="dispatchForm.bookingId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
                         <option value="">Choose a booking</option>
                         @foreach ($bookings as $booking)
                             <option value="{{ $booking->id }}">{{ $booking->booking_reference }} · {{ $booking->event_name }}</option>
@@ -182,7 +182,7 @@
                     </select>
                 </label>
                 <label class="space-y-1">Vehicle
-                    <select wire:model="dispatch.vehicleId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                    <select wire:model="dispatchForm.vehicleId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
                         <option value="">Choose a vehicle</option>
                         @foreach ($eligibleVehicles as $item)
                             <option value="{{ $item->id }}">{{ $item->model }}{{ $item->registration_number ? ' · '.$item->registration_number : '' }}</option>
@@ -190,7 +190,7 @@
                     </select>
                 </label>
                 <label class="space-y-1">Driver
-                    <select wire:model="dispatch.driverId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                    <select wire:model="dispatchForm.driverId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
                         <option value="">Choose a driver</option>
                         @foreach ($eligibleDrivers as $item)
                             <option value="{{ $item->id }}">{{ $item->name }}</option>
@@ -198,10 +198,10 @@
                     </select>
                 </label>
                 <label class="space-y-1">Departure
-                    <input type="datetime-local" wire:model="dispatch.startsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                    <input type="datetime-local" wire:model="dispatchForm.startsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
                 </label>
                 <label class="space-y-1">Return
-                    <input type="datetime-local" wire:model="dispatch.endsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                    <input type="datetime-local" wire:model="dispatchForm.endsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
                 </label>
                 <button type="submit" wire:loading.attr="disabled" class="self-end rounded-lg bg-[#171513] px-4 py-2 font-semibold text-[#E8DCBE]">Schedule dispatch</button>
             </form>

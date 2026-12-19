@@ -5,7 +5,7 @@
          =================================================================== --}}
     <section class="parallax-window relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-75" data-parallax="0.25"
-             style="background-image: url('https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         </div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/40 to-[#171513]/65"></div>
         <div class="absolute inset-0 bg-black/20"></div>
@@ -85,9 +85,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             @forelse($halls as $hall)
                 @php
-                    $coverImg = !empty($hall->cover_image)
-                        ? $hall->cover_image
-                        : ($hall->images[0] ?? 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop');
+                    $coverImg = filled($hall->cover_image) ? $hall->cover_image : ($hall->images[0] ?? null);
                     $hasVideo = !empty($hall->videos) && count($hall->videos) > 0;
                     $amenities = [];
                     if ($hall->has_air_conditioning) { $amenities[] = 'Central AC'; }
@@ -98,10 +96,7 @@
                    class="editorial-card group flex flex-col overflow-hidden bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 hover:border-[#C6A15B] dark:hover:border-[#C6A15B]/70 transition-all duration-300">
                     <!-- Image Banner (16:10) -->
                     <div class="relative aspect-[16/10] overflow-hidden bg-stone-900">
-                        <img src="{{ $coverImg }}"
-                             alt="{{ $hall->name }}"
-                             loading="lazy"
-                             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                        <x-venue-listing-image :src="$coverImg" :hall-name="$hall->name" />
                         <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10"></div>
 
                         <!-- Location Badge (top-left) -->

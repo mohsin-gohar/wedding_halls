@@ -367,6 +367,14 @@
                     @endif
 
                     @if(auth()->user()->isTenantOwner())
+                    @if(auth()->user()->tenant_id)
+                    <a href="{{ route('vendor.marketplace-listing') }}"
+                        @if(request()->routeIs('vendor.marketplace-listing')) aria-current="page" @endif
+                        class="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors {{ request()->routeIs('vendor.marketplace-listing') ? 'bg-[#C6A15B]/15 text-stone-950 dark:text-white' : 'text-stone-600 hover:bg-black/5 dark:text-stone-300 dark:hover:bg-white/5' }}">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 7h16M7 7V4m10 3V4M5 7v13h14V7M9 12h6m-6 4h4"/></svg>
+                        <span>Marketplace listing</span>
+                    </a>
+                    @endif
                     <a href="{{ route('subscription.portal') }}"
                         class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('subscription.portal') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 10h18M7 15h2m4 0h4M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2z"/></svg>

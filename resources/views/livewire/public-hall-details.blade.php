@@ -46,7 +46,7 @@
     <section class="relative bg-[#171513] text-white min-h-[580px] flex items-center justify-center overflow-hidden border-b border-[#C6A15B]/25">
         <!-- Parallax Cover Image -->
         <div class="absolute inset-0 bg-cover bg-center bg-fixed opacity-75 scale-100"
-             style="background-image: url('{{ $activePhoto }}');">
+             style="background-image: url('{{ $activePhoto ? \App\Support\Media::publicUrl($activePhoto) : asset('images/riwaj-home-hero-1536.webp') }}'), url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         </div>
         <!-- Gradient Overlays: Subtle radial and vertical vignette for clear visibility + readability -->
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/40 to-[#171513]/60"></div>
@@ -227,7 +227,7 @@
                 </h2>
             </div>
             <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
-                Click any gallery photo below to inspect high-resolution hall details
+                {{ $images ? 'Browse photos published by the venue.' : 'This venue has not published photos yet.' }}
             </p>
         </div>
 
@@ -235,25 +235,23 @@
             <!-- Active Spotlight Image (7 cols) -->
             <div class="lg:col-span-7 space-y-4">
                 <div class="aspect-[16/10] overflow-hidden relative border border-[#E7E5E4] dark:border-white/10 bg-stone-950 shadow-lg">
-                    <img src="{{ $activePhoto }}" alt="{{ $hall->name }}" class="w-full h-full object-cover transition-all duration-500" onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1200&auto=format&fit=crop'">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
-                    <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white text-xs font-mono">
-                        <span>{{ $hall->name }} Spotlight Gallery</span>
-                        <span class="text-[#C6A15B]">Click thumbnail below to preview</span>
-                    </div>
+                    <x-venue-listing-image :src="\App\Support\Media::publicUrl($activePhoto)" :hall-name="$hall->name" />
+                    @if($activePhoto)
+                        <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+                        <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white text-xs font-mono">
+                            <span>{{ $hall->name }} Spotlight Gallery</span>
+                            <span class="text-[#C6A15B]">Click thumbnail below to preview</span>
+                        </div>
+                    @endif
                 </div>
 
                 <!-- Thumbnails Strip -->
-                @php
-                    // $images already resolves to the hall's uploaded gallery or the curated fallback set.
-                    $displayImages = $images;
-                @endphp
                 <div class="grid grid-cols-4 sm:grid-cols-6 gap-3">
-                    @foreach($displayImages as $photo)
-                        <button type="button" wire:click="setPhoto('{{ $photo }}')" 
-                                aria-label="View hall photo: {{ $hall->name }}"
+                    @foreach($images as $photo)
+                        <button type="button" wire:click="setPhoto(@js($photo))"
+                                aria-label="Show venue photo {{ $loop->iteration }}" aria-pressed="{{ $activePhoto === $photo ? 'true' : 'false' }}"
                                 class="aspect-[4/3] overflow-hidden border transition cursor-pointer {{ $activePhoto === $photo ? 'border-[#171513] dark:border-white ring-2 ring-[#C6A15B]' : 'border-[#E7E5E4] dark:border-white/10 opacity-75 hover:opacity-100' }}">
-                            <img src="{{ $photo }}" alt="Thumbnail" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=400&auto=format&fit=crop'">
+                            <img src="{{ \App\Support\Media::publicUrl($photo) }}" data-use-venue-image-fallback alt="" class="w-full h-full object-cover">
                         </button>
                     @endforeach
                 </div>
@@ -323,69 +321,20 @@
             </div>
 
             @php
-                $catalogServices = is_array($hall->services) && count($hall->services) > 0 ? $hall->services : [
-                    [
-                        'title' => 'VIP Bridal Luxury Dressing Suite',
-                        'price' => 25000,
-                        'is_complimentary' => true,
-                        'category' => 'VIP Hospitality',
-                        'description' => 'Private air-conditioned suite with illuminated Hollywood makeup mirror and dedicated dressing concierge.',
-                        'image' => 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'sparkles'
-                    ],
-                    [
-                        'title' => '500 kVA Caterpillar Standby Power Generator',
-                        'price' => 35000,
-                        'is_complimentary' => true,
-                        'category' => 'Infrastructure',
-                        'description' => 'Zero-flicker automatic changeover with diesel backup covering 100% chiller AC load.',
-                        'image' => 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'bolt'
-                    ],
-                    [
-                        'title' => 'Bespoke Fresh Rose Stage Decor & Walkway',
-                        'price' => 85000,
-                        'is_complimentary' => false,
-                        'category' => 'Decor & Ambience',
-                        'description' => 'Fresh imported gladiolus, red roses, golden filigree stage sofa, and floral aisle runners.',
-                        'image' => 'https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'star'
-                    ],
-                    [
-                        'title' => 'Executive Chauffeur Valet Parking Service',
-                        'price' => 20000,
-                        'is_complimentary' => false,
-                        'category' => 'Guest Logistics',
-                        'description' => 'Dedicated 8-member uniformed valet team with electronic key logging and 250+ paved parking.',
-                        'image' => 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'truck'
-                    ],
-                    [
-                        'title' => '4K Drone Aerial Cinematography & LED P3 Wall',
-                        'price' => 60000,
-                        'is_complimentary' => false,
-                        'category' => 'Multimedia & Video',
-                        'description' => 'Dual 16x10 ft P3 ultra-HD stage display screens with live dual-camera vision mixer for program broadcast.',
-                        'image' => 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'camera'
-                    ]
-                ];
+                $catalogServices = is_array($hall->services) ? $hall->services : [];
             @endphp
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                @foreach($catalogServices as $srv)
+                @forelse($catalogServices as $srv)
                     @php
-                        $srvImage = \App\Models\Hall::resolveServiceImage($srv);
+                        $srvImage = \App\Support\Media::publicUrl($srv['image'] ?? null);
                         $isComplimentary = !empty($srv['is_complimentary']);
                         $srvPrice = (float)($srv['price'] ?? 0);
                     @endphp
                     <div class="group relative rounded-2xl overflow-hidden bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-[#C6A15B]/25 hover:border-[#C6A15B] transition-all duration-300 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 flex flex-col">
                         <!-- Luxury Card Photo Header with Smooth Zoom & Badges -->
                         <div class="relative aspect-[16/10] overflow-hidden bg-stone-900">
-                            <img src="{{ $srvImage }}" 
-                                 alt="{{ $srv['title'] ?? 'Venue Service' }}" 
-                                 class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out" 
-                                 loading="lazy">
+                            <x-venue-listing-image :src="$srvImage" :hall-name="$srv['title'] ?? 'Venue service'" />
                             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10"></div>
                             
                             <!-- Category Badge (Top Left) -->
@@ -452,7 +401,9 @@
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <p class="text-sm text-stone-500">No optional services have been published for this venue.</p>
+                @endforelse
             </div>
 
         </div>

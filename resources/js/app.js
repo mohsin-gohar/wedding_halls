@@ -12,10 +12,14 @@ function useVenueImageFallback(image) {
     if (!(image instanceof HTMLImageElement) || image.dataset.venueImageFallback) return;
 
     const source = image.currentSrc || image.getAttribute('src');
-    if (!source || !source.startsWith('https://images.unsplash.com/')) return;
+    if (!source || (!image.hasAttribute('data-use-venue-image-fallback')
+        && !source.startsWith('https://images.unsplash.com/'))) return;
+    // A missing local placeholder must not start a second error loop.
+    if (source === venueImageFallback || source === new URL(venueImageFallback, document.baseURI).href) return;
 
     image.dataset.venueImageFallback = 'applied';
     image.removeAttribute('srcset');
+    if (image.alt) image.alt = 'Photo unavailable';
     image.src = venueImageFallback;
 }
 

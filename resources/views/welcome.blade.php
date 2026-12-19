@@ -318,7 +318,7 @@
          4. CINEMATIC PARALLAX BREAK 1: ROYAL HERITAGE & SCROLLING VISUAL
          =================================================================== -->
     <section class="relative py-28 sm:py-32 bg-fixed bg-cover bg-center overflow-hidden border-y border-[#C6A15B]/30"
-             style="background-image: url('https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         <!-- Deep Obsidian Translucent Filter -->
         <div class="absolute inset-0 bg-[#171513]/85 backdrop-blur-[1px]"></div>
         <div class="absolute inset-0 bg-gradient-to-r from-[#171513] via-transparent to-[#171513]"></div>
@@ -362,7 +362,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                 <!-- Lahore -->
                 <a href="{{ route('public.venues', ['city' => 'Lahore']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop"
+                    <img loading="lazy" src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -375,7 +375,7 @@
 
                 <!-- Islamabad -->
                 <a href="{{ route('public.venues', ['city' => 'Islamabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=800&auto=format&fit=crop"
+                    <img loading="lazy" src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -388,7 +388,7 @@
 
                 <!-- Karachi -->
                 <a href="{{ route('public.venues', ['city' => 'Karachi']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop"
+                    <img loading="lazy" src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -401,7 +401,7 @@
 
                 <!-- Faisalabad / Multan -->
                 <a href="{{ route('public.venues', ['city' => 'Faisalabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop"
+                    <img loading="lazy" src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
@@ -632,41 +632,13 @@
                 </div>
             </div>
 
-            <!-- Gallery Mosaic -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop"
-                         alt=""
-                         class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
-                    <div class="absolute bottom-4 left-4 text-white">
-                        <span class="text-[10px] uppercase font-semibold tracking-wider text-[#C6A15B] font-sans">Lighting Architecture</span>
-                        <h4 class="font-serif-luxury text-lg font-normal">Crystal Chandelier Styling</h4>
-                    </div>
-                </div>
-
-                <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop"
-                         alt=""
-                         class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
-                    <div class="absolute bottom-4 left-4 text-white">
-                        <span class="text-[10px] uppercase font-semibold tracking-wider text-[#C6A15B] font-sans">Stage Styling</span>
-                        <h4 class="font-serif-luxury text-lg font-normal">Royal Floral Stage Thrones</h4>
-                    </div>
-                </div>
-
-                <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
-                    <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=1000&auto=format&fit=crop"
-                         alt=""
-                         class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
-                    <div class="absolute bottom-4 left-4 text-white">
-                        <span class="text-[10px] uppercase font-semibold tracking-wider text-[#C6A15B] font-sans">Imperial Banqueting</span>
-                        <h4 class="font-serif-luxury text-lg font-normal">VIP Banquet Seating &amp; Silverware</h4>
-                    </div>
-                </div>
-            </div>
+            <figure class="relative aspect-[16/7] overflow-hidden rounded-2xl border border-white/10 bg-stone-900">
+                <img loading="lazy" src="{{ asset('images/riwaj-home-hero-1536.webp') }}"
+                     alt="" class="h-full w-full object-cover">
+                <figcaption class="absolute bottom-0 inset-x-0 bg-black/75 p-4 text-sm text-stone-100">
+                    Riwaj Grand editorial illustration. Browse the gallery for media shared by listed venues.
+                </figcaption>
+            </figure>
 
         </div>
     </section>
@@ -675,7 +647,7 @@
          9. CINEMATIC PARTNER SECTION FOR VENUE OWNERS (Rent Admin)
          =================================================================== -->
     <section class="relative py-24 sm:py-28 bg-fixed bg-cover bg-center overflow-hidden border-t border-[#C6A15B]/30"
-             style="background-image: url('https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         <!-- Deep Obsidian Backdrop -->
         <div class="absolute inset-0 bg-[#171513]/90 backdrop-blur-[2px]"></div>
 

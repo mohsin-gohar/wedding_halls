@@ -37,7 +37,7 @@ class FleetRosterTest extends TestCase
         $vehicle = CarFleet::firstOrFail();
         $driver = FleetDriver::firstOrFail();
         $data = $this->dispatchData($booking, $vehicle->id, $driver->id);
-        $board->set('dispatch', $data)->call('scheduleDispatch')->assertHasNoErrors()->assertSee('Dispatch scheduled.');
+        $board->set('dispatchForm', $data)->call('scheduleDispatch')->assertHasNoErrors()->assertSee('Dispatch scheduled.');
         $dispatch = FleetDispatch::firstOrFail();
         $this->assertSame($actor->tenant_id, $dispatch->tenant_id);
         $this->assertSame($booking->id, $dispatch->service_booking_id);
@@ -153,11 +153,11 @@ class FleetRosterTest extends TestCase
         $this->assertSame($start->addHours(3)->utc()->toDateTimeString(), $window->ends_at);
 
         $dispatch = $this->dispatchData($booking, $vehicle->id, $driver->id, $start->addHours(1));
-        $board->set('dispatch', $dispatch)->call('scheduleDispatch')->assertHasErrors('startsAt');
+        $board->set('dispatchForm', $dispatch)->call('scheduleDispatch')->assertHasErrors('startsAt');
         $this->assertDatabaseCount('fleet_dispatches', 0);
 
         $board->call('cancelMaintenance', $window->id)->assertHasNoErrors()->assertSee('Maintenance cancelled.');
-        $board->set('dispatch', $dispatch)->call('scheduleDispatch')->assertHasNoErrors()->assertSee('Dispatch scheduled.');
+        $board->set('dispatchForm', $dispatch)->call('scheduleDispatch')->assertHasNoErrors()->assertSee('Dispatch scheduled.');
 
         $this->assertSame($booking->booking_reference, FleetDispatch::query()->sole()->booking_reference);
         $this->assertNotNull($window->fresh()->cancelled_at);

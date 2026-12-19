@@ -3,6 +3,7 @@
 @if(filled($src))
     <img src="{{ $src }}"
          alt="{{ $hallName }}"
+         data-use-venue-image-fallback
          loading="lazy"
          decoding="async"
          class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">

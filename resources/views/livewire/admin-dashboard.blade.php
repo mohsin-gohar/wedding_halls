@@ -29,6 +29,9 @@
     </div>
 
     <!-- Feedback Message Alerts -->
+    @error('listing')
+        <p role="alert" class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm font-medium text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100">{{ $message }}</p>
+    @enderror
     @if($feedbackMessage)
         <div class="p-4 rounded-xl bg-[#171513]/90 border border-[#C6A15B]/60 text-[#C6A15B] text-xs font-semibold shadow-md flex justify-between items-center">
             <span>✓ {{ $feedbackMessage }}</span>
@@ -1148,7 +1151,18 @@
 
                                 <!-- Actions -->
                                 <td class="text-right">
+                                    <p class="mb-2 text-xs text-stone-600 dark:text-stone-300">
+                                        Directory: {{ $t->marketplace_visible ? 'publication on' : ($t->marketplace_consent_id ? 'owner consent received' : 'not listed') }}
+                                    </p>
                                     <div class="flex flex-wrap items-center justify-end gap-1.5 font-sans">
+                                        @if($t->marketplace_visible)
+                                            <button type="button" wire:click="removeVendorListing('{{ $t->id }}')" wire:confirm="Hide this directory listing? The owner will need to request publication again." wire:loading.attr="disabled" class="tbtn tbtn-outline">Hide listing</button>
+                                        @elseif($t->marketplace_consent_id)
+                                            @if($t->canAcceptBookings())
+                                                <button type="button" wire:click="publishVendorListing('{{ $t->id }}', '{{ $t->marketplace_consent_id }}')" wire:confirm="Publish this vendor's consented directory profile?" wire:loading.attr="disabled" class="tbtn tbtn-green">Publish listing</button>
+                                            @endif
+                                            <button type="button" wire:click="removeVendorListing('{{ $t->id }}')" wire:confirm="Decline this publication request?" wire:loading.attr="disabled" class="tbtn tbtn-outline">Decline listing</button>
+                                        @endif
                                         <button wire:click="openEditVendorModal('{{ $t->id }}')" class="tbtn tbtn-gold">
                                             Edit
                                         </button>

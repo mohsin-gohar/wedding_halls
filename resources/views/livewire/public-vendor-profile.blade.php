@@ -3,12 +3,10 @@
     <section class="relative bg-[#171513] text-white py-16 sm:py-24 overflow-hidden border-b border-[#C6A15B]/30">
         @php
             $cover = \App\Support\Media::publicUrl(
-                $vendor->cover_image
-                    ?: ($this->portfolio->first()?->path
-                        ?: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop')
+                $vendor->cover_image ?: $this->portfolio->firstWhere('type', 'IMAGE')?->path
             );
         @endphp
-        <div class="parallax-bg opacity-60" data-parallax="0.25" style="background-image: url('{{ $cover }}');"></div>
+        <div class="parallax-bg opacity-60" data-parallax="0.25" style="background-image: url('{{ $cover ?: asset('images/riwaj-home-hero-1536.webp') }}'), url('{{ asset('images/riwaj-home-hero-1536.webp') }}');"></div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/55 to-[#171513]/75"></div>
 
         <div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 reveal-on-scroll">
@@ -227,8 +225,7 @@
                     <a href="{{ route('public.vendor-profile', ['slug' => $similar->slug]) }}"
                        class="group bg-white dark:bg-[#1C1917] rounded-2xl border border-[#C6A15B]/25 overflow-hidden hover:border-[#C6A15B]/60 hover:-translate-y-1 transition-all duration-300">
                         @if($similar->cover_image)
-                            <img src="{{ \App\Support\Media::publicUrl($similar->cover_image) }}" alt="{{ $similar->name }}" loading="lazy"
-                                 class="h-36 w-full object-cover group-hover:scale-[1.04] transition-transform duration-500">
+                            <div class="h-32 overflow-hidden"><x-venue-listing-image :src="\App\Support\Media::publicUrl($similar->cover_image)" :hall-name="$similar->name" /></div>
                         @else
                             <div class="h-36 w-full bg-gradient-to-br from-[#C6A15B]/25 to-[#171513] flex items-center justify-center">
                                 <span class="font-serif-luxury text-3xl text-[#C6A15B]">{{ strtoupper(substr($similar->name, 0, 1)) }}</span>

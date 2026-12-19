@@ -57,8 +57,8 @@
                             @foreach($this->pendingPayments as $payment)
                                 <tr>
                                     <td class="py-3 pr-4 text-[#171513] dark:text-white">
-                                        {{ $payment->serviceBooking?->booking_reference ?? '—' }}
-                                        <span class="block text-[10px] text-stone-400">{{ $payment->serviceBooking?->event_name }}</span>
+                                        {{ $payment->booking?->booking_reference ?? '—' }}
+                                        <span class="block text-[10px] text-stone-400">{{ $payment->booking?->event_name }}</span>
                                     </td>
                                     <td class="py-3 pr-4 text-stone-600 dark:text-stone-300">{{ $payment->customer?->name ?? '—' }}</td>
                                     <td class="py-3 pr-4 font-mono text-[10px] text-stone-400">{{ $payment->reference ?? 'Cash submission' }}</td>

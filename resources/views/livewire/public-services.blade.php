@@ -5,7 +5,7 @@
          =================================================================== -->
     <section class="parallax-window relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-75" data-parallax="0.25"
-             style="background-image: url('https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         </div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/40 to-[#171513]/65"></div>
         <div class="absolute inset-0 bg-black/20"></div>

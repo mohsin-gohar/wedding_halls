@@ -30,7 +30,8 @@ class VendorFleetRoster extends Component
 
     public array $driver = ['name' => '', 'phone' => null];
 
-    public array $dispatch = ['bookingId' => '', 'vehicleId' => '', 'driverId' => '', 'startsAt' => '', 'endsAt' => ''];
+    // Do not name this property "dispatch": Livewire reserves that browser alias.
+    public array $dispatchForm = ['bookingId' => '', 'vehicleId' => '', 'driverId' => '', 'startsAt' => '', 'endsAt' => ''];
 
     public array $maintenance = ['vehicleId' => '', 'reason' => '', 'startsAt' => '', 'endsAt' => ''];
 
@@ -106,8 +107,8 @@ class VendorFleetRoster extends Component
 
     public function scheduleDispatch(FleetRosterService $roster): void
     {
-        $roster->schedule($this->actor(), $this->dispatch);
-        $this->reset('dispatch', 'bookingSearch');
+        $roster->schedule($this->actor(), $this->dispatchForm);
+        $this->reset('dispatchForm', 'bookingSearch');
         $this->resetValidation();
         $this->resetPage('dispatchPage');
         $this->notice = 'Dispatch scheduled.';

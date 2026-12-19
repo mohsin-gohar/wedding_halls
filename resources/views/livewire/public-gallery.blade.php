@@ -5,14 +5,14 @@
          =================================================================== -->
     <section class="parallax-window relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-30" data-parallax="0.25"
-             style="background-image: url('https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         </div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/75 to-[#171513]/90"></div>
 
         <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 text-center">
             <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full border border-[#C6A15B]/40 bg-[#171513]/90 text-[#D4AF67] text-[11px] font-medium tracking-[0.2em] uppercase font-sans">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#D4AF67]"></span>
-                <span>Editorial Photography &amp; 4K Virtual Tours</span>
+                <span>Venue Photos &amp; Video Tours</span>
             </div>
 
             <h1 class="font-serif-luxury text-4xl sm:text-6xl text-white font-normal max-w-4xl mx-auto leading-tight" style="text-wrap: balance;">
@@ -20,7 +20,7 @@
             </h1>
 
             <p class="text-sm sm:text-base text-stone-300 max-w-2xl mx-auto font-light leading-relaxed" style="text-wrap: pretty;">
-                Explore real photographs and 4K virtual tours of grand crystal ballrooms, royal Mehndi stages, Austrian chandeliers, and VIP dining setups across Pakistan.
+                Browse photos and video tours shared by listed venues. Media availability varies by venue.
             </p>
         </div>
     </section>
@@ -32,29 +32,15 @@
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 relative z-20">
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 p-3 sm:p-4 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
-                <button type="button" wire:click="setCategory('ALL')" 
-                        class="px-4 py-2 text-xs font-medium uppercase tracking-wider font-sans rounded-xl transition-all cursor-pointer {{ $activeCategory === 'ALL' ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow-sm' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10 hover:bg-[#F0EDE5] dark:hover:bg-white/10' }}">
-                    All Visuals
-                </button>
-                <button type="button" wire:click="setCategory('STAGES')" 
-                        class="px-4 py-2 text-xs font-medium uppercase tracking-wider font-sans rounded-xl transition-all cursor-pointer {{ $activeCategory === 'STAGES' ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow-sm' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10 hover:bg-[#F0EDE5] dark:hover:bg-white/10' }}">
-                    Wedding Stages
-                </button>
-                <button type="button" wire:click="setCategory('LIGHTING')" 
-                        class="px-4 py-2 text-xs font-medium uppercase tracking-wider font-sans rounded-xl transition-all cursor-pointer {{ $activeCategory === 'LIGHTING' ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow-sm' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10 hover:bg-[#F0EDE5] dark:hover:bg-white/10' }}">
-                    Chandeliers &amp; Lighting
-                </button>
-                <button type="button" wire:click="setCategory('BANQUET')" 
-                        class="px-4 py-2 text-xs font-medium uppercase tracking-wider font-sans rounded-xl transition-all cursor-pointer {{ $activeCategory === 'BANQUET' ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow-sm' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10 hover:bg-[#F0EDE5] dark:hover:bg-white/10' }}">
-                    Banquet Dining
-                </button>
-                <button type="button" wire:click="setCategory('VIDEOS')" 
-                        class="px-4 py-2 text-xs font-medium uppercase tracking-wider font-sans rounded-xl transition-all cursor-pointer {{ $activeCategory === 'VIDEOS' ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513] shadow-sm' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-[#E7E5E4] dark:border-white/10 hover:bg-[#F0EDE5] dark:hover:bg-white/10' }}">
-                    4K Virtual Tours
-                </button>
+                @foreach(['ALL' => 'All Media', 'PHOTOS' => 'Venue Photos', 'VIDEOS' => 'Video Tours'] as $filter => $label)
+                    <button type="button" wire:click="setCategory('{{ $filter }}')" aria-pressed="{{ $activeCategory === $filter ? 'true' : 'false' }}"
+                            class="px-4 py-2 text-xs font-medium uppercase tracking-wider rounded-xl transition-colors {{ $activeCategory === $filter ? 'bg-[#171513] dark:bg-[#C6A15B] text-white dark:text-[#171513]' : 'bg-[#F8F5EF] dark:bg-white/5 text-stone-700 dark:text-stone-300' }}">
+                        {{ $label }}
+                    </button>
+                @endforeach
             </div>
 
-            <span class="text-xs font-sans text-stone-400">High-Resolution Visuals</span>
+            <span class="text-xs font-sans text-stone-400">Media from listed venues</span>
         </div>
     </section>
 
@@ -66,15 +52,14 @@
         <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
             <div class="flex items-center gap-2 border-b border-[#E7E5E4] dark:border-white/10 pb-3">
                 <span class="w-2.5 h-2.5 bg-[#171513] rounded-full animate-pulse"></span>
-                <h3 class="font-cinzel text-xl font-bold uppercase text-[#171513] dark:text-white">4K Virtual Video Tours</h3>
+                <h3 class="font-cinzel text-xl font-bold uppercase text-[#171513] dark:text-white">Venue Video Tours</h3>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                @foreach($halls as $h)
-                    @if(!empty($h->videos) && count($h->videos) > 0)
+                @forelse($halls->filter(fn ($hall) => filled($hall->videos[0] ?? null)) as $h)
                         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 p-5 space-y-4 rounded-2xl shadow-sm hover:shadow-md transition">
                             <div class="aspect-video bg-black overflow-hidden rounded-xl border border-[#E7E5E4] dark:border-white/10">
-                                <iframe src="{{ $h->videos[0] }}" class="w-full h-full" allowfullscreen></iframe>
+                                <iframe title="Video tour of {{ $h->name }}" loading="lazy" src="{{ $h->videos[0] }}" class="w-full h-full" allowfullscreen></iframe>
                             </div>
                             <div class="flex items-center justify-between pt-1">
                                 <div>
@@ -86,54 +71,31 @@
                                 </a>
                             </div>
                         </div>
-                    @endif
-                @endforeach
+                @empty
+                    <p class="text-sm text-stone-500">No video tours have been published yet.</p>
+                @endforelse
             </div>
         </section>
     @endif
 
 
-    <!-- ===================================================================
-         SECTION 4: CURATED ARCHITECTURAL PHOTOGRAPHY
-         =================================================================== -->
     @if($activeCategory !== 'VIDEOS')
-        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
-            <div class="flex items-center gap-2 border-b border-[#E7E5E4] dark:border-white/10 pb-3">
-                <span class="w-2.5 h-2.5 rounded-full bg-[#C6A15B]"></span>
-                <h3 class="font-cinzel text-xl font-bold uppercase text-[#171513] dark:text-white">Curated Architectural Photography</h3>
-            </div>
-
-            @php
-                $editorialPhotos = [
-                    ['url' => 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1200&auto=format&fit=crop', 'title' => 'Austrian Crystal Ballroom Chandelier', 'cat' => 'LIGHTING', 'location' => 'Gulberg III, Lahore'],
-                    ['url' => 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1200&auto=format&fit=crop', 'title' => 'Royal Barat Grand Floral Stage', 'cat' => 'STAGES', 'location' => 'Cantt, Lahore'],
-                    ['url' => 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=1200&auto=format&fit=crop', 'title' => 'Open-Sky Botanical Lawn Walkway', 'cat' => 'BANQUET', 'location' => 'DHA Phase V, Lahore'],
-                    ['url' => 'https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=1200&auto=format&fit=crop', 'title' => 'Imperial VIP Banquet Round Tables', 'cat' => 'BANQUET', 'location' => 'Clifton, Karachi'],
-                    ['url' => 'https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=1200&auto=format&fit=crop', 'title' => 'Festive Yellow Marigold Mehndi Canopy', 'cat' => 'STAGES', 'location' => 'Club Road, Islamabad'],
-                    ['url' => 'https://images.unsplash.com/photo-1520854221256-17451cc331bf?q=80&w=1200&auto=format&fit=crop', 'title' => 'Fairy Light Ceiling & Chandelier Array', 'cat' => 'LIGHTING', 'location' => 'Gulberg, Lahore'],
-                ];
-            @endphp
-
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8" aria-labelledby="venue-photo-heading">
+            <h2 id="venue-photo-heading" class="font-cinzel text-xl font-bold text-[#171513] dark:text-white">Venue Photo Highlights</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-                @foreach($editorialPhotos as $photo)
-                    @if($activeCategory === 'ALL' || $activeCategory === $photo['cat'])
-                        <div class="editorial-card group overflow-hidden bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 rounded-2xl shadow-sm hover:shadow-md transition">
-                            <div class="aspect-[4/3] overflow-hidden relative bg-stone-900 rounded-xl m-2">
-                                <img src="{{ $photo['url'] }}" alt="{{ $photo['title'] }}" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-90"></div>
-                                <div class="absolute bottom-4 left-4 right-4 text-white">
-                                    <span class="text-[10px] uppercase font-semibold tracking-wider text-[#D4AF67] font-sans px-2.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm border border-[#C6A15B]/30 inline-block mb-1">{{ $photo['cat'] }}</span>
-                                    <h4 class="font-serif-luxury text-lg font-medium text-white">{{ $photo['title'] }}</h4>
-                                    <span class="text-xs text-stone-300 font-light font-sans">{{ $photo['location'] }}</span>
-                                </div>
-                            </div>
+                @forelse($halls->filter(fn ($hall) => filled($hall->cover_image ?: ($hall->images[0] ?? null))) as $hall)
+                    <a href="{{ route('public.venue.details', $hall->slug) }}" class="group rounded-xl border border-[#C6A15B]/30 overflow-hidden">
+                        <div class="aspect-[4/3] overflow-hidden bg-stone-900">
+                            <x-venue-listing-image :src="\App\Support\Media::publicUrl($hall->cover_image ?: $hall->images[0])" :hall-name="$hall->name" />
                         </div>
-                    @endif
-                @endforeach
+                        <p class="p-4 font-serif-luxury text-lg">{{ $hall->name }}</p>
+                    </a>
+                @empty
+                    <p class="text-sm text-stone-500">No venue photos have been published yet.</p>
+                @endforelse
             </div>
         </section>
     @endif
-
 
     <!-- ===================================================================
          SECTION 5: ATMOSPHERE & CELEBRATION MOMENTS

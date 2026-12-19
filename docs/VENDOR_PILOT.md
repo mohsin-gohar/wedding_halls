@@ -17,10 +17,15 @@ preferences.
    matching vendor; a conversion must be an active, verified account. Linking
    does not change its marketplace opt-in. An application without a registered
    account does not receive an in-app status notification.
-5. Enable public visibility only through an approved listing opt-in. Confirm
-   the vendor appears in public search and check booking and sign-in eligibility
-   before the trial end, during applicable grace, and after expiry. The expiry
-   job must retain the application and its booking history.
+5. As the vendor owner, go to **Marketplace listing** in the ERP and
+   explicitly request publication. The profile stays hidden while the request
+   is pending. As Super Admin, use **Publish listing** in the vendor rows only
+   after reviewing the consented request. KYC alone does not publish the
+   directory profile. An owner can withdraw the pending request or hide a
+   published profile; an admin can decline or hide a listing. A new request is
+   required after either action. Check search, the direct profile, and the
+   sitemap, and confirm eligibility through the end of the pilot. This does not
+   change the existing hall listing process or silently relist existing vendors.
 6. Do not promise an indefinite free listing or assume editing the subscription
    expiry alone reactivates an expired vendor. If the pilot needs a different
    entitlement start date or a complimentary extension after expiry, agree

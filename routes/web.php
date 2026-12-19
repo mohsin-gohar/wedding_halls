@@ -75,6 +75,7 @@ use App\Livewire\VendorFinanceBoard;
 use App\Livewire\VendorFleetRoster;
 use App\Livewire\VendorGarmentCatalog;
 use App\Livewire\VendorLocationsManager;
+use App\Livewire\VendorMarketplaceListing;
 use App\Livewire\VendorPortfolioManager;
 use App\Livewire\VendorQuoteRequest;
 use App\Livewire\VendorQuotesBoard;
@@ -627,6 +628,7 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
     Route::middleware(['auth', 'tenant.staff'])->get('/vendor/custom-domain', CustomDomainManager::class)->name('vendor.custom-domain');
     // Weekly + date-specific availability used by the marketplace date filter.
     Route::middleware(['auth', 'tenant.staff'])->get('/vendor/availability', VendorAvailabilityManager::class)->name('vendor.availability');
+    Route::get('/vendor/settings/listing', VendorMarketplaceListing::class)->name('vendor.marketplace-listing');
 });
 
 /*

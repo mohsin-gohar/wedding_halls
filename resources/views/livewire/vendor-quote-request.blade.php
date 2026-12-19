@@ -2,7 +2,7 @@
     <!-- Hero strip -->
     <section class="relative bg-[#171513] text-white py-12 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-40" data-parallax="0.2"
-             style="background-image: url('https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=2000&auto=format&fit=crop');"></div>
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');"></div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/60 to-[#171513]/75"></div>
         <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
             <nav class="text-[11px] font-sans uppercase tracking-wider text-stone-400 flex items-center justify-center gap-2" aria-label="Breadcrumb">

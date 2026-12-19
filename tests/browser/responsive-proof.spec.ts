@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { keepDemoPhotosLocal } from './fixtures/demo-media';
 
 const REQUIRED_VIEWPORTS = [320, 360, 390, 768, 1024, 1440, 1920];
 
@@ -81,6 +82,7 @@ test.describe('Responsive browser proof', () => {
 
   test('required public routes stay error-free and without horizontal overflow at every mandated viewport', async ({ page }, testInfo) => {
     const baseURL = testInfo.project.use.baseURL ?? 'http://127.0.0.1:8000';
+    await keepDemoPhotosLocal(page);
     const issues: BrowserIssue[] = [];
 
     for (const width of REQUIRED_VIEWPORTS) {

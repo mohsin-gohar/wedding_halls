@@ -1,6 +1,7 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, type ConsoleMessage, type Page, type Response } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { keepDemoPhotosLocal } from './fixtures/demo-media';
 
 type Login = { email: string; password: string };
 let browserLogins: Record<'admin' | 'owner' | 'customer', Login> | undefined;
@@ -11,6 +12,10 @@ function browserLogin(persona: 'admin' | 'owner' | 'customer'): Login {
   ], { encoding: 'utf8' }));
   return browserLogins![persona];
 }
+
+test.beforeEach(async ({ page }) => {
+  await keepDemoPhotosLocal(page);
+});
 
 const publicSeeds = [
   '/',
@@ -58,6 +63,7 @@ const protectedRoutes = [
   '/vendor/services',
   '/vendor/portfolio',
   '/vendor/locations',
+  '/vendor/settings/listing',
   '/vendor/finance',
   '/vendor/quotes',
   '/customer/dashboard',
@@ -67,19 +73,33 @@ const protectedRoutes = [
 
 async function openPage(page: Page, path: string) {
   const failures: Array<{ type: string; value: string }> = [];
-  page.on('console', message => {
+  const httpFailures: Response[] = [];
+  const onConsole = (message: ConsoleMessage) => {
     if (message.type() === 'error') failures.push({ type: 'console', value: message.text() });
-  });
-  page.on('pageerror', error => failures.push({ type: 'pageerror', value: error.message }));
-  page.on('response', response => {
-    if (response.url().startsWith('http://127.0.0.1:8000') && response.status() >= 400) {
-      failures.push({ type: 'http', value: `${response.status()} ${response.url()}` });
-    }
-  });
+  };
+  const onPageError = (error: Error) => failures.push({ type: 'pageerror', value: error.message });
+  const onResponse = (response: Response) => {
+    if (response.status() >= 400) httpFailures.push(response);
+  };
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  page.on('response', onResponse);
 
-  const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 });
-  await page.waitForTimeout(1500);
-  return { response, failures };
+  try {
+    const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 90_000 });
+    await page.waitForTimeout(1500);
+    const origin = new URL(page.url()).origin;
+    for (const failure of httpFailures) {
+      if (new URL(failure.url()).origin === origin) {
+        failures.push({ type: 'http', value: `${failure.status()} ${failure.url()}` });
+      }
+    }
+    return { response, failures };
+  } finally {
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
+    page.off('response', onResponse);
+  }
 }
 
 async function nativeLogin(page: Page, path: string, email: string, password: string) {
@@ -122,11 +142,11 @@ test.describe('Public website', () => {
         if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) continue;
         let url: URL;
         try {
-          url = new URL(href, 'http://127.0.0.1:8000');
+          url = new URL(href, page.url());
         } catch {
           continue;
         }
-        if (url.origin !== 'http://127.0.0.1:8000') continue;
+        if (url.origin !== new URL(page.url()).origin) continue;
         const path = `${url.pathname}${url.search}`;
         if (path.startsWith('/api/') || path.startsWith('/logout') || path.startsWith('/documents/') || path.startsWith('/webhooks/')) continue;
         if (['/login', '/register', '/customer/login', '/customer/register', '/2fa/setup', '/2fa/verify'].includes(url.pathname)) continue;

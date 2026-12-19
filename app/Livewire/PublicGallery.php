@@ -9,11 +9,11 @@ use Livewire\Component;
 #[Layout('components.layouts.public', ['title' => 'Photo Gallery — Riwaj Grand Pakistan'])]
 class PublicGallery extends Component
 {
-    public string $activeCategory = 'ALL'; // ALL, STAGES, LIGHTING, FLORAL, BANQUET, VIDEOS
+    public string $activeCategory = 'ALL'; // ALL, PHOTOS, VIDEOS
 
     public function setCategory(string $category)
     {
-        $this->activeCategory = $category;
+        $this->activeCategory = in_array($category, ['ALL', 'PHOTOS', 'VIDEOS'], true) ? $category : 'ALL';
     }
 
     public function render()

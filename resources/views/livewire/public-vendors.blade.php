@@ -4,7 +4,7 @@
          =================================================================== -->
     <section class="relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-60" data-parallax="0.25"
-             style="background-image: url('https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop');"></div>
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');"></div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/50 to-[#171513]/70"></div>
 
         <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4 text-center reveal-on-scroll">
@@ -174,17 +174,13 @@
                 @foreach($this->vendors as $vendor)
                     @php
                         $cover = \App\Support\Media::publicUrl(
-                            $vendor->cover_image
-                                ?: ($vendor->portfolioMedia->first()?->path
-                                    ?: 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=800&auto=format&fit=crop')
+                            $vendor->cover_image ?: $vendor->portfolioMedia->firstWhere('type', 'IMAGE')?->path
                         );
                     @endphp
                     <article class="group relative bg-white dark:bg-[#1C1917] rounded-2xl overflow-hidden border border-[#C6A15B]/25 hover:border-[#C6A15B]/60 transition-all duration-300 shadow-[0_6px_24px_-6px_rgba(23,21,19,0.12)] hover:shadow-[0_20px_44px_-12px_rgba(23,21,19,0.28)] hover:-translate-y-1">
                         <a href="{{ route('public.vendor-profile', ['slug' => $vendor->slug]) }}" class="block">
                             <div class="relative h-44 overflow-hidden">
-                                <img src="{{ $cover }}" alt="{{ $vendor->name }} portfolio"
-                                     loading="lazy" decoding="async"
-                                     class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.06]">
+                                <x-venue-listing-image :src="$cover" :hall-name="$vendor->name" />
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent"></div>
 
                                 @if($vendor->is_featured)

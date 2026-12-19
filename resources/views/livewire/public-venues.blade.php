@@ -4,7 +4,7 @@
          =================================================================== -->
     <section class="parallax-window relative bg-[#171513] text-white py-20 border-b border-[#C6A15B]/30 overflow-hidden">
         <div class="parallax-bg opacity-75" data-parallax="0.25"
-             style="background-image: url('https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=2000&auto=format&fit=crop');">
+             style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
         </div>
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/40 to-[#171513]/65"></div>
         <div class="absolute inset-0 bg-black/20"></div>
@@ -217,7 +217,7 @@
                 <!-- Lahore -->
                 <button type="button" wire:click="$set('city', 'Lahore')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
-                    <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=800&auto=format&fit=crop"
+                    <img src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
@@ -231,7 +231,7 @@
                 <!-- Karachi -->
                 <button type="button" wire:click="$set('city', 'Karachi')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
-                    <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop"
+                    <img src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
@@ -245,7 +245,7 @@
                 <!-- Islamabad -->
                 <button type="button" wire:click="$set('city', 'Islamabad')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
-                    <img src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop"
+                    <img src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
@@ -259,7 +259,7 @@
                 <!-- Faisalabad -->
                 <button type="button" wire:click="$set('city', 'Faisalabad')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
-                    <img src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop"
+                    <img src="{{ asset('images/riwaj-home-hero-640.webp') }}"
                          alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>

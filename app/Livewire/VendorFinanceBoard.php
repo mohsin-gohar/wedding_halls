@@ -137,7 +137,7 @@ class VendorFinanceBoard extends Component
             ->where('tenant_id', Auth::user()->tenant_id)
             ->where('status', 'PENDING')
             ->where('method', CashOnlyPayments::CASH)
-            ->with(['serviceBooking:id,booking_reference,event_name', 'customer:id,name'])
+            ->with(['booking:id,booking_reference,event_name', 'customer:id,name'])
             ->orderByDesc('created_at')
             ->limit(50)
             ->get();
@@ -181,7 +181,7 @@ class VendorFinanceBoard extends Component
                 return;
             }
 
-            $this->feedbackMessage = 'Cash payment verified. Booking balance and wallet ledger updated.';
+            $this->feedbackMessage = 'Cash payment verified. Booking balance updated.';
             $this->errorMessage = null;
         } catch (ServiceBookingException $e) {
             $this->errorMessage = $e->getMessage();

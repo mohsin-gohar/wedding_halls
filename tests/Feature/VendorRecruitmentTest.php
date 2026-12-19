@@ -287,7 +287,8 @@ class VendorRecruitmentTest extends TestCase
             $this->travelTo(Carbon::parse('2026-12-30 09:00:00'));
             Livewire::actingAs($admin)->test(AdminDashboard::class)
                 ->call('approveVendor', $tenant->id)
-                ->assertHasNoErrors();
+                ->assertHasNoErrors()
+                ->assertSet('feedbackMessage', "Vendor [{$business}] has passed KYC. Marketplace directory opt-in is still off.");
             Livewire::actingAs($admin)->test(VendorRecruitmentAdmin::class)
                 ->call('linkConvertedTenant', $application->id, $tenant->id)
                 ->call('setStatus', $application->id, 'ONBOARDING')
@@ -299,10 +300,24 @@ class VendorRecruitmentTest extends TestCase
             $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'VENDOR_RECRUITMENT']);
 
             Auth::logout();
+            $profile = route('public.vendor-profile', $tenant->slug);
             Livewire::test(PublicVendors::class)->set('search', $business)->assertDontSee($business);
-            // Fixture stands for a separately approved listing opt-in.
+            $this->get($profile)->assertNotFound();
+            $this->get(route('sitemap'))->assertOk()->assertDontSee($profile, false);
+
+            // Fixture stands for a separately approved listing opt-in, not an admin UI action.
             $tenant->update(['marketplace_visible' => true]);
             Livewire::test(PublicVendors::class)->set('search', $business)->assertSee($business);
+            $this->get($profile)->assertOk()->assertSee($business);
+            $this->get(route('sitemap'))->assertOk()->assertSee($profile, false);
+
+            // Withdrawal removes the listing immediately but preserves the application.
+            $tenant->update(['marketplace_visible' => false]);
+            Livewire::test(PublicVendors::class)->set('search', $business)->assertDontSee($business);
+            $this->get($profile)->assertNotFound();
+            $this->get(route('sitemap'))->assertOk()->assertDontSee($profile, false);
+            $this->assertSame($tenant->id, $application->fresh()->converted_tenant_id);
+            $tenant->update(['marketplace_visible' => true]);
 
             $this->travelTo($expiry->copy()->addDay());
             app(SubscriptionService::class)->checkAndExpireSubscriptions();
