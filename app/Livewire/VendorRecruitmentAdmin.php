@@ -2,7 +2,6 @@
 
 namespace App\Livewire;
 
-use App\Models\AuditLog;
 use App\Models\Tenant;
 use App\Models\VendorCategory;
 use App\Models\VendorRecruitmentApplication;
@@ -20,11 +19,11 @@ class VendorRecruitmentAdmin extends Component
 
     public string $status = 'ALL';
 
-    public string $notesFor = '';
+    /** @var array<string, string> */
+    public array $noteDrafts = [];
 
-    public string $note = '';
-
-    public string $rejectionReason = '';
+    /** @var array<string, string> */
+    public array $rejectionReasons = [];
 
     public function mount(): void
     {
@@ -39,56 +38,41 @@ class VendorRecruitmentAdmin extends Component
     public function setStatus(string $id, string $status, ?string $reason = null): void
     {
         $this->assertAdmin();
-        app(VendorRecruitmentService::class)->transition($id, $status, (int) auth()->id(), $reason, $this->note ?: null);
+        app(VendorRecruitmentService::class)->transition($id, $status, (int) auth()->id(), $reason);
+        $this->resetValidation('rejectionReasons.'.$id);
     }
 
     public function reject(string $id): void
     {
-        $this->setStatus($id, 'REJECTED', $this->rejectionReason ?: null);
-        $this->rejectionReason = '';
+        $data = $this->validate(['rejectionReasons.'.$id => ['required', 'string', 'max:1000']]);
+        $this->setStatus($id, 'REJECTED', $data['rejectionReasons'][$id]);
+        unset($this->rejectionReasons[$id]);
     }
 
     public function assignCategory(string $id, ?string $categoryId): void
     {
         $this->assertAdmin();
 
-        $application = VendorRecruitmentApplication::query()->whereKey($id)->firstOrFail();
-        $category = $categoryId ? VendorCategory::query()->whereKey((int) $categoryId)->where('is_active', true)->firstOrFail() : null;
-
-        $checklist = (array) ($application->onboarding_checklist ?? []);
-        $checklist['category_assigned'] = $category !== null;
-
-        $total = count(VendorRecruitmentApplication::ONBOARDING_ITEMS);
-        $application->update([
-            'vendor_category_id' => $category?->id,
-            'category_slug' => $category?->slug,
-            'onboarding_checklist' => $checklist,
-            'profile_completion' => (int) round(count(array_filter($checklist)) / max(1, $total) * 100),
-        ]);
-        AuditLog::log('VENDOR_RECRUITMENT_CATEGORY_ASSIGNED', "Vendor recruitment category assigned for [{$application->id}].", null, 'VendorRecruitmentApplication', (string) $application->id);
+        app(VendorRecruitmentService::class)->assignCategory($id, $categoryId ? (int) $categoryId : null, (int) auth()->id());
     }
 
     public function linkConvertedTenant(string $id, ?string $tenantId): void
     {
         $this->assertAdmin();
-        $application = VendorRecruitmentApplication::query()->whereKey($id)->firstOrFail();
-        $tenantId = trim((string) $tenantId) ?: null;
-        if ($tenantId !== null) {
-            Tenant::query()->whereKey($tenantId)->firstOrFail();
-        }
-        $application->update(['converted_tenant_id' => $tenantId]);
-        AuditLog::log('VENDOR_RECRUITMENT_CONVERTED', "Vendor recruitment conversion linked for [{$application->id}].", $tenantId, 'VendorRecruitmentApplication', (string) $application->id);
+        app(VendorRecruitmentService::class)->linkConvertedTenant($id, $tenantId, (int) auth()->id());
+        $this->resetValidation('conversion.'.$id);
     }
 
     public function addNote(string $id): void
     {
         $this->assertAdmin();
-        if (trim($this->note) === '') {
+        if (trim((string) ($this->noteDrafts[$id] ?? '')) === '') {
             return;
         }
-        app(VendorRecruitmentService::class)->addAdminNote($id, $this->note, (int) auth()->id());
-        $this->note = '';
-        $this->notesFor = '';
+
+        $data = $this->validate(['noteDrafts.'.$id => ['required', 'string', 'max:2000']]);
+        app(VendorRecruitmentService::class)->addAdminNote($id, $data['noteDrafts'][$id], (int) auth()->id());
+        unset($this->noteDrafts[$id]);
     }
 
     public function toggleOnboarding(string $id, string $key, bool $done): void
@@ -124,7 +108,8 @@ class VendorRecruitmentAdmin extends Component
             'statuses' => VendorRecruitmentApplication::STATUSES,
             'onboardingItems' => VendorRecruitmentApplication::ONBOARDING_ITEMS,
             'categories' => VendorCategory::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
-            'tenants' => Tenant::query()->orderBy('name')->limit(500)->get(['id', 'name']),
+            'tenants' => Tenant::query()->where('is_active', true)->where('verification_status', Tenant::VERIFICATION_STATUS_APPROVED)
+                ->orderBy('name')->limit(500)->get(['id', 'name']),
             'report' => [
                 'total' => VendorRecruitmentApplication::count(),
                 'pending' => VendorRecruitmentApplication::where('status', 'PENDING')->count(),

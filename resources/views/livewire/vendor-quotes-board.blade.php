@@ -72,6 +72,13 @@
                                 <div><span class="block text-[10px] uppercase tracking-wider font-semibold text-stone-400">Budget</span><span>{{ $rfq->budget_range }}</span></div>
                             </div>
 
+                            @php
+                                $requestedItem = data_get($rfq->preferences, 'package_name') ?? data_get($rfq->preferences, 'service_name');
+                            @endphp
+                            @if(is_string($requestedItem) && filled($requestedItem))
+                                <p class="text-xs text-stone-600 dark:text-stone-300">Requested item: <strong>{{ $requestedItem }}</strong></p>
+                            @endif
+
                             @if($rfq->requirements)
                                 <p class="text-xs text-stone-600 dark:text-stone-300 font-sans leading-relaxed border-l-2 border-[#C6A15B]/40 pl-3">{{ Str::limit($rfq->requirements, 220) }}</p>
                             @endif

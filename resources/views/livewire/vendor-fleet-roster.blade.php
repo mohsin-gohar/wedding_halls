@@ -115,6 +115,56 @@
         </section>
     </div>
 
+    <section aria-labelledby="roster-maintenance" class="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-stone-900">
+        <h2 id="roster-maintenance" class="font-serif-luxury text-2xl">Vehicle maintenance</h2>
+        <p class="text-sm text-stone-600">Set time aside for servicing. A vehicle cannot be dispatched during maintenance, and a booked dispatch cannot be overwritten. Times use {{ $zone }}.</p>
+        @if ($canWrite)
+            <form wire:submit="scheduleMaintenance" class="grid gap-3 rounded-xl bg-stone-50 p-4 text-sm md:grid-cols-2">
+                <label class="space-y-1">Vehicle to service
+                    <select wire:model="maintenance.vehicleId" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                        <option value="">Choose a vehicle</option>
+                        @foreach ($maintenanceVehicles as $item)
+                            <option value="{{ $item->id }}">{{ $item->model }}{{ $item->registration_number ? ' · '.$item->registration_number : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="space-y-1">Reason for maintenance
+                    <input type="text" wire:model="maintenance.reason" maxlength="120" placeholder="e.g. Annual service" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                </label>
+                <label class="space-y-1">Maintenance start
+                    <input type="datetime-local" wire:model="maintenance.startsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                </label>
+                <label class="space-y-1">Maintenance end
+                    <input type="datetime-local" wire:model="maintenance.endsAt" required class="block w-full rounded-lg border border-stone-300 px-3 py-2">
+                </label>
+                <button type="submit" wire:loading.attr="disabled" wire:target="scheduleMaintenance" class="w-fit rounded-lg bg-[#171513] px-4 py-2 font-semibold text-[#E8DCBE]">Block vehicle time</button>
+            </form>
+        @endif
+
+        <ul class="divide-y divide-stone-100 text-sm">
+            @forelse ($maintenanceWindows as $item)
+                @php
+                    $start = \Carbon\CarbonImmutable::parse($item->starts_at, 'UTC')->setTimezone($zone);
+                    $end = \Carbon\CarbonImmutable::parse($item->ends_at, 'UTC')->setTimezone($zone);
+                    $elapsed = $end->isPast();
+                @endphp
+                <li wire:key="fleet-maintenance-{{ $item->id }}" class="flex flex-wrap items-start justify-between gap-3 py-4">
+                    <div>
+                        <p class="font-semibold">{{ $item->vehicle_label }} · {{ $item->reason }}</p>
+                        <p class="text-stone-600">{{ $start->format('M j, Y H:i') }} to {{ $end->format('M j, Y H:i') }}</p>
+                        <p>{{ $item->cancelled_at ? 'Cancelled' : ($elapsed ? 'Elapsed' : ($start->isPast() ? 'In progress' : 'Scheduled')) }}</p>
+                    </div>
+                    @if ($canWrite && ! $item->cancelled_at && ! $elapsed)
+                        <button type="button" wire:click="cancelMaintenance({{ $item->id }})" wire:confirm="Cancel this maintenance window and release the vehicle for dispatch?" class="rounded-lg border border-stone-300 px-3 py-2 underline">Cancel maintenance</button>
+                    @endif
+                </li>
+            @empty
+                <li class="py-3 text-stone-600">No maintenance windows have been scheduled.</li>
+            @endforelse
+        </ul>
+        {{ $maintenanceWindows->links() }}
+    </section>
+
     <section aria-labelledby="roster-dispatches" class="space-y-4 rounded-2xl border border-stone-200 bg-white p-5 text-stone-900">
         <h2 id="roster-dispatches" class="font-serif-luxury text-2xl">Booking dispatches</h2>
         <p class="text-sm text-stone-600">Times use {{ $zone }}. Cancelling a dispatch releases its vehicle and driver without deleting its history.</p>

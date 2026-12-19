@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\CarFleet;
 use App\Models\FleetDispatch;
 use App\Models\FleetDriver;
+use App\Models\FleetMaintenanceWindow;
 use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\User;
@@ -121,14 +122,7 @@ class FleetRosterService
             'endsAt' => ['required', 'date_format:Y-m-d\TH:i'],
         ])->validate();
 
-        $start = $this->parseLocal($data['startsAt'], $tenant, 'startsAt');
-        $end = $this->parseLocal($data['endsAt'], $tenant, 'endsAt');
-        if ($start >= $end) {
-            throw ValidationException::withMessages(['endsAt' => 'Return must be after departure.']);
-        }
-        if ($end <= CarbonImmutable::now('UTC')) {
-            throw ValidationException::withMessages(['endsAt' => 'Return must be in the future.']);
-        }
+        [$start, $end] = $this->localInterval($data, $tenant, 'Return', 'departure');
 
         return DB::transaction(function () use ($tenant, $data, $start, $end): FleetDispatch {
             $this->lockTenant($tenant);
@@ -136,9 +130,11 @@ class FleetRosterService
                 ->whereIn('status', self::BOOKABLE_STATUSES)->lockForUpdate()->findOrFail($data['bookingId']);
             $vehicle = $this->vehicles($tenant)->whereNull('archived_at')->where('is_available', true)->findOrFail($data['vehicleId']);
             $driver = $this->drivers($tenant)->whereNull('archived_at')->findOrFail($data['driverId']);
-            $conflict = $this->blockingDispatches($tenant)
-                ->where('starts_at', '<', $end->toDateTimeString())
-                ->where('ends_at', '>', $start->toDateTimeString())
+            if ($this->overlapping($this->blockingMaintenance($tenant), $start, $end)->where('car_fleet_id', $vehicle->id)->exists()) {
+                throw ValidationException::withMessages(['startsAt' => 'This vehicle has scheduled maintenance during that time.']);
+            }
+
+            $conflict = $this->overlapping($this->blockingDispatches($tenant), $start, $end)
                 ->where(fn (Builder $query) => $query->where('car_fleet_id', $vehicle->id)->orWhere('fleet_driver_id', $driver->id))
                 ->exists();
 
@@ -152,7 +148,7 @@ class FleetRosterService
                 'car_fleet_id' => $vehicle->id,
                 'fleet_driver_id' => $driver->id,
                 'booking_reference' => $booking->booking_reference,
-                'vehicle_label' => $vehicle->model.($vehicle->registration_number ? ' · '.$vehicle->registration_number : ''),
+                'vehicle_label' => $this->vehicleLabel($vehicle),
                 'driver_name' => $driver->name,
                 'starts_at' => $start->toDateTimeString(),
                 'ends_at' => $end->toDateTimeString(),
@@ -176,6 +172,71 @@ class FleetRosterService
         });
     }
 
+    public function scheduleMaintenance(User $actor, array $data): FleetMaintenanceWindow
+    {
+        $tenant = $this->tenant($actor, true);
+        if (is_string($data['reason'] ?? null)) {
+            $data['reason'] = trim($data['reason']);
+        }
+        $data = Validator::make($data, [
+            'vehicleId' => ['required', 'integer', 'min:1'],
+            'reason' => ['required', 'string', 'max:120'],
+            'startsAt' => ['required', 'date_format:Y-m-d\TH:i'],
+            'endsAt' => ['required', 'date_format:Y-m-d\TH:i'],
+        ])->validate();
+
+        [$start, $end] = $this->localInterval($data, $tenant, 'Maintenance end', 'its start');
+
+        return DB::transaction(function () use ($tenant, $data, $start, $end): FleetMaintenanceWindow {
+            $this->lockTenant($tenant);
+            $vehicle = $this->vehicles($tenant)->whereNull('archived_at')->findOrFail($data['vehicleId']);
+
+            if ($this->overlapping($this->blockingDispatches($tenant), $start, $end)->where('car_fleet_id', $vehicle->id)->exists()) {
+                throw ValidationException::withMessages(['startsAt' => 'This vehicle already has a booked dispatch during that time.']);
+            }
+            if ($this->overlapping($this->blockingMaintenance($tenant), $start, $end)->where('car_fleet_id', $vehicle->id)->exists()) {
+                throw ValidationException::withMessages(['startsAt' => 'This vehicle already has a maintenance window during that time.']);
+            }
+
+            $window = FleetMaintenanceWindow::create([
+                'tenant_id' => $tenant->id,
+                'car_fleet_id' => $vehicle->id,
+                'vehicle_label' => $this->vehicleLabel($vehicle),
+                'reason' => $data['reason'],
+                'starts_at' => $start->toDateTimeString(),
+                'ends_at' => $end->toDateTimeString(),
+            ]);
+            AuditLog::log('FLEET_MAINTENANCE_SCHEDULED', 'Fleet maintenance window scheduled.', $tenant->id, FleetMaintenanceWindow::class, (string) $window->id);
+
+            return $window;
+        });
+    }
+
+    public function cancelMaintenance(User $actor, int $id): void
+    {
+        $tenant = $this->tenant($actor, true);
+
+        DB::transaction(function () use ($tenant, $id): void {
+            $this->lockTenant($tenant);
+            $window = $this->maintenance($tenant)->findOrFail($id);
+            if ($window->cancelled_at !== null) {
+                return;
+            }
+
+            if (CarbonImmutable::parse($window->ends_at, 'UTC')->isPast()) {
+                throw ValidationException::withMessages(['endsAt' => 'An elapsed window cannot be cancelled.']);
+            }
+
+            $window->update(['cancelled_at' => now()]);
+            AuditLog::log('FLEET_MAINTENANCE_CANCELLED', 'Fleet maintenance window cancelled.', $tenant->id, FleetMaintenanceWindow::class, (string) $window->id);
+        });
+    }
+
+    public function maintenance(Tenant $tenant): Builder
+    {
+        return FleetMaintenanceWindow::query()->where('tenant_id', $tenant->id);
+    }
+
     public function vehicles(Tenant $tenant): Builder
     {
         return CarFleet::query()->where('tenant_id', $tenant->id);
@@ -190,6 +251,38 @@ class FleetRosterService
     {
         return in_array($tenant->timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)
             ? $tenant->timezone : (string) config('app.timezone', 'UTC');
+    }
+
+    private function localInterval(array $data, Tenant $tenant, string $endLabel, string $startLabel): array
+    {
+        $start = $this->parseLocal($data['startsAt'], $tenant, 'startsAt');
+        $end = $this->parseLocal($data['endsAt'], $tenant, 'endsAt');
+
+        if ($start >= $end) {
+            throw ValidationException::withMessages(['endsAt' => "{$endLabel} must be after {$startLabel}."]);
+        }
+        if ($end <= CarbonImmutable::now('UTC')) {
+            throw ValidationException::withMessages(['endsAt' => "{$endLabel} must be in the future."]);
+        }
+
+        return [$start, $end];
+    }
+
+    private function vehicleLabel(CarFleet $vehicle): string
+    {
+        return $vehicle->model.($vehicle->registration_number ? ' · '.$vehicle->registration_number : '');
+    }
+
+    private function overlapping(Builder $query, CarbonImmutable $start, CarbonImmutable $end): Builder
+    {
+        // Half-open intervals allow one job to start when the other ends.
+        return $query->where('starts_at', '<', $end->toDateTimeString())
+            ->where('ends_at', '>', $start->toDateTimeString());
+    }
+
+    private function blockingMaintenance(Tenant $tenant): Builder
+    {
+        return $this->maintenance($tenant)->whereNull('cancelled_at');
     }
 
     private function parseLocal(string $value, Tenant $tenant, string $field): CarbonImmutable

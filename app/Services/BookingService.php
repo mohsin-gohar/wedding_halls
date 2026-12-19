@@ -9,6 +9,7 @@ use App\Models\Hall;
 use App\Models\Package;
 use App\Models\Payment;
 use App\Models\Tenant;
+use App\Support\CalendarWindow;
 use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
 use Carbon\Carbon;
@@ -58,12 +59,11 @@ class BookingService
             throw new \InvalidArgumentException('A valid hall is required for a reservation.');
         }
 
-        $eventDate = Carbon::parse($data['event_date'])->format('Y-m-d');
-        $slotType = strtoupper((string) $data['slot_type']);
-
-        if (Carbon::parse($eventDate)->isBefore(Carbon::today())) {
-            throw new \InvalidArgumentException('The event date cannot be in the past.');
+        $eventDate = CalendarWindow::parseDate($data['event_date'] ?? null)?->toDateString();
+        if ($eventDate === null) {
+            throw new \InvalidArgumentException('A valid event date is required.');
         }
+        $slotType = strtoupper((string) $data['slot_type']);
 
         if (! in_array($slotType, ['AFTERNOON', 'EVENING', 'NIGHT', 'FULL_DAY'], true)) {
             throw new \InvalidArgumentException('Unsupported booking slot.');
@@ -72,6 +72,7 @@ class BookingService
         // The hall record is the only authority for tenant ownership. Resolve it
         // before trusting any caller-controlled financial or lifecycle value.
         $hall = Hall::with(['tenant', 'venue'])->findOrFail($hallId);
+        $this->assertNotPast($eventDate, $hall->tenant);
 
         if (
             ! $hall->is_active
@@ -90,11 +91,10 @@ class BookingService
 
         $data = $this->authorizeReservationInput($data, $hall);
 
-        // Serialize every reservation decision for this hall/date. A date-level lock is
-        // required because FULL_DAY conflicts with all three individual shifts. The
-        // store is configurable (BOOKING_LOCK_STORE) and defaults to the shared
-        // database store so the mutex is honoured by every application instance.
-        $lockKey = "lock:hall:{$hallId}:date:{$eventDate}";
+        // Overnight windows and turnover can conflict across dates. Serialize
+        // all decisions for a hall; the database row locks below remain the
+        // authoritative guard beneath the shared cache mutex.
+        $lockKey = "lock:hall:{$hallId}:reservations";
         $lock = $this->reservationLock($lockKey);
 
         try {
@@ -134,6 +134,8 @@ class BookingService
                 ) {
                     throw new \InvalidArgumentException('Venue is not accepting bookings.');
                 }
+
+                $this->assertNotPast($eventDate, $tenant);
 
                 // Authoritative quota check under the tenant row lock: two
                 // concurrent reservations cannot both consume the last slot.
@@ -425,6 +427,13 @@ class BookingService
      * local/testing that configuration must fail closed rather than silently
      * allow a double booking (F25).
      */
+    private function assertNotPast(string $date, ?Tenant $tenant): void
+    {
+        if ($date < Carbon::today(CalendarWindow::timezone($tenant?->timezone))->toDateString()) {
+            throw new \InvalidArgumentException('The event date cannot be in the past.');
+        }
+    }
+
     private function reservationLock(string $lockKey): Lock
     {
         $store = (string) config('booking.lock_store');
@@ -508,11 +517,11 @@ class BookingService
         $eventDate = Carbon::parse($snapshot->event_date)->format('Y-m-d');
         $slotType = strtoupper((string) $snapshot->slot_type);
 
-        if (in_array($status, ['HOLD', 'CONFIRMED'], true) && Carbon::parse($eventDate)->isBefore(Carbon::today())) {
-            throw new \InvalidArgumentException('The event date cannot be in the past.');
+        if (in_array($status, ['HOLD', 'CONFIRMED'], true)) {
+            $this->assertNotPast($eventDate, $hall->tenant);
         }
 
-        $lockKey = "lock:hall:{$hall->id}:date:{$eventDate}";
+        $lockKey = "lock:hall:{$hall->id}:reservations";
         $lock = $this->reservationLock($lockKey);
 
         try {
@@ -559,6 +568,7 @@ class BookingService
                     ->firstOrFail();
 
                 if (in_array($status, ['HOLD', 'CONFIRMED'], true)) {
+                    $this->assertNotPast($eventDate, $tenant);
                     $conflict = $this->slotConflictQuery((string) $lockedHall->id, $eventDate, $slotType)
                         ->where('id', '!=', $lockedBooking->id)
                         ->lockForUpdate()

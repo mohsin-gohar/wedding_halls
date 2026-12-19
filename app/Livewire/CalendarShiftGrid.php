@@ -448,59 +448,71 @@ class CalendarShiftGrid extends Component
             ? $this->accessibleHalls()->whereKey($this->selectedHallId)->first()
             : null;
 
-        // Fetch bookings strictly scoped to this tenant and hall.
-        // NOTE: event_date is a DATE column; whereBetween() is the only range
-        // predicate needed. A redundant whereRaw('date(event_date) ...') was
-        // removed: it was driver-coupled (not PostgreSQL-safe) and duplicated
-        // the same range check.
         $bookings = [];
+        $blockedSlots = [];
         $this->slotConflicts = [];
         if ($selectedHall) {
+            $availability = app(HallAvailabilityService::class);
+            $radius = $availability->overlapRadius($selectedHall);
+            $from = $rangeStart->toDateString();
+            $to = $rangeEnd->toDateString();
             $priority = ['CONFIRMED' => 0, 'HOLD' => 1, 'INQUIRY' => 2];
             $bookingsList = Booking::where('tenant_id', $selectedHall->tenant_id)
                 ->where('hall_id', $selectedHall->id)
-                ->whereDate('event_date', '>=', $rangeStart->toDateString())
-                ->whereDate('event_date', '<=', $rangeEnd->toDateString())
+                ->whereBetween('event_date', $availability->expandDates($from, $to, $radius))
                 ->whereIn('status', ['CONFIRMED', 'HOLD', 'INQUIRY'])
                 ->get()
                 ->sortBy(fn ($b) => [$priority[strtoupper($b->status)] ?? 9, (string) $b->created_at])
                 ->values();
 
-            // Group ALL bookings per date+shift. The first (by status priority)
-            // is shown; every additional *blocking* booking is surfaced as a
-            // data-integrity warning instead of being silently hidden with ??=.
-            $grouped = [];
-            foreach ($bookingsList as $b) {
-                $date = $b->event_date->format('Y-m-d');
-                $slots = strtoupper($b->slot_type) === 'FULL_DAY'
-                    ? ['AFTERNOON', 'EVENING', 'NIGHT']
-                    : [strtoupper($b->slot_type)];
+            // Keep normal cards and the agenda anchored to each booking's
+            // actual event date; neighbour conflicts get a separate indicator.
+            foreach ($bookingsList as $booking) {
+                $date = $booking->event_date->toDateString();
+                if ($date < $from || $date > $to) {
+                    continue;
+                }
+
+                $slots = strtoupper($booking->slot_type) === 'FULL_DAY'
+                    ? ShiftWindows::BOOKABLE_KEYS
+                    : [strtoupper($booking->slot_type)];
                 foreach ($slots as $slot) {
-                    $grouped[$date.'_'.$slot][] = $b;
+                    $bookings[$date.'_'.$slot] ??= $booking;
                 }
             }
 
-            $availability = app(HallAvailabilityService::class);
+            $blockingByDate = $bookingsList
+                ->whereIn('status', HallAvailabilityService::BLOCKING_STATUSES)
+                ->groupBy(fn (Booking $booking) => $booking->event_date->toDateString());
 
-            foreach ($grouped as $key => $items) {
-                $bookings[$key] = $items[0];
+            for ($cursor = $rangeStart->copy(); $cursor->lte($rangeEnd); $cursor->addDay()) {
+                $date = $cursor->toDateString();
+                $nearby = collect();
+                for ($offset = -$radius; $offset <= $radius; $offset++) {
+                    $nearby = $nearby->concat($blockingByDate->get($cursor->copy()->addDays($offset)->toDateString(), []));
+                }
+                foreach (ShiftWindows::BOOKABLE_KEYS as $slot) {
+                    $key = $date.'_'.$slot;
+                    $conflicts = $availability->conflictingBookings($selectedHall, $nearby, $slot, $date);
+                    if ($conflicts !== []) {
+                        $blockedSlots[$key] = true;
+                    }
 
-                // Use the same window/buffer overlap rules as booking writes so
-                // an overbooked shift is never hidden by a naive slot match.
-                $blocking = array_values(array_filter(
-                    $items,
-                    fn ($b) => in_array(strtoupper($b->status), HallAvailabilityService::BLOCKING_STATUSES, true)
-                ));
-                $slot = substr($key, strpos($key, '_') + 1);
-                $conflicts = $availability->conflictingBookings($selectedHall, $blocking, $slot);
-
-                if (count($conflicts) > 1) {
-                    $this->slotConflicts[$key] = array_map(fn ($b) => [
-                        'id' => $b->id,
-                        'customer_name' => $b->customer_name,
-                        'event_type' => $b->event_type,
-                        'status' => strtoupper($b->status),
-                    ], $conflicts);
+                    // A hypothetical slot that touches two otherwise separate
+                    // events is blocked, not necessarily a data conflict. Only
+                    // warn when an actual blocking booking in this slot overlaps.
+                    $current = $bookings[$key] ?? null;
+                    if ($current && in_array($current->status, HallAvailabilityService::BLOCKING_STATUSES, true)) {
+                        $actual = $availability->conflictingBookings($selectedHall, $nearby, (string) $current->slot_type, $date);
+                        if (count($actual) > 1) {
+                            $this->slotConflicts[$key] = array_map(fn ($b) => [
+                                'id' => $b->id,
+                                'customer_name' => $b->customer_name,
+                                'event_type' => $b->event_type,
+                                'status' => strtoupper($b->status),
+                            ], $actual);
+                        }
+                    }
                 }
             }
         }
@@ -527,6 +539,7 @@ class CalendarShiftGrid extends Component
             'days' => $days,
             'visibleDays' => $visibleDays,
             'bookings' => $bookings,
+            'blockedSlots' => $blockedSlots,
             'monthTitle' => $startOfMonth->format('F Y'),
             'rangeTitle' => $rangeStart->format('d M').' – '.$rangeEnd->format('d M Y'),
             'shiftWindows' => ShiftWindows::normalize($selectedHall?->tenant?->shift_windows),

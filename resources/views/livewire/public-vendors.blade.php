@@ -124,6 +124,29 @@
          SECTION 3: VENDOR CARDS
          =================================================================== -->
     <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14">
+        @php
+            $comparisonIds = $this->comparisonIds;
+        @endphp
+        @if($comparisonIds !== [])
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-6 rounded-xl border border-[#C6A15B]/40 px-4 py-3" aria-label="Vendor comparison">
+                <p class="text-sm font-semibold" role="status">{{ count($comparisonIds) }} of {{ \App\Livewire\VendorCompare::MAX }} vendors selected</p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <a href="{{ route('public.vendors', array_filter([
+                            'category' => $category !== 'all' ? $category : null,
+                            'city' => $city !== 'All' ? $city : null,
+                            'search' => $search, 'budget' => $budget, 'rating' => $rating,
+                            'verified' => $verified, 'availableOn' => $availableOn,
+                            'sort' => $sort !== 'featured' ? $sort : null,
+                        ])) }}" wire:click.prevent="clearComparison" class="text-sm underline underline-offset-2">Clear selection</a>
+                    @if(count($comparisonIds) >= 2)
+                        <a href="{{ route('public.vendors.compare', ['ids' => implode(',', $comparisonIds)]) }}" class="btn-gold !h-9 !px-3 text-xs">Compare selected</a>
+                    @else
+                        <p class="text-xs text-stone-600 dark:text-stone-300">Select one more vendor to compare.</p>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         <div class="flex items-center justify-between mb-6">
             <p class="text-sm text-stone-600 dark:text-stone-300 font-sans">
                 <strong class="text-[#171513] dark:text-[#C6A15B]">{{ $this->vendors->total() }}</strong>
@@ -133,7 +156,7 @@
                         ?? $this->subcategories->firstWhere('slug', $category)?->name
                         ?? 'vendors') }}
             </p>
-            @if($search || $city !== 'All' || $budget || $rating || $category !== 'all')
+            @if($search || $city !== 'All' || $budget || $rating || $verified || $availableOn || $category !== 'all' || $sort !== 'featured')
                 <button type="button" wire:click="resetFilters" class="text-xs font-semibold uppercase tracking-wider text-[#8F7239] hover:text-[#C6A15B] transition-colors">Clear all</button>
             @endif
         </div>
@@ -214,7 +237,15 @@
                         <div class="px-4 pb-4 flex items-center justify-between gap-2">
                             @livewire('favorite-vendor-button', ['tenantId' => $vendor->id], key('favorite-'.$vendor->id))
                             <div class="flex items-center gap-3">
-                                <a href="{{ route('public.vendors.compare', ['ids' => $vendor->id]) }}" class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-[#C6A15B]">Compare</a>
+                                @php
+                                    $isCompared = in_array($vendor->id, $comparisonIds, true);
+                                @endphp
+                                <button type="button" x-data x-bind:disabled="false" disabled wire:click="toggleComparison('{{ $vendor->id }}')"
+                                        aria-label="Compare {{ $vendor->name }}" aria-pressed="{{ $isCompared ? 'true' : 'false' }}"
+                                        @disabled(! $isCompared && count($comparisonIds) >= \App\Livewire\VendorCompare::MAX)
+                                        class="text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 hover:text-[#C6A15B] disabled:cursor-not-allowed disabled:opacity-50">
+                                    {{ $isCompared ? 'Comparing' : 'Compare' }}
+                                </button>
                                 <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="text-[10px] font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] hover:underline">Get a Quote</a>
                             </div>
                         </div>

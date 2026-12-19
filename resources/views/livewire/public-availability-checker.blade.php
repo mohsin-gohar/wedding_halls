@@ -47,6 +47,7 @@
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
             @foreach($halls as $hall)
                 @php
+                    $pastVenueDate = $date->toDateString() < \Carbon\Carbon::today(\App\Support\CalendarWindow::timezone($hall->tenant?->timezone))->toDateString();
                     $bAfternoon = $bookings->get($hall->id . '_AFTERNOON');
                     $bEvening = $bookings->get($hall->id . '_EVENING');
                     $bNight = $bookings->get($hall->id . '_NIGHT');
@@ -72,7 +73,9 @@
                                     <span class="text-xs font-bold text-[#171513] dark:text-white block font-sans">Afternoon Lunch</span>
                                     <span class="text-[10px] text-stone-500 dark:text-stone-400 font-mono">{{ \App\Support\ShiftWindows::labelForSlot($hall->tenant?->shift_windows, 'AFTERNOON') }}</span>
                                 </div>
-                                @if($bAfternoon)
+                                @if($pastVenueDate)
+                                    <span class="text-xs text-stone-600 dark:text-stone-300">Past venue date</span>
+                                @elseif($bAfternoon)
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-white/10 font-mono rounded-md">
                                         <span class="w-1.5 h-1.5 rounded-full {{ $bAfternoon->status === 'CONFIRMED' ? 'bg-stone-400' : 'bg-[#C6A15B]' }}"></span>
                                         {{ $bAfternoon->status === 'CONFIRMED' ? 'Booked' : 'Reserved Hold' }}
@@ -93,7 +96,9 @@
                                     <span class="text-xs font-bold text-[#171513] dark:text-white block font-sans">Evening Dinner</span>
                                     <span class="text-[10px] text-stone-500 dark:text-stone-400 font-mono">{{ \App\Support\ShiftWindows::labelForSlot($hall->tenant?->shift_windows, 'EVENING') }}</span>
                                 </div>
-                                @if($bEvening)
+                                @if($pastVenueDate)
+                                    <span class="text-xs text-stone-600 dark:text-stone-300">Past venue date</span>
+                                @elseif($bEvening)
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-white/10 font-mono rounded-md">
                                         <span class="w-1.5 h-1.5 rounded-full {{ $bEvening->status === 'CONFIRMED' ? 'bg-stone-400' : 'bg-[#C6A15B]' }}"></span>
                                         {{ $bEvening->status === 'CONFIRMED' ? 'Booked' : 'Reserved Hold' }}
@@ -114,7 +119,9 @@
                                     <span class="text-xs font-bold text-[#171513] dark:text-white block font-sans">Late Night Mehndi</span>
                                     <span class="text-[10px] text-stone-500 dark:text-stone-400 font-mono">{{ \App\Support\ShiftWindows::labelForSlot($hall->tenant?->shift_windows, 'NIGHT') }}</span>
                                 </div>
-                                @if($bNight)
+                                @if($pastVenueDate)
+                                    <span class="text-xs text-stone-600 dark:text-stone-300">Past venue date</span>
+                                @elseif($bNight)
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider bg-stone-100 dark:bg-white/5 text-stone-700 dark:text-stone-300 border border-stone-200 dark:border-white/10 font-mono rounded-md">
                                         <span class="w-1.5 h-1.5 rounded-full {{ $bNight->status === 'CONFIRMED' ? 'bg-stone-400' : 'bg-[#C6A15B]' }}"></span>
                                         {{ $bNight->status === 'CONFIRMED' ? 'Booked' : 'Reserved Hold' }}

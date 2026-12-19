@@ -20,8 +20,8 @@ short enough to copy into a release ticket.
 
 ## 2. Server and PHP runtime
 
-- [ ] PHP 8.2+ with `bcmath ctype curl dom fileinfo json mbstring openssl pcre pdo tokenizer xml redis`.
-- [ ] Composer 2.x, Node 20 LTS (build can run in CI), Nginx, Redis 7+, MySQL 8+.
+- [ ] A supported PHP release (prefer PHP 8.4 for a new host) with `bcmath ctype curl dom fileinfo json mbstring openssl pcre pdo tokenizer xml redis`.
+- [ ] Composer 2.x, supported Node LTS (prefer Node 24 for the asset build), Nginx, and Redis 7+. Rehearse MySQL 8.4 LTS on isolated staging before changing an existing database; see the [runtime gate](../docs/RELEASE_VERIFICATION.md#production-runtime-gate).
 - [ ] `storage/` and `bootstrap/cache/` are writable by the web user (`www-data`).
 - [ ] `php artisan storage:link` has been run **if** `FILESYSTEM_DISK=public` on a conventional shared/Nginx webroot. The Docker VPS stack serves the dedicated public-media volume through an explicit Nginx alias and does not depend on a symlink.
       With S3/R2 the link is not required, but the bucket policy must allow the

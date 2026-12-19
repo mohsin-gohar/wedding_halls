@@ -155,6 +155,8 @@
                                     <div class="font-mono uppercase text-[#8F7239]">{{ $slot }} {{ $window['start'] ?? '' }}–{{ $window['end'] ?? '' }}</div>
                                     <div class="truncate text-[#171513] dark:text-stone-200">{{ $booking->customer_name }}</div>
                                 </button>
+                            @elseif(isset($blockedSlots[$key]))
+                                <div class="border border-amber-300 bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900">{{ $slot }} · Blocked by another shift</div>
                             @elseif(\App\Support\PermissionMatrix::userCan(auth()->user(), 'bookings.create'))
                                 <button type="button" wire:click="openWalkInModal('{{ $day->format('Y-m-d') }}', '{{ $slot }}')" class="w-full text-left border px-2 py-1.5 text-[11px] border-[#E7E5E4] dark:border-white/10">
                                     <div class="font-mono uppercase text-[#8F7239]">{{ $slot }} {{ $window['start'] ?? '' }}–{{ $window['end'] ?? '' }}</div>
@@ -281,6 +283,8 @@
                                         </button>
                                     @endif
                                 </div>
+                            @elseif(isset($blockedSlots[$key]))
+                                <div class="border border-amber-300 bg-amber-50 px-2 py-1 text-[10px] text-amber-900">{{ $slotFull }} · Blocked by another shift</div>
                             @else
                                 @if(\App\Support\PermissionMatrix::userCan(auth()->user(), 'bookings.create'))
                                     <button wire:click="openWalkInModal('{{ $dateStr }}', '{{ $slot }}')" 

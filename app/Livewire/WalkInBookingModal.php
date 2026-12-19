@@ -8,11 +8,13 @@ use App\Models\Hall;
 use App\Models\MenuItem;
 use App\Models\Package;
 use App\Services\BookingService;
+use App\Support\CalendarWindow;
 use App\Support\PermissionMatrix;
 use App\Support\ShiftWindows;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Eager;
 use Livewire\Component;
 
@@ -412,9 +414,11 @@ class WalkInBookingModal extends Component
 
             $this->validate([
                 'hall_id' => 'required|exists:halls,id',
-                'event_date' => 'required|date|after_or_equal:today',
+                'event_date' => 'required|date_format:Y-m-d',
                 'slot_type' => 'required|in:AFTERNOON,EVENING,NIGHT,FULL_DAY',
             ]);
+            $hall = $this->hallQueryForCurrentUser()->with('tenant')->findOrFail($this->hall_id);
+            $this->validateVenueDate($hall);
         }
 
         if ($targetStep === 3) {
@@ -436,6 +440,13 @@ class WalkInBookingModal extends Component
         $this->step = $targetStep;
     }
 
+    private function validateVenueDate(Hall $hall): void
+    {
+        if ($this->event_date < Carbon::today(CalendarWindow::timezone($hall->tenant?->timezone))->toDateString()) {
+            throw ValidationException::withMessages(['event_date' => 'The event date cannot be in the past for this venue.']);
+        }
+    }
+
     public function confirmBooking(BookingService $bookingService)
     {
         $this->errorMessage = null;
@@ -443,7 +454,7 @@ class WalkInBookingModal extends Component
 
         $this->validate([
             'hall_id' => 'required|exists:halls,id',
-            'event_date' => 'required|date|after_or_equal:today',
+            'event_date' => 'required|date_format:Y-m-d',
             'slot_type' => 'required|in:AFTERNOON,EVENING,NIGHT,FULL_DAY',
             'customer_name' => 'required|string|min:3|max:120',
             'customer_phone' => 'required|string|min:7|max:30',
@@ -455,6 +466,7 @@ class WalkInBookingModal extends Component
         ]);
 
         $hall = $this->hallQueryForCurrentUser()->with('tenant')->findOrFail($this->hall_id);
+        $this->validateVenueDate($hall);
         $user = Auth::user();
 
         // Server-Side Authorization & Tenant Isolation Checks

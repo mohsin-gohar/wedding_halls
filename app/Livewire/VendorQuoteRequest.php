@@ -6,6 +6,7 @@ use App\Models\RFQ;
 use App\Models\RfqTarget;
 use App\Models\Tenant;
 use App\Models\VendorCategory;
+use App\Models\VendorPackage;
 use App\Models\VendorService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,6 +34,9 @@ class VendorQuoteRequest extends Component
 
     #[Url]
     public ?string $service = null;
+
+    #[Url]
+    public ?string $package = null;
 
     // Form fields
     public string $eventName = '';
@@ -88,6 +92,23 @@ class VendorQuoteRequest extends Component
             ->where('tenant_id', $this->vendor->id)
             ->where('is_active', true)
             ->find($this->service);
+    }
+
+    public function getSelectedPackageProperty(): ?VendorPackage
+    {
+        if (! $this->package) {
+            return null;
+        }
+
+        return VendorPackage::query()
+            ->where('tenant_id', $this->vendor->id)
+            ->where('is_active', true)
+            ->find($this->package);
+    }
+
+    public function getSelectedItemProperty(): VendorService|VendorPackage|null
+    {
+        return $this->selectedService ?? $this->selectedPackage;
     }
 
     public function rules(): array
@@ -154,10 +175,12 @@ class VendorQuoteRequest extends Component
             'not-sure' => 'Not specified',
         ];
 
-        $service = $this->selectedService;
+        $selected = $this->selectedItem;
+        $service = $selected instanceof VendorService ? $selected : null;
+        $package = $selected instanceof VendorPackage ? $selected : null;
         $mode = $this->category?->booking_mode ?? 'DATE_EVENT';
 
-        $rfq = DB::transaction(function () use ($validated, $budgetLabels, $service, $mode) {
+        $rfq = DB::transaction(function () use ($validated, $budgetLabels, $service, $package, $mode) {
             // Recheck under a tenant-row lock: Livewire properties can outlive
             // a vendor's subscription or marketplace suspension.
             $vendor = Tenant::query()
@@ -192,6 +215,8 @@ class VendorQuoteRequest extends Component
                     'hours' => $validated['hours'] ?? null,
                     'service_id' => $service?->id,
                     'service_name' => $service?->name,
+                    'package_id' => $package?->id,
+                    'package_name' => $package?->name,
                 ],
             ]);
 

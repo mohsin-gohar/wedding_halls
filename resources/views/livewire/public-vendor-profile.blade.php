@@ -149,12 +149,12 @@
                                     @if(in_array('p'.$package->id, $this->directBookableIds, true))
                                         <a href="{{ route('public.vendor-book', ['slug' => $vendor->slug, 'package' => $package->id]) }}"
                                            class="btn-gold px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-center mt-auto">Book Now</a>
-                                        <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}"
+                                        <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug, 'package' => $package->id]) }}"
                                            class="mt-2 text-[11px] font-bold uppercase tracking-wider text-center text-stone-500 dark:text-stone-400 hover:text-[#8F7239] dark:hover:text-[#C6A15B] transition-colors">
                                             Or get a custom quote →
                                         </a>
                                     @else
-                                        <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="btn-outline-gold px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-center mt-auto">Request quote</a>
+                                        <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug, 'package' => $package->id]) }}" class="btn-outline-gold px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-lg text-center mt-auto">Request quote</a>
                                     @endif
                                 </div>
                             </article>
@@ -259,7 +259,7 @@
     <section class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-20">
         <div class="rounded-3xl bg-[#171513] text-white p-8 sm:p-12 text-center border border-[#C6A15B]/30 reveal-on-scroll">
             <h2 class="font-serif-luxury text-2xl sm:text-3xl mb-3">Planning a wedding in {{ $vendor->city ?? 'Pakistan' }}?</h2>
-            <p class="text-sm text-stone-300 max-w-xl mx-auto mb-6 font-light">Get a free, no-obligation quote from {{ $vendor->name }} — usually within 24 hours.</p>
+            <p class="text-sm text-stone-300 max-w-xl mx-auto mb-6 font-light">Share your event details with {{ $vendor->name }} and request a free, no-obligation quote.</p>
             <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug]) }}" class="btn-gold px-8 py-3 text-sm font-bold uppercase tracking-wider rounded-xl inline-block">Request Quote</a>
         </div>
     </section>

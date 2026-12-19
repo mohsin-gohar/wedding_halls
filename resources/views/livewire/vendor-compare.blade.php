@@ -3,13 +3,17 @@
         <header class="space-y-2 border-b border-[#E7E5E4] dark:border-white/10 pb-6">
             <span class="text-[11px] font-bold uppercase tracking-[0.2em] text-[#8F7239] dark:text-[#C6A15B]">Side by Side</span>
             <h1 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">Compare Vendors</h1>
-            <p class="text-sm text-stone-600 dark:text-stone-300">Up to {{ \App\Livewire\VendorCompare::MAX }} vendors at once. Only publicly visible vendors are shown; no private information is compared.</p>
+            <p class="text-sm text-stone-600 dark:text-stone-300">Compare up to {{ \App\Livewire\VendorCompare::MAX }} publicly listed vendors side by side.</p>
+            @if($vendors->isNotEmpty())
+                <a href="{{ route('public.vendors', ['compare' => $vendors->pluck('id')->implode(',')]) }}"
+                   class="inline-flex text-sm font-semibold text-[#8F7239] underline underline-offset-2 dark:text-[#C6A15B]">Change selected vendors</a>
+            @endif
         </header>
 
         @if($vendors->isEmpty())
             <div class="border border-dashed border-[#C6A15B]/40 p-10 text-center space-y-3">
                 <p class="font-serif-luxury text-xl">No vendors selected.</p>
-                <p class="text-xs text-stone-500">Add vendors to the comparison URL (e.g. <code>?ids=vendor-id-1,vendor-id-2</code>) or use the Compare link on a marketplace card.</p>
+                <p class="text-xs text-stone-500">Choose at least two marketplace cards to compare.</p>
                 <a href="{{ route('public.vendors') }}" class="btn-gold !h-10 !px-5 text-xs font-bold inline-flex items-center">Browse the Marketplace</a>
             </div>
         @else

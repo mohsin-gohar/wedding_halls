@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Livewire\MeasurementTemplates;
+use App\Livewire\VendorGarmentCatalog;
+use App\Models\GarmentCatalogItem;
 use App\Models\MeasurementTemplate;
 use App\Models\ServiceBooking;
 use App\Models\ServiceBookingOperationRecord;
@@ -138,6 +140,51 @@ class MeasurementTemplateTest extends TestCase
         $template = MeasurementTemplate::findOrFail($templateId);
         $this->assertSame('Newest', $template->currentVersion->name);
         $this->assertSame(2, $template->versions()->count());
+    }
+
+    public function test_garment_catalog_feeds_a_booking_snapshot_without_rewriting_previous_work(): void
+    {
+        [$tenant, $owner] = $this->vendor();
+        [, $other] = $this->vendor();
+        [, $otherCategory] = $this->vendor('event-planning');
+        $this->actingAs($owner)->get(route('vendor.measurement-templates'))
+            ->assertOk()->assertSee(route('vendor.garment-catalog'));
+        $this->get(route('vendor.garment-catalog'))->assertOk();
+        $this->actingAs($otherCategory)->get(route('vendor.garment-catalog'))->assertForbidden();
+
+        $catalog = Livewire::actingAs($owner)->test(VendorGarmentCatalog::class)
+            ->call('start')->set('code', ' leh-01 ')->set('name', 'Ivory lehenga')
+            ->call('save')->assertHasNoErrors()->assertSee('LEH-01');
+        $item = GarmentCatalogItem::query()->sole();
+        $catalog->call('start')->set('code', 'leh-01')->set('name', 'Duplicate')
+            ->call('save')->assertHasErrors(['code' => 'unique']);
+        $catalog->call('close');
+
+        Livewire::actingAs($other)->test(VendorGarmentCatalog::class)->assertDontSee('Ivory lehenga')
+            ->call('start')->set('code', 'OTHER-01')->set('name', 'Other garment')->call('save')->assertHasNoErrors();
+        Livewire::actingAs($other)->test(VendorGarmentCatalog::class)
+            ->call('changeArchive', $item->id, true)->assertNotFound();
+
+        $booking = $this->booking($tenant, $owner);
+        $templateId = $this->publish($owner);
+        $page = Livewire::actingAs($owner)->test(MeasurementTemplates::class)
+            ->call('startCapture', $templateId)->assertSee('Ivory lehenga')->assertDontSee('OTHER-01')
+            ->set('bookingReference', $booking->booking_reference)->set('measurements.0', '44')
+            ->set('garmentCode', 'OTHER-01')->call('saveMeasurements')->assertHasErrors('garmentCode')
+            ->set('garmentCode', 'leh-01')->call('saveMeasurements')->assertHasNoErrors();
+
+        Livewire::actingAs($owner)->test(VendorGarmentCatalog::class)
+            ->call('start', $item->id)->set('name', 'Renamed lehenga')->set('code', 'NEW-CODE')
+            ->call('save')->assertHasNoErrors()
+            ->call('changeArchive', $item->id, true)->assertSee('Garment archived');
+        $this->assertSame('LEH-01', $item->fresh()->code);
+        $record = ServiceBookingOperationRecord::query()->sole();
+        $this->assertSame('Ivory lehenga (LEH-01)', $record->meta['garment']);
+
+        $page->call('startCapture', $templateId)->assertDontSee('LEH-01')
+            ->set('bookingReference', $booking->booking_reference)->set('measurements.0', '45')
+            ->set('garmentCode', 'LEH-01')->call('saveMeasurements')->assertHasErrors('garmentCode');
+        $this->assertDatabaseCount('service_booking_operation_records', 1);
     }
 
     private function publish(User $owner): int

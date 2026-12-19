@@ -6,6 +6,7 @@ use App\Livewire\VendorFleetRoster;
 use App\Models\CarFleet;
 use App\Models\FleetDispatch;
 use App\Models\FleetDriver;
+use App\Models\FleetMaintenanceWindow;
 use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\User;
@@ -131,6 +132,120 @@ class FleetRosterTest extends TestCase
         $roster->archiveAsset($actor, 'vehicle', $vehicle->id, true);
         $this->assertNotNull($vehicle->fresh()->archived_at);
         $this->assertSame('Original', $dispatch->fresh()->driver_name);
+    }
+
+    public function test_maintenance_blocks_dispatch_until_cancelled_and_preserves_booking_reference(): void
+    {
+        $this->withoutVite();
+        $actor = $this->actor();
+        $roster = app(FleetRosterService::class);
+        $booking = $this->booking($actor);
+        $vehicle = $roster->saveVehicle($actor, null, $this->vehicleData('SERVICE-01'));
+        $driver = $roster->saveDriver($actor, null, ['name' => 'Driver']);
+        $start = CarbonImmutable::now('Asia/Karachi')->addDay()->setTime(23, 0);
+
+        $board = Livewire::actingAs($actor)->test(VendorFleetRoster::class)
+            ->assertSee('Vehicle maintenance')
+            ->set('maintenance', $this->maintenanceData($vehicle->id, $start, 3))
+            ->call('scheduleMaintenance')->assertHasNoErrors()->assertSee('Annual service');
+        $window = FleetMaintenanceWindow::query()->sole();
+        $this->assertSame($start->utc()->toDateTimeString(), $window->starts_at);
+        $this->assertSame($start->addHours(3)->utc()->toDateTimeString(), $window->ends_at);
+
+        $dispatch = $this->dispatchData($booking, $vehicle->id, $driver->id, $start->addHours(1));
+        $board->set('dispatch', $dispatch)->call('scheduleDispatch')->assertHasErrors('startsAt');
+        $this->assertDatabaseCount('fleet_dispatches', 0);
+
+        $board->call('cancelMaintenance', $window->id)->assertHasNoErrors()->assertSee('Maintenance cancelled.');
+        $board->set('dispatch', $dispatch)->call('scheduleDispatch')->assertHasNoErrors()->assertSee('Dispatch scheduled.');
+
+        $this->assertSame($booking->booking_reference, FleetDispatch::query()->sole()->booking_reference);
+        $this->assertNotNull($window->fresh()->cancelled_at);
+        $this->assertDatabaseCount('fleet_maintenance_windows', 1);
+    }
+
+    public function test_maintenance_rejects_already_booked_dispatch_and_overlapping_windows_but_allows_other_vehicles_and_boundaries(): void
+    {
+        $actor = $this->actor();
+        $roster = app(FleetRosterService::class);
+        $booking = $this->booking($actor);
+        $first = $roster->saveVehicle($actor, null, $this->vehicleData('SERVICE-01'));
+        $second = $roster->saveVehicle($actor, null, $this->vehicleData('SERVICE-02'));
+        $driver = $roster->saveDriver($actor, null, ['name' => 'Driver']);
+        $start = CarbonImmutable::now('Asia/Karachi')->addDay()->setTime(23, 0);
+
+        $dispatch = $roster->schedule($actor, $this->dispatchData($booking, $first->id, $driver->id, $start, 3));
+        $board = Livewire::actingAs($actor)->test(VendorFleetRoster::class)
+            ->set('maintenance', $this->maintenanceData($first->id, $start->addHours(1)))
+            ->call('scheduleMaintenance')->assertHasErrors('startsAt')
+            ->set('maintenance', $this->maintenanceData($second->id, $start->addHours(1)))
+            ->call('scheduleMaintenance')->assertHasNoErrors()
+            ->set('maintenance', $this->maintenanceData($first->id, $start->addHours(3)))
+            ->call('scheduleMaintenance')->assertHasNoErrors()
+            ->set('maintenance', $this->maintenanceData($first->id, $start->addHours(4)))
+            ->call('scheduleMaintenance')->assertHasErrors('startsAt');
+
+        $this->assertDatabaseCount('fleet_maintenance_windows', 2);
+
+        $roster->cancel($actor, $dispatch->id);
+        $board->set('maintenance', $this->maintenanceData($first->id, $start->addHours(1)))
+            ->call('scheduleMaintenance')->assertHasNoErrors();
+        $this->assertDatabaseCount('fleet_maintenance_windows', 3);
+    }
+
+    public function test_maintenance_enforces_tenant_and_staff_write_permissions(): void
+    {
+        $actor = $this->actor();
+        $other = $this->actor();
+        $roster = app(FleetRosterService::class);
+        $vehicle = $roster->saveVehicle($other, null, $this->vehicleData('FOREIGN-01'));
+        $start = CarbonImmutable::now('Asia/Karachi')->addDay()->setTime(23, 0);
+        $data = $this->maintenanceData($vehicle->id, $start);
+        $window = $roster->scheduleMaintenance($other, $data);
+        $ownVehicle = $roster->saveVehicle($actor, null, $this->vehicleData('OWN-01'));
+
+        Livewire::actingAs($actor)->test(VendorFleetRoster::class)
+            ->assertDontSee('FOREIGN-01')
+            ->call('cancelMaintenance', $window->id)->assertStatus(404);
+
+        Livewire::actingAs($actor)->test(VendorFleetRoster::class)
+            ->set('maintenance', $data)->call('scheduleMaintenance')->assertStatus(404);
+
+        $viewer = User::factory()->create(['tenant_id' => $actor->tenant_id, 'status' => 'ACTIVE', 'role' => 'ROLE_SERVICE_STAFF']);
+        Livewire::actingAs($viewer)->test(VendorFleetRoster::class)
+            ->assertDontSee('Block vehicle time')
+            ->set('maintenance', $this->maintenanceData($ownVehicle->id, $start))
+            ->call('scheduleMaintenance')->assertForbidden();
+
+        $this->assertNull($window->fresh()->cancelled_at);
+        $this->assertDatabaseCount('fleet_maintenance_windows', 1);
+    }
+
+    public function test_maintenance_rejects_invalid_or_elapsed_times(): void
+    {
+        $actor = $this->actor();
+        $roster = app(FleetRosterService::class);
+        $vehicle = $roster->saveVehicle($actor, null, $this->vehicleData('SERVICE 01'));
+        $past = CarbonImmutable::now('Asia/Karachi')->subDays(2)->setTime(23, 0);
+        $future = CarbonImmutable::now('Asia/Karachi')->addDays(2)->setTime(23, 0);
+
+        Livewire::actingAs($actor)->test(VendorFleetRoster::class)
+            ->set('maintenance', $this->maintenanceData($vehicle->id, $past))
+            ->call('scheduleMaintenance')->assertHasErrors('endsAt')
+            ->set('maintenance', $this->maintenanceData($vehicle->id, $future, 0))
+            ->call('scheduleMaintenance')->assertHasErrors('endsAt')
+            ->set('maintenance.startsAt', 'not-a-time')
+            ->call('scheduleMaintenance')->assertHasErrors('startsAt');
+
+        $this->assertDatabaseCount('fleet_maintenance_windows', 0);
+    }
+
+    private function maintenanceData(int $vehicle, CarbonImmutable $start, int $hours = 2): array
+    {
+        return [
+            'vehicleId' => $vehicle, 'reason' => 'Annual service',
+            'startsAt' => $start->format('Y-m-d\TH:i'), 'endsAt' => $start->addHours($hours)->format('Y-m-d\TH:i'),
+        ];
     }
 
     private function actor(string $slug = 'transport'): User

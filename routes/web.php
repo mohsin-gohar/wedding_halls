@@ -73,6 +73,7 @@ use App\Livewire\VendorCategoryOperations;
 use App\Livewire\VendorCompare;
 use App\Livewire\VendorFinanceBoard;
 use App\Livewire\VendorFleetRoster;
+use App\Livewire\VendorGarmentCatalog;
 use App\Livewire\VendorLocationsManager;
 use App\Livewire\VendorPortfolioManager;
 use App\Livewire\VendorQuoteRequest;
@@ -355,6 +356,9 @@ Route::middleware(['auth', 'tenant.staff'])->group(function () {
     Route::get('/vendor/measurement-templates', MeasurementTemplates::class)
         ->middleware(RequirePortalPermission::class.':service-bookings.view')
         ->name('vendor.measurement-templates');
+    Route::get('/vendor/garment-catalog', VendorGarmentCatalog::class)
+        ->middleware(RequirePortalPermission::class.':service-bookings.view')
+        ->name('vendor.garment-catalog');
     Route::get('/vendor/print-proofs/{version}', PrintProofDownloadController::class)
         ->whereUuid('version')
         ->middleware(RequirePortalPermission::class.':service-bookings.view')

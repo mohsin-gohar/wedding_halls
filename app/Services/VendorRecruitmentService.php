@@ -3,9 +3,12 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\Tenant;
 use App\Models\User;
+use App\Models\VendorCategory;
 use App\Models\VendorRecruitmentApplication;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class VendorRecruitmentService
 {
@@ -43,7 +46,7 @@ class VendorRecruitmentService
                 'status' => 'PENDING',
                 'document_requirements' => $this->documentRequirements($data['category_slug'] ?? null),
                 'onboarding_checklist' => $checklist,
-                'profile_completion' => 0,
+                'profile_completion' => VendorRecruitmentApplication::onboardingProgress($checklist),
                 'audit_history' => [[
                     'event' => 'APPLICATION_SUBMITTED',
                     'at' => now()->toIso8601String(),
@@ -76,6 +79,10 @@ class VendorRecruitmentService
             throw new \InvalidArgumentException('Invalid recruitment status.');
         }
 
+        if ($status === 'REJECTED' && (trim((string) $reason) === '' || mb_strlen(trim((string) $reason)) > 1000)) {
+            throw ValidationException::withMessages(['rejectionReasons.'.$id => 'Enter a rejection reason of 1 to 1,000 characters.']);
+        }
+
         return DB::transaction(function () use ($id, $status, $adminUserId, $reason, $notes): VendorRecruitmentApplication {
             $application = VendorRecruitmentApplication::query()->whereKey($id)->lockForUpdate()->firstOrFail();
 
@@ -99,7 +106,7 @@ class VendorRecruitmentService
                 'reviewed_by_user_id' => $adminUserId,
                 'reviewed_at' => now(),
                 'admin_notes' => $notes ?? $application->admin_notes,
-                'rejection_reason' => $status === 'REJECTED' ? $reason : null,
+                'rejection_reason' => $status === 'REJECTED' ? trim((string) $reason) : null,
             ];
 
             $application->update($payload);
@@ -116,6 +123,56 @@ class VendorRecruitmentService
             $this->notifyApplicant($application, 'Vendor application update', "Your vendor application status is now {$status}.");
 
             return $application->fresh();
+        });
+    }
+
+    public function assignCategory(string $id, ?int $categoryId, int $adminUserId): void
+    {
+        DB::transaction(function () use ($id, $categoryId, $adminUserId): void {
+            $application = VendorRecruitmentApplication::query()->lockForUpdate()->findOrFail($id);
+            $category = $categoryId === null ? null : VendorCategory::query()->where('is_active', true)->findOrFail($categoryId);
+            $checklist = (array) $application->onboarding_checklist;
+            $checklist['category_assigned'] = $category !== null;
+
+            $application->update([
+                'vendor_category_id' => $category?->id,
+                'category_slug' => $category?->slug,
+                'document_requirements' => $this->documentRequirements($category?->slug),
+                'onboarding_checklist' => $checklist,
+                'profile_completion' => VendorRecruitmentApplication::onboardingProgress($checklist),
+            ]);
+            $this->appendAudit($application, 'CATEGORY_ASSIGNED', $adminUserId, $category?->slug);
+            AuditLog::log('VENDOR_RECRUITMENT_CATEGORY_ASSIGNED', "Vendor recruitment category changed for [{$application->id}].", null, 'VendorRecruitmentApplication', (string) $application->id);
+        });
+    }
+
+    public function linkConvertedTenant(string $id, ?string $tenantId, int $adminUserId): void
+    {
+        DB::transaction(function () use ($id, $tenantId, $adminUserId): void {
+            $application = VendorRecruitmentApplication::query()->lockForUpdate()->findOrFail($id);
+            $tenantId = trim((string) $tenantId) ?: null;
+
+            if ($tenantId === $application->converted_tenant_id) {
+                return;
+            }
+
+            if ($tenantId !== null) {
+                $tenant = Tenant::query()->lockForUpdate()->findOrFail($tenantId);
+
+                if (! $tenant->isApproved()) {
+                    throw ValidationException::withMessages(['conversion.'.$id => 'Link an active, verified vendor account.']);
+                }
+            }
+
+            $application->update(['converted_tenant_id' => $tenantId]);
+            $this->appendAudit($application, $tenantId === null ? 'CONVERSION_UNLINKED' : 'CONVERSION_LINKED', $adminUserId, $tenantId);
+            AuditLog::log(
+                $tenantId === null ? 'VENDOR_RECRUITMENT_CONVERSION_UNLINKED' : 'VENDOR_RECRUITMENT_CONVERTED',
+                "Vendor recruitment conversion changed for [{$application->id}].",
+                $tenantId,
+                'VendorRecruitmentApplication',
+                (string) $application->id
+            );
         });
     }
 
@@ -140,11 +197,9 @@ class VendorRecruitmentService
             $checklist = (array) ($application->onboarding_checklist ?? []);
             $checklist[$key] = $done;
 
-            $total = count(VendorRecruitmentApplication::ONBOARDING_ITEMS);
-            $complete = count(array_filter($checklist));
             $application->update([
                 'onboarding_checklist' => $checklist,
-                'profile_completion' => (int) round($complete / max(1, $total) * 100),
+                'profile_completion' => VendorRecruitmentApplication::onboardingProgress($checklist),
             ]);
             $this->appendAudit($application, 'ONBOARDING_'.$key, $adminUserId, $done ? 'DONE' : 'PENDING');
 

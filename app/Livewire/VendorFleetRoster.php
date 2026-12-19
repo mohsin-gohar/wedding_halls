@@ -32,6 +32,8 @@ class VendorFleetRoster extends Component
 
     public array $dispatch = ['bookingId' => '', 'vehicleId' => '', 'driverId' => '', 'startsAt' => '', 'endsAt' => ''];
 
+    public array $maintenance = ['vehicleId' => '', 'reason' => '', 'startsAt' => '', 'endsAt' => ''];
+
     public string $bookingSearch = '';
 
     public bool $showArchived = false;
@@ -117,6 +119,22 @@ class VendorFleetRoster extends Component
         $this->notice = 'Dispatch cancelled.';
     }
 
+    public function scheduleMaintenance(FleetRosterService $roster): void
+    {
+        $roster->scheduleMaintenance($this->actor(), $this->maintenance);
+        $this->reset('maintenance');
+        $this->resetValidation();
+        $this->resetPage('maintenancePage');
+        $this->notice = 'Maintenance scheduled.';
+    }
+
+    public function cancelMaintenance(int $id, FleetRosterService $roster): void
+    {
+        $roster->cancelMaintenance($this->actor(), $id);
+        $this->resetValidation();
+        $this->notice = 'Maintenance cancelled.';
+    }
+
     public function render(FleetRosterService $roster)
     {
         $actor = $this->actor();
@@ -142,6 +160,8 @@ class VendorFleetRoster extends Component
                 ->orderBy('name')->orderBy('id')->paginate(10, pageName: 'driversPage'),
             'eligibleVehicles' => $canWrite ? $roster->vehicles($tenant)->whereNull('archived_at')->where('is_available', true)->orderBy('model')->get() : collect(),
             'eligibleDrivers' => $canWrite ? $roster->drivers($tenant)->whereNull('archived_at')->orderBy('name')->get() : collect(),
+            'maintenanceVehicles' => $canWrite ? $roster->vehicles($tenant)->whereNull('archived_at')->orderBy('model')->orderBy('id')->get() : collect(),
+            'maintenanceWindows' => $roster->maintenance($tenant)->orderByDesc('starts_at')->orderByDesc('id')->paginate(15, pageName: 'maintenancePage'),
             'dispatches' => FleetDispatch::query()->where('tenant_id', $tenant->id)->with('serviceBooking:id,status')
                 ->orderByDesc('starts_at')->orderByDesc('id')->paginate(15, pageName: 'dispatchPage'),
         ]);

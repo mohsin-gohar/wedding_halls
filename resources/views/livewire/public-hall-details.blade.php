@@ -659,7 +659,7 @@
                             <div class="bg-gradient-to-r from-[#9e7633] via-[#e2c178] to-[#9e7633] text-[#16120b] py-3.5 px-4 sm:px-6 flex items-center justify-between gap-2">
                                 <button type="button" 
                                         wire:click="previousMonth" 
-                                        @if($selectedYear === now()->year && $selectedMonthNumber === now()->month) disabled @endif
+                                        @if($selectedYear === $today->year && $selectedMonthNumber === $today->month) disabled @endif
                                         aria-label="Previous month"
                                         class="w-9 h-9 rounded-full flex items-center justify-center text-xl font-bold hover:bg-black/10 active:scale-95 transition cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                                         title="Previous Month">

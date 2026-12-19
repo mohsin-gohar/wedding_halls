@@ -104,19 +104,19 @@ class PublicHallDetails extends Component
         $userId = auth()->id() ? (string) auth()->id() : null;
         $this->isWishlisted = HallWishlist::isWishlisted($this->hall->id, $userId, $sessionId);
         $this->wishlistCount = HallWishlist::countWishlists($this->hall->id);
-        $now = now();
-        $this->allowedYears = CalendarWindow::years();
+        $now = now($this->calendarTimezone());
+        $this->allowedYears = CalendarWindow::years($this->calendarTimezone());
         $this->calendarMonth = $now->format('Y-m');
-        $this->selectedYear = CalendarWindow::clampYear((int) $now->format('Y'));
+        $this->selectedYear = CalendarWindow::clampYear((int) $now->format('Y'), $this->calendarTimezone());
         $this->selectedMonthNumber = CalendarWindow::clampMonth((int) $now->format('n'));
 
-        $requestedDate = CalendarWindow::parseDate((string) request()->query('date', ''));
-        if ($requestedDate && CalendarWindow::contains($requestedDate)) {
+        $requestedDate = CalendarWindow::parseDate((string) request()->query('date', ''), $this->calendarTimezone());
+        if ($requestedDate && CalendarWindow::contains($requestedDate, $this->calendarTimezone())) {
             $this->calendarMonth = $requestedDate->format('Y-m');
             $this->selectedYear = (int) $requestedDate->format('Y');
             $this->selectedMonthNumber = (int) $requestedDate->format('n');
             $this->selectedDate = $requestedDate->format('Y-m-d');
-            $this->monthOffset = (int) Carbon::today()->startOfMonth()->diffInMonths($requestedDate->copy()->startOfMonth(), false);
+            $this->monthOffset = (int) Carbon::today($this->calendarTimezone())->startOfMonth()->diffInMonths($requestedDate->copy()->startOfMonth(), false);
         } else {
             $this->selectFirstBookableDateForCurrentMonth();
         }
@@ -191,7 +191,7 @@ class PublicHallDetails extends Component
 
     public function updatedSelectedYear(): void
     {
-        $this->selectedYear = CalendarWindow::clampYear((int) $this->selectedYear);
+        $this->selectedYear = CalendarWindow::clampYear((int) $this->selectedYear, $this->calendarTimezone());
         $this->syncCalendarMonth();
     }
 
@@ -203,17 +203,17 @@ class PublicHallDetails extends Component
 
     private function syncCalendarMonth(): void
     {
-        $this->selectedYear = CalendarWindow::clampYear($this->selectedYear);
+        $this->selectedYear = CalendarWindow::clampYear($this->selectedYear, $this->calendarTimezone());
         $this->selectedMonthNumber = CalendarWindow::clampMonth($this->selectedMonthNumber);
 
-        $firstNavigable = CalendarWindow::firstNavigableMonth();
+        $firstNavigable = CalendarWindow::firstNavigableMonth($this->calendarTimezone());
         if ($this->selectedYear === $firstNavigable->year) {
             $this->selectedMonthNumber = max($this->selectedMonthNumber, $firstNavigable->month);
         }
 
         $this->calendarMonth = sprintf('%04d-%02d', $this->selectedYear, $this->selectedMonthNumber);
-        $today = Carbon::today()->startOfMonth();
-        $target = Carbon::createFromFormat('Y-m', $this->calendarMonth)->startOfMonth();
+        $today = Carbon::today($this->calendarTimezone())->startOfMonth();
+        $target = Carbon::createFromFormat('!Y-m', $this->calendarMonth, $this->calendarTimezone())->startOfMonth();
         $this->monthOffset = (int) $today->diffInMonths($target, false);
         $this->selectFirstBookableDateForCurrentMonth();
     }
@@ -225,42 +225,42 @@ class PublicHallDetails extends Component
 
     public function previousMonth(): void
     {
-        $current = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $current = CalendarWindow::normalizeMonth($this->calendarMonth, $this->calendarTimezone());
         $prev = $current->copy()->subMonth();
 
-        if ($prev->lt(CalendarWindow::firstNavigableMonth())) {
+        if ($prev->lt(CalendarWindow::firstNavigableMonth($this->calendarTimezone()))) {
             return;
         }
 
         $this->calendarMonth = $prev->format('Y-m');
         $this->selectedYear = (int) $prev->format('Y');
         $this->selectedMonthNumber = (int) $prev->format('n');
-        $today = Carbon::today()->startOfMonth();
+        $today = Carbon::today($this->calendarTimezone())->startOfMonth();
         $this->monthOffset = (int) $today->diffInMonths($prev, false);
         $this->selectFirstBookableDateForCurrentMonth();
     }
 
     public function nextMonth(): void
     {
-        $current = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $current = CalendarWindow::normalizeMonth($this->calendarMonth, $this->calendarTimezone());
         $next = $current->copy()->addMonth();
 
-        if ($next->year > CalendarWindow::endYear()) {
+        if ($next->year > CalendarWindow::endYear($this->calendarTimezone())) {
             return;
         }
 
         $this->calendarMonth = $next->format('Y-m');
         $this->selectedYear = (int) $next->format('Y');
         $this->selectedMonthNumber = (int) $next->format('n');
-        $today = Carbon::today()->startOfMonth();
+        $today = Carbon::today($this->calendarTimezone())->startOfMonth();
         $this->monthOffset = (int) $today->diffInMonths($next, false);
         $this->selectFirstBookableDateForCurrentMonth();
     }
 
     public function setMonth(int $offset): void
     {
-        $today = Carbon::today()->startOfMonth();
-        $maxOffset = ((CalendarWindow::endYear() - $today->year) * 12) + (12 - $today->month);
+        $today = Carbon::today($this->calendarTimezone())->startOfMonth();
+        $maxOffset = ((CalendarWindow::endYear($this->calendarTimezone()) - $today->year) * 12) + (12 - $today->month);
         $this->monthOffset = max(0, min($maxOffset, $offset));
         $target = $today->copy()->addMonths($this->monthOffset);
         $this->calendarMonth = $target->format('Y-m');
@@ -276,9 +276,9 @@ class PublicHallDetails extends Component
 
     public function triggerBooking(string $slotType, bool $isBooked): void
     {
-        $selectedDate = CalendarWindow::parseDate($this->selectedDate);
+        $selectedDate = CalendarWindow::parseDate($this->selectedDate, $this->calendarTimezone());
 
-        if (! $selectedDate || ! CalendarWindow::contains($selectedDate)) {
+        if (! $selectedDate || ! CalendarWindow::contains($selectedDate, $this->calendarTimezone())) {
             $this->dispatch('luxury-alert',
                 title: 'Select a Valid Date',
                 message: 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
@@ -349,13 +349,13 @@ class PublicHallDetails extends Component
 
     public function setSelectedDate(string $date): void
     {
-        $selectedDate = CalendarWindow::parseDate($date);
+        $selectedDate = CalendarWindow::parseDate($date, $this->calendarTimezone());
 
-        if (! $selectedDate || ! CalendarWindow::contains($selectedDate)) {
+        if (! $selectedDate || ! CalendarWindow::contains($selectedDate, $this->calendarTimezone())) {
             return;
         }
 
-        $targetMonth = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $targetMonth = CalendarWindow::normalizeMonth($this->calendarMonth, $this->calendarTimezone());
 
         if (! $selectedDate->isSameMonth($targetMonth)
             || ! $this->dateHasAvailableShift($selectedDate)) {
@@ -365,10 +365,15 @@ class PublicHallDetails extends Component
         $this->selectedDate = $selectedDate->format('Y-m-d');
     }
 
+    private function calendarTimezone(): string
+    {
+        return CalendarWindow::timezone($this->hall->tenant?->timezone);
+    }
+
     private function selectFirstBookableDateForCurrentMonth(): void
     {
-        $today = Carbon::today();
-        $targetMonth = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $today = Carbon::today($this->calendarTimezone());
+        $targetMonth = CalendarWindow::normalizeMonth($this->calendarMonth, $this->calendarTimezone());
         $startDate = $targetMonth->isSameMonth($today)
             ? $today
             : $targetMonth->copy()->startOfMonth();
@@ -416,17 +421,17 @@ class PublicHallDetails extends Component
 
     public function render()
     {
-        $today = Carbon::today();
+        $today = Carbon::today($this->calendarTimezone());
 
-        $this->allowedYears = CalendarWindow::years();
-        $targetDate = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $this->allowedYears = CalendarWindow::years($this->calendarTimezone());
+        $targetDate = CalendarWindow::normalizeMonth($this->calendarMonth, $this->calendarTimezone());
         $this->calendarMonth = $targetDate->format('Y-m');
         $this->selectedYear = (int) $targetDate->format('Y');
         $this->selectedMonthNumber = (int) $targetDate->format('n');
 
-        $selectedDate = CalendarWindow::parseDate($this->selectedDate);
+        $selectedDate = CalendarWindow::parseDate($this->selectedDate, $this->calendarTimezone());
         if (! $selectedDate
-            || ! CalendarWindow::contains($selectedDate)
+            || ! CalendarWindow::contains($selectedDate, $this->calendarTimezone())
             || ! $selectedDate->isSameMonth($targetDate)) {
             $selectedDate = $targetDate->isSameMonth($today) ? $today : $targetDate->copy()->startOfMonth();
             $this->selectedDate = $selectedDate->format('Y-m-d');

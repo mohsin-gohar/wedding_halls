@@ -20,11 +20,11 @@
                 100% Free Launch Registration &mdash; Zero Rent &amp; Zero Listing Charges
             </div>
             <p class="mt-2 text-[11px] text-stone-500 dark:text-stone-400 font-sans leading-relaxed">
-                Your business starts with <strong>{{ $trialDays }}-day</strong> complimentary access.
+                Your <strong>{{ $trialDays }}-day</strong> complimentary access starts when you register. Marketplace approval does not reset this period.
                 @if($billingEnabled && $defaultPlan && (float) $defaultPlan->price_monthly > 0)
-                    After the trial, your plan renews at its published price (PKR {{ number_format((float) $defaultPlan->price_monthly) }}/month, or weekly/yearly equivalents shown in the subscription portal). Payment is <strong>CASH only</strong>, verified by platform finance. No auto-charge.
+                    If you choose a paid plan after the trial, it is available at its published price (PKR {{ number_format((float) $defaultPlan->price_monthly) }}/month, or weekly/yearly equivalents shown in the subscription portal). Payment is <strong>CASH only</strong>, verified by platform finance. No auto-charge.
                 @else
-                    Paid plans are currently disabled during the free launch; no charge applies.
+                    Paid plans are disabled during the free launch. There is no charge, but access can end after the complimentary period and any applicable grace period.
                 @endif
             </p>
         </div>

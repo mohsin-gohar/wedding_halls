@@ -17,7 +17,7 @@
     </section>
 
     @forelse($applications as $application)
-        <article class="border border-stone-200 dark:border-white/10 bg-white dark:bg-[#171513] p-6 space-y-5">
+        <article wire:key="recruitment-{{ $application->id }}" class="border border-stone-200 dark:border-white/10 bg-white dark:bg-[#171513] p-6 space-y-5">
             <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                 <div>
                     <div class="flex flex-wrap gap-2 items-center"><h2 class="font-serif-luxury text-2xl">{{ $application->business_name }}</h2><span class="px-2 py-1 bg-[#C6A15B]/15 text-[#8F7239] text-[10px] font-bold">{{ $application->status }}</span></div>
@@ -39,12 +39,45 @@
             @if($application->document_requirements)<ul class="text-xs text-stone-500 list-disc pl-5">@foreach($application->document_requirements as $requirement)<li>{{ $requirement }}</li>@endforeach</ul>@endif
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div><label class="text-[10px] uppercase font-bold">Category assignment</label><select class="input-luxury w-full mt-2" wire:change="assignCategory('{{ $application->id }}', $event.target.value)"><option value="">No category</option>@foreach($categories as $category)<option value="{{ $category->id }}" @selected($application->vendor_category_id === $category->id)>{{ $category->name }}</option>@endforeach</select></div>
-                <div><label class="text-[10px] uppercase font-bold">Converted tenant (verified vendor)</label><select class="input-luxury w-full mt-2" wire:change="linkConvertedTenant('{{ $application->id }}', $event.target.value)"><option value="">Not converted</option>@foreach($tenants as $tenant)<option value="{{ $tenant->id }}" @selected((string)$application->converted_tenant_id === (string)$tenant->id)>{{ $tenant->name }}</option>@endforeach</select></div>
-                <div><label class="text-[10px] uppercase font-bold">Admin note</label><input class="input-luxury w-full mt-2" wire:model="note" placeholder="Add note"><button wire:click="addNote('{{ $application->id }}')" class="text-xs mt-2 underline">Save note</button></div>
+                <div>
+                    <label class="text-[10px] uppercase font-bold" for="category-{{ $application->id }}">Category assignment</label>
+                    <select id="category-{{ $application->id }}" class="input-luxury w-full mt-2" wire:change="assignCategory('{{ $application->id }}', $event.target.value)">
+                        <option value="">No category</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->id }}" @selected($application->vendor_category_id === $category->id)>{{ $category->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase font-bold" for="tenant-{{ $application->id }}">Converted tenant (verified vendor)</label>
+                    <select id="tenant-{{ $application->id }}" class="input-luxury w-full mt-2" wire:change="linkConvertedTenant('{{ $application->id }}', $event.target.value)">
+                        <option value="">Not converted</option>
+                        @if ($application->convertedTenant && ! $tenants->contains('id', $application->converted_tenant_id))
+                            <option value="{{ $application->converted_tenant_id }}" selected>{{ $application->convertedTenant->name }} (current link)</option>
+                        @endif
+                        @foreach ($tenants as $tenant)
+                            <option value="{{ $tenant->id }}" @selected((string) $application->converted_tenant_id === (string) $tenant->id)>{{ $tenant->name }}</option>
+                        @endforeach
+                    </select>
+                    @error('conversion.'.$application->id) <p role="alert" class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                    <p class="mt-1 text-xs text-stone-500">Linking records conversion; it does not publish the vendor.</p>
+                </div>
+                <div>
+                    <label class="text-[10px] uppercase font-bold" for="note-{{ $application->id }}">Admin note</label>
+                    <input id="note-{{ $application->id }}" class="input-luxury w-full mt-2" wire:model="noteDrafts.{{ $application->id }}" placeholder="Add note" maxlength="2000">
+                    @error('noteDrafts.'.$application->id) <p role="alert" class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                    <button type="button" wire:click="addNote('{{ $application->id }}')" class="text-xs mt-2 underline">Save note</button>
+                </div>
             </div>
 
-            <div><label class="text-[10px] uppercase font-bold">Rejection reason</label><div class="flex gap-2 mt-2"><input class="input-luxury flex-1" wire:model="rejectionReason"><button class="text-red-600 text-xs underline" wire:click="reject('{{ $application->id }}')">Reject</button></div></div>
+            <div>
+                <label class="text-[10px] uppercase font-bold" for="reason-{{ $application->id }}">Rejection reason</label>
+                <div class="flex gap-2 mt-2">
+                    <input id="reason-{{ $application->id }}" class="input-luxury flex-1" wire:model="rejectionReasons.{{ $application->id }}" maxlength="1000">
+                    <button type="button" class="text-red-600 text-xs underline" wire:click="reject('{{ $application->id }}')">Reject</button>
+                </div>
+                @error('rejectionReasons.'.$application->id) <p role="alert" class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+            </div>
             <p class="text-xs text-stone-500">Current admin notes: {{ $application->admin_notes ?: '—' }} @if($application->rejection_reason) · Rejection: {{ $application->rejection_reason }}@endif</p>
 
             <details><summary class="text-xs font-bold cursor-pointer">Onboarding checklist — {{ $application->profile_completion }}%</summary><div class="grid grid-cols-1 md:grid-cols-2 gap-2 mt-4">@foreach($onboardingItems as $key => $label)<label class="text-sm flex items-center gap-2"><input type="checkbox" @checked((bool)(($application->onboarding_checklist ?? [])[$key] ?? false)) wire:change="toggleOnboarding('{{ $application->id }}', '{{ $key }}', $event.target.checked)"> {{ $label }}</label>@endforeach</div></details>

@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\User;
+use App\Services\GarmentCatalogService;
 use App\Services\MeasurementTemplateService;
 use App\Support\PermissionMatrix;
 use Illuminate\Contracts\View\View;
@@ -40,6 +41,8 @@ class MeasurementTemplates extends Component
 
     public string $bookingReference = '';
 
+    public string $garmentCode = '';
+
     public array $measurements = [];
 
     public string $feedback = '';
@@ -53,7 +56,7 @@ class MeasurementTemplates extends Component
     {
         $this->authorizeWrite();
         $this->resetValidation();
-        $this->reset('editingId', 'baseVersion', 'name', 'unit', 'fields', 'feedback', 'captureId', 'captureVersion', 'bookingReference', 'measurements');
+        $this->reset('editingId', 'baseVersion', 'name', 'unit', 'fields', 'feedback', 'captureId', 'captureVersion', 'bookingReference', 'garmentCode', 'measurements');
         $this->editing = true;
     }
 
@@ -126,7 +129,8 @@ class MeasurementTemplates extends Component
     public function saveMeasurements(MeasurementTemplateService $service): void
     {
         abort_unless($this->captureId && $this->captureVersion, 403);
-        $service->record($this->actor(), $this->captureId, $this->captureVersion, $this->bookingReference, $this->measurements);
+        $this->validate(['garmentCode' => ['nullable', 'string', 'max:32']]);
+        $service->record($this->actor(), $this->captureId, $this->captureVersion, $this->bookingReference, $this->measurements, $this->garmentCode);
         $this->closeForm();
         $this->feedback = 'Measurements added to the booking’s Category Operations record.';
     }
@@ -134,7 +138,7 @@ class MeasurementTemplates extends Component
     public function closeForm(): void
     {
         $this->resetValidation();
-        $this->reset('editing', 'editingId', 'baseVersion', 'name', 'unit', 'fields', 'captureId', 'captureVersion', 'bookingReference', 'measurements');
+        $this->reset('editing', 'editingId', 'baseVersion', 'name', 'unit', 'fields', 'captureId', 'captureVersion', 'bookingReference', 'garmentCode', 'measurements');
     }
 
     public function render(MeasurementTemplateService $service): View
@@ -150,9 +154,11 @@ class MeasurementTemplates extends Component
         return view('livewire.measurement-templates', [
             'templates' => $templates->with('currentVersion')->latest('id')->paginate(24),
             'canWrite' => $canWrite,
+            'canSeeCatalog' => ! $actor->isBranchScoped(),
             'canCapture' => $canCapture,
             'capture' => $capture,
             'bookingOptions' => $capture ? $service->bookings($actor)->latest()->limit(50)->get(['booking_reference', 'event_name']) : collect(),
+            'garmentOptions' => $capture ? app(GarmentCatalogService::class)->items($actor)->whereNull('archived_at')->orderBy('name')->limit(50)->get(['name', 'code']) : collect(),
         ]);
     }
 

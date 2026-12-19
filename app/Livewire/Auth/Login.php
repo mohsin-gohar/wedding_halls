@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Support\TenantAccess;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -48,6 +49,15 @@ class Login extends Component
             if (! in_array($user->status, ['ACTIVE'], true)) {
                 Auth::logout();
                 $this->addError('email', 'Your account is not active. Please contact the platform administrator.');
+
+                return;
+            }
+
+            if (! $user->isSuperAdmin() && TenantAccess::isLocked($user->tenant)) {
+                Auth::logout();
+                session()->invalidate();
+                session()->regenerateToken();
+                $this->addError('email', TenantAccess::lockMessage());
 
                 return;
             }

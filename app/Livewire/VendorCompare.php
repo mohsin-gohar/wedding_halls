@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\Tenant;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -23,15 +24,19 @@ class VendorCompare extends Component
     /** @return array<int, string> */
     public function vendorIds(): array
     {
-        $ids = collect(explode(',', $this->ids))
+        return self::parseIds($this->ids);
+    }
+
+    /** @return array<int, string> */
+    public static function parseIds(string $ids): array
+    {
+        return collect(explode(',', $ids))
             ->map(fn ($id) => trim($id))
-            ->filter(fn ($id) => $id !== '')
+            ->filter(fn ($id) => Str::isUuid($id))
             ->unique()
             ->take(self::MAX)
             ->values()
             ->all();
-
-        return $ids;
     }
 
     public function getVendorsProperty()

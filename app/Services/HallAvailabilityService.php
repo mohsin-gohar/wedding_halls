@@ -7,6 +7,7 @@ use App\Models\Hall;
 use App\Support\ShiftWindows;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 
 /**
  * Read-only availability queries shared by public grids, filters and the
@@ -25,44 +26,23 @@ class HallAvailabilityService
     public function conflictQuery(string $hallId, string|Carbon $eventDate, string $slotType): Builder
     {
         $date = $this->dateString($eventDate);
-        $normalizedSlot = strtoupper($slotType);
-        $conflictingSlots = $normalizedSlot === 'FULL_DAY'
-            ? ShiftWindows::KEYS
-            : [$normalizedSlot, 'FULL_DAY'];
-
-        $named = Booking::where('hall_id', $hallId)
-            ->whereDate('event_date', $date)
-            ->whereIn('slot_type', $conflictingSlots)
+        $hall = Hall::with('tenant')->find($hallId);
+        $candidates = Booking::where('hall_id', $hallId)
             ->whereIn('status', self::BLOCKING_STATUSES);
 
-        // Fast path: a direct FULL_DAY/same-shift collision needs no window math.
-        if ($named->exists()) {
-            return $named;
+        if (! $hall) {
+            return $candidates->whereRaw('1 = 0');
         }
 
-        $hall = Hall::with('tenant')->find($hallId);
-        $tenant = $hall?->tenant;
-        $buffer = (int) ($tenant?->shift_buffer_minutes ?? 0);
-        $storedWindows = $tenant?->shift_windows;
+        $rows = (clone $candidates)
+            ->whereBetween('event_date', $this->expandDates($date, $date, $this->overlapRadius($hall)))
+            ->get(['id', 'event_date', 'slot_type']);
+        $ids = array_map(
+            fn (Booking $booking) => $booking->id,
+            $this->conflictingBookings($hall, $rows, $slotType, $date)
+        );
 
-        if ($buffer <= 0 && $storedWindows === null) {
-            return $named;
-        }
-
-        $windows = ShiftWindows::normalize($storedWindows);
-        $blockingIds = Booking::where('hall_id', $hallId)
-            ->whereDate('event_date', $date)
-            ->whereIn('status', self::BLOCKING_STATUSES)
-            ->get()
-            ->filter(fn (Booking $booking) => ShiftWindows::conflicts(
-                $windows,
-                $normalizedSlot,
-                (string) $booking->slot_type,
-                $buffer
-            ))
-            ->pluck('id');
-
-        return Booking::whereIn('id', $blockingIds->all());
+        return $candidates->whereIn('id', $ids);
     }
 
     public function isSlotAvailable(string $hallId, string|Carbon $eventDate, string $slotType): bool
@@ -77,20 +57,23 @@ class HallAvailabilityService
      * @param  iterable<Booking>  $bookings
      * @return array<int, Booking>
      */
-    public function conflictingBookings(Hall $hall, iterable $bookings, string $slotType): array
+    public function conflictingBookings(Hall $hall, iterable $bookings, string $slotType, string $date): array
     {
-        $windows = ShiftWindows::normalize($hall->tenant?->shift_windows);
+        $windows = $hall->tenant?->shift_windows;
         $buffer = (int) ($hall->tenant?->shift_buffer_minutes ?? 0);
+        // Compute civil-day offsets in UTC so DST does not change the number
+        // of calendar days between dates for this local wall-clock schedule.
+        $requested = Carbon::parse($date, 'UTC');
+        $matches = [];
 
-        return array_values(array_filter(
-            $bookings,
-            fn (Booking $booking) => ShiftWindows::conflicts(
-                $windows,
-                $slotType,
-                (string) $booking->slot_type,
-                $buffer
-            )
-        ));
+        foreach ($bookings as $booking) {
+            $offset = (int) $requested->diffInDays(Carbon::parse($booking->event_date->toDateString(), 'UTC'), false);
+            if (ShiftWindows::conflicts($windows ?? [], $slotType, (string) $booking->slot_type, $buffer, $offset)) {
+                $matches[] = $booking;
+            }
+        }
+
+        return $matches;
     }
 
     /**
@@ -119,10 +102,11 @@ class HallAvailabilityService
         $hallIds = array_values(array_unique(array_filter($hallIds)));
         $halls = Hall::with('tenant')->whereIn('id', $hallIds)->get()->keyBy('id');
 
+        $radius = $halls->max(fn (Hall $hall) => $this->overlapRadius($hall)) ?? 1;
         $rows = $hallIds === []
             ? collect()
             : Booking::whereIn('hall_id', $hallIds)
-                ->whereDate('event_date', $date)
+                ->whereBetween('event_date', $this->expandDates($date, $date, $radius))
                 ->whereIn('status', self::BLOCKING_STATUSES)
                 ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
 
@@ -130,7 +114,7 @@ class HallAvailabilityService
         $representatives = [];
 
         foreach ($halls as $hall) {
-            $built = $this->blockedForHall($hall, $rows->where('hall_id', $hall->id)->values()->all());
+            $built = $this->blockedForHall($hall, $rows->where('hall_id', $hall->id), $date);
             $blockedByHall[$hall->id] = $built['blocked'];
 
             foreach ($built['bookings'] as $slot => $booking) {
@@ -158,8 +142,9 @@ class HallAvailabilityService
             return [];
         }
 
+        $radius = $this->overlapRadius($hall);
         $rows = Booking::where('hall_id', $hall->id)
-            ->whereBetween('event_date', [$from, $to])
+            ->whereBetween('event_date', $this->expandDates($from, $to, $radius))
             ->whereIn('status', self::BLOCKING_STATUSES)
             ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
 
@@ -169,7 +154,8 @@ class HallAvailabilityService
         foreach ($this->dateRange($from, $to) as $date) {
             $result[$date] = $this->blockedForHall(
                 $hall,
-                $grouped->get($date, collect())->values()->all()
+                $this->nearbyRows($grouped, $date, $radius),
+                $date
             )['blocked'];
         }
 
@@ -193,8 +179,9 @@ class HallAvailabilityService
         }
 
         $halls = Hall::with('tenant')->whereIn('id', $hallIds)->get()->keyBy('id');
+        $radius = $halls->max(fn (Hall $hall) => $this->overlapRadius($hall)) ?? 1;
         $rows = Booking::whereIn('hall_id', $hallIds)
-            ->whereBetween('event_date', [$from, $to])
+            ->whereBetween('event_date', $this->expandDates($from, $to, $radius))
             ->whereIn('status', self::BLOCKING_STATUSES)
             ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
 
@@ -202,12 +189,12 @@ class HallAvailabilityService
         $result = [];
 
         foreach ($this->dateRange($from, $to) as $date) {
-            $dayRows = $grouped->get($date, collect());
+            $dayRows = $this->nearbyRows($grouped, $date, $radius);
             $blockedByHall = [];
             $representatives = [];
 
             foreach ($halls as $hall) {
-                $built = $this->blockedForHall($hall, $dayRows->where('hall_id', $hall->id)->values()->all());
+                $built = $this->blockedForHall($hall, $dayRows->where('hall_id', $hall->id), $date);
                 $blockedByHall[$hall->id] = $built['blocked'];
 
                 foreach ($built['bookings'] as $slot => $booking) {
@@ -246,17 +233,17 @@ class HallAvailabilityService
     }
 
     /**
-     * @param  iterable<Booking>  $dayBookings
+     * @param  iterable<Booking>  $candidateBookings
      * @return array{blocked: array<string, bool>, bookings: array<string, Booking>}
      */
-    private function blockedForHall(Hall $hall, iterable $dayBookings): array
+    private function blockedForHall(Hall $hall, iterable $candidateBookings, string $date): array
     {
         $blocked = [];
         $representatives = [];
-        $bookings = is_array($dayBookings) ? $dayBookings : iterator_to_array($dayBookings);
+        $bookings = is_array($candidateBookings) ? $candidateBookings : iterator_to_array($candidateBookings);
 
         foreach (ShiftWindows::BOOKABLE_KEYS as $slot) {
-            $conflicts = $this->conflictingBookings($hall, $bookings, $slot);
+            $conflicts = $this->conflictingBookings($hall, $bookings, $slot, $date);
             if ($conflicts !== []) {
                 $blocked[$slot] = true;
                 $representatives[$slot] = $conflicts[0];
@@ -264,6 +251,27 @@ class HallAvailabilityService
         }
 
         return ['blocked' => $blocked, 'bookings' => $representatives];
+    }
+
+    public function overlapRadius(Hall $hall): int
+    {
+        // A single shift may end tomorrow. Turnover can also reach an
+        // additional date; include enough neighbours for the saved buffer.
+        return 1 + (int) ceil(max(0, (int) ($hall->tenant?->shift_buffer_minutes ?? 0)) / 1440);
+    }
+
+    /** @return array{string, string} */
+    public function expandDates(string $from, string $to, int $radius): array
+    {
+        return [Carbon::parse($from, 'UTC')->subDays($radius)->toDateString(), Carbon::parse($to, 'UTC')->addDays($radius)->toDateString()];
+    }
+
+    /** @param  Collection<string, iterable<Booking>>  $byDate */
+    private function nearbyRows(Collection $byDate, string $date, int $radius): Collection
+    {
+        [$from, $to] = $this->expandDates($date, $date, $radius);
+
+        return collect($this->dateRange($from, $to))->flatMap(fn (string $day) => $byDate->get($day, []));
     }
 
     /**

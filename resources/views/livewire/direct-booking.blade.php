@@ -66,9 +66,9 @@
                 <h2 class="font-serif-luxury text-2xl">Price on request</h2>
                 <p class="text-sm text-stone-600 dark:text-stone-300 font-sans leading-relaxed max-w-md mx-auto">
                     <strong>{{ $this->bookable->name }}</strong> doesn't have a fixed price yet, so it can't be
-                    booked instantly. Send a quote request instead — {{ $vendor->name }} usually responds within 24 hours.
+                    booked instantly. Send the vendor a quote request instead.
                 </p>
-                <a href="{{ route('public.vendor-quote', ['slug' => $vendor->slug, 'service' => $this->selectedService?->id]) }}"
+                <a href="{{ route('public.vendor-quote', array_filter(['slug' => $vendor->slug, 'service' => $this->selectedService?->id, 'package' => $this->selectedPackage?->id])) }}"
                    class="btn-gold inline-flex px-6 py-2.5 text-xs font-bold uppercase tracking-wider rounded-xl">Request a Quote</a>
             </div>
         @else
@@ -139,14 +139,14 @@
                 @if($this->bookingMode === 'HOURLY')
                     <div>
                         <label for="book-hours" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Coverage hours <span class="text-[#8F7239]">*</span></label>
-                        <input id="book-hours" type="number" wire:model="hours" min="1" max="24" step="1" placeholder="e.g. 6"
+                        <input id="book-hours" type="number" wire:model.live.debounce.250ms="hours" min="1" max="24" step="1" placeholder="e.g. 6"
                                class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
                         @error('hours') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
                 @elseif($this->bookingMode === 'PER_HEAD')
                     <div>
                         <label for="book-guests" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Guest count <span class="text-[#8F7239]">*</span></label>
-                        <input id="book-guests" type="number" wire:model="guestCount" min="1" max="20000" placeholder="e.g. 400"
+                        <input id="book-guests" type="number" wire:model.live.debounce.250ms="guestCount" min="1" max="20000" placeholder="e.g. 400"
                                class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
                         <p class="mt-1 text-[11px] text-stone-400 font-sans">Per-head price guests ki tadaad ke hisaab se calculate hota hai.</p>
                         @error('guestCount') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
@@ -185,7 +185,7 @@
                             Server se calculate hota hai — aap ki party ki taraf se koi price enter nahi hota.
                         </p>
                     </div>
-                    <div class="sm:ml-auto text-right shrink-0">
+                    <div class="sm:ml-auto text-right shrink-0" role="status">
                         @if($this->pricePreview !== null)
                             <p class="font-serif-luxury text-2xl text-[#8F7239] dark:text-[#C6A15B]">PKR {{ number_format($this->pricePreview, 0) }}</p>
                             @if($this->bookingMode === 'PER_HEAD')

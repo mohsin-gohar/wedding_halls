@@ -44,7 +44,7 @@ This section supersedes older snippets in this guide where they differ.
 1. Log into your **Hostinger hPanel**.
 2. Go to **Websites** &rarr; click **Manage** on your domain.
 3. In the search bar or left menu, find **PHP Configuration** (under *Advanced*).
-4. Select **PHP 8.2** or **PHP 8.3** (Recommended).
+4. Select **PHP 8.4** if available on your plan and verify that both the web runtime and the CLI use the intended supported version before deployment.
 5. Click **Save**.
 6. In PHP Options, set `upload_max_filesize=64M`, `post_max_size=70M`,
    `max_execution_time=120`, `max_input_time=120`, and `memory_limit=256M`
@@ -133,10 +133,21 @@ LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK=local
    ```bash
    php artisan key:generate
    ```
-5. Run the automated Hostinger deployment command:
+5. Preview the setup without changing files, running migrations, or clearing caches:
+   ```bash
+   php artisan hostinger:setup --dry-run
+   ```
+   Resolve any reported path conflicts, and take verified backups before running setup.
+6. Run the automated Hostinger deployment command:
    ```bash
    php artisan hostinger:setup
    ```
+
+   The setup command fails if a migration or cache step fails. Do not use a
+   successful preview as evidence of database, worker, or website readiness.
+   If using `bash deploy-hostinger.sh`, a failed setup leaves maintenance mode
+   enabled for safe recovery; `bash deploy-hostinger.sh --dry-run` does not
+   enter maintenance mode or run Composer.
 
    Demo seeders are intentionally disabled in production. Create the first
    Super Admin through the documented secure provisioning workflow; never use

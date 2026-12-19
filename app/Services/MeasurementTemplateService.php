@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AuditLog;
+use App\Models\GarmentCatalogItem;
 use App\Models\MeasurementTemplate;
 use App\Models\MeasurementTemplateVersion;
 use App\Models\ServiceBooking;
@@ -108,7 +109,7 @@ class MeasurementTemplateService
         });
     }
 
-    public function record(User $actor, int $templateId, int $versionNumber, string $reference, array $measurements): ServiceBookingOperationRecord
+    public function record(User $actor, int $templateId, int $versionNumber, string $reference, array $measurements, string $garmentCode = ''): ServiceBookingOperationRecord
     {
         $tenant = $this->tenantFor($actor, 'service-bookings.update');
         $bookings = $this->bookings($actor);
@@ -119,12 +120,20 @@ class MeasurementTemplateService
             throw ValidationException::withMessages(['bookingReference' => 'Choose a booking reference belonging to this business.']);
         }
 
-        return DB::transaction(function () use ($tenant, $actor, $templateId, $versionNumber, $booking, $measurements) {
+        $garmentCode = strtoupper(trim($garmentCode));
+
+        return DB::transaction(function () use ($tenant, $actor, $templateId, $versionNumber, $booking, $measurements, $garmentCode) {
             $template = MeasurementTemplate::query()->where('tenant_id', $tenant->id)->lockForUpdate()->findOrFail($templateId);
             $version = $template->versions()->orderByDesc('version')->lockForUpdate()->firstOrFail();
 
             if ($template->archived_at || $version->version !== $versionNumber) {
                 throw ValidationException::withMessages(['bookingReference' => 'This template changed. Reopen it before entering measurements.']);
+            }
+
+            $garment = $garmentCode === '' ? null : GarmentCatalogItem::query()
+                ->where('tenant_id', $tenant->id)->where('code', $garmentCode)->whereNull('archived_at')->lockForUpdate()->first();
+            if ($garmentCode !== '' && $garment === null) {
+                throw ValidationException::withMessages(['garmentCode' => 'Choose an active garment code from your catalog.']);
             }
 
             $rules = ['measurements' => ['required', 'array:'.implode(',', array_keys($version->fields))]];
@@ -156,7 +165,7 @@ class MeasurementTemplateService
                 'record_type' => 'measurement',
                 'title' => $version->name.' (v'.$version->version.')',
                 'meta' => [
-                    'garment' => $version->name,
+                    'garment' => $garment ? $garment->name.' ('.$garment->code.')' : $version->name,
                     'measurements' => implode(' | ', $lines),
                     'template_version' => $version->version,
                     'measured_at' => now()->toDateTimeString(),

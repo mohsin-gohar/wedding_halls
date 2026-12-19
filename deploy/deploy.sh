@@ -6,7 +6,7 @@
 #   cd /var/www/riwaj-grand
 #   sudo bash deploy/deploy.sh
 #
-# Assumes: PHP 8.2+, Composer, Node 20+, Redis, MySQL, Nginx already installed
+# Assumes: the approved PHP, Composer, Node, Redis, MySQL and Nginx are installed
 # and .env already configured (start from .env.production.example; see
 # deploy/DEPLOYMENT.md).
 #
@@ -15,11 +15,17 @@
 
 set -euo pipefail
 
-APP_DIR="/var/www/riwaj-grand"
+# Deploy the checkout containing this script, not another copy on the server.
+APP_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
 
 echo "==> [1/8] Enabling maintenance mode"
-php artisan down --render="errors::503" || true
+if ! php artisan down --render="errors::503"; then
+    echo "Cannot verify maintenance mode. No deployment steps were run." >&2
+    exit 1
+fi
+
+trap 'echo "Deployment stopped. Inspect the failure and follow the rollback procedure before taking the app out of maintenance." >&2' ERR
 
 echo "==> [2/8] Pulling latest code (git)"
 git pull --ff-only

@@ -5,9 +5,14 @@
             <h1 class="mt-2 text-3xl font-semibold">Measurement templates</h1>
             <p class="mt-2 max-w-2xl text-sm text-stone-300">Build reusable garment measurements and save the exact version used for each fitting.</p>
         </div>
-        @if ($canWrite)
-            <button type="button" wire:click="startTemplate" class="rounded-lg bg-amber-200 px-4 py-2 font-semibold text-stone-950">New template</button>
-        @endif
+        <div class="flex flex-wrap gap-2">
+            @if ($canSeeCatalog)
+                <a href="{{ route('vendor.garment-catalog') }}" class="rounded-lg border border-amber-200/50 px-4 py-2 text-sm font-semibold">Garment catalog</a>
+            @endif
+            @if ($canWrite)
+                <button type="button" x-data x-bind:disabled="false" disabled wire:click="startTemplate" class="rounded-lg bg-amber-200 px-4 py-2 font-semibold text-stone-950">New template</button>
+            @endif
+        </div>
     </header>
 
     @if ($feedback)
@@ -80,6 +85,16 @@
                 </datalist>
                 @error('bookingReference') <span role="alert" class="text-red-800">{{ $message }}</span> @enderror
             </label>
+            <label class="grid gap-1 text-sm font-semibold">
+                Garment catalog code (optional)
+                <input type="text" wire:model="garmentCode" maxlength="32" list="measurement-garment-options" class="rounded-lg border border-stone-300 p-2 font-normal" placeholder="Select a garment or enter its code">
+                <datalist id="measurement-garment-options">
+                    @foreach ($garmentOptions as $garment)
+                        <option value="{{ $garment->code }}">{{ $garment->name }}</option>
+                    @endforeach
+                </datalist>
+                @error('garmentCode') <span role="alert" class="text-red-800">{{ $message }}</span> @enderror
+            </label>
             @error('measurements') <p role="alert" class="text-sm text-red-800">{{ $message }}</p> @enderror
             <div class="grid gap-3 sm:grid-cols-2">
                 @foreach ($capture->fields as $index => $field)
@@ -117,7 +132,7 @@
                                 <button type="button" wire:click="restore({{ $template->id }})" class="rounded-lg border border-stone-300 px-3 py-1.5 text-sm">Restore</button>
                             @else
                                 @if ($canCapture)
-                                    <button type="button" wire:click="startCapture({{ $template->id }})" class="rounded-lg bg-stone-900 px-3 py-1.5 text-sm text-white">Record fitting</button>
+                                    <button type="button" x-data x-bind:disabled="false" disabled wire:click="startCapture({{ $template->id }})" class="rounded-lg bg-stone-900 px-3 py-1.5 text-sm text-white">Record fitting</button>
                                 @endif
                                 <button type="button" wire:click="editTemplate({{ $template->id }})" class="rounded-lg border border-stone-300 px-3 py-1.5 text-sm">Edit template</button>
                                 <button type="button" wire:click="archive({{ $template->id }})" class="rounded-lg border border-stone-300 px-3 py-1.5 text-sm">Archive</button>

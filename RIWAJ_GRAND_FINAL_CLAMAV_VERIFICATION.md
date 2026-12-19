@@ -31,8 +31,15 @@ Run the focused application tests:
 
 The tests cover the application validation rule, quarantine/baseline
 detection, TCP and Unix INSTREAM framing against a test responder, and
-fail-closed behavior. This does not prove that a real daemon is reachable
-from the hosting account or that definitions are up to date.
+fail-closed behavior. On Linux with PHP dependencies installed and `clamd`
+on PATH, also run:
+
+    bash tests/Operations/clamav-real-smoke.sh
+
+It starts a disposable local daemon with one test signature for a harmless
+fixture, verifies a clean scan, a quarantine and rejection when the daemon
+stops. This does not prove the production host can reach its daemon or that
+the production signatures are up to date.
 
 On isolated staging, verify a benign upload succeeds and that the application
 rejects an upload when clamd is unreachable. Verify EICAR separately through

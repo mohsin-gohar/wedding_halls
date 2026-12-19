@@ -2,16 +2,27 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\AdminDashboard;
+use App\Livewire\Auth\Login;
+use App\Livewire\Auth\Register;
+use App\Livewire\PublicVendors;
 use App\Livewire\VendorRecruitment;
 use App\Livewire\VendorRecruitmentAdmin;
 use App\Models\AuditLog;
 use App\Models\LeadAttribution;
+use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\VendorCategory;
 use App\Models\VendorRecruitmentApplication;
+use App\Services\SubscriptionService;
 use App\Services\VendorRecruitmentService;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -124,7 +135,7 @@ class VendorRecruitmentTest extends TestCase
         $component->call('setStatus', $application->id, 'REVIEWING')
             ->call('addNote', $application->id); // no note; no mutation
 
-        $component->set('note', 'Check verified business proof.')
+        $component->set('noteDrafts.'.$application->id, 'Check verified business proof.')
             ->call('addNote', $application->id);
 
         $component->call('toggleOnboarding', $application->id, 'profile_completed', true)
@@ -154,6 +165,168 @@ class VendorRecruitmentTest extends TestCase
         $this->assertSame('Required documents were not verified.', $fresh->rejection_reason);
         $this->assertSame($tenantCount, Tenant::query()->count());
         $this->assertNull($fresh->converted_tenant_id);
+    }
+
+    public function test_review_drafts_belong_to_one_application_and_rejection_requires_a_reason(): void
+    {
+        $service = app(VendorRecruitmentService::class);
+        $first = $service->submit($this->applicationPayload());
+        $second = $service->submit($this->applicationPayload([
+            'email' => 'second-review@example.test',
+            'phone' => '+92 300 9999888',
+        ]));
+        $reviewer = Livewire::actingAs($this->admin())->test(VendorRecruitmentAdmin::class);
+
+        $reviewer
+            ->set('noteDrafts.'.$first->id, 'Private note for the first applicant')
+            ->set('rejectionReasons.'.$first->id, 'A reason for the first applicant only')
+            ->call('setStatus', $second->id, 'REVIEWING')
+            ->call('reject', $second->id)
+            ->assertHasErrors(['rejectionReasons.'.$second->id]);
+
+        $this->assertNull($second->fresh()->admin_notes);
+        $this->assertSame('REVIEWING', $second->fresh()->status);
+        $this->assertNull($first->fresh()->admin_notes);
+
+        $reviewer
+            ->call('addNote', $first->id)
+            ->set('rejectionReasons.'.$second->id, 'Second business name did not match its documentation.')
+            ->call('reject', $second->id)
+            ->assertHasNoErrors();
+
+        $this->assertSame('Private note for the first applicant', $first->fresh()->admin_notes);
+        $this->assertSame('Second business name did not match its documentation.', $second->fresh()->rejection_reason);
+    }
+
+    public function test_category_selection_counts_at_submission_and_admin_reassignment_updates_document_requirements(): void
+    {
+        $photo = VendorCategory::create(['name' => 'Photography', 'slug' => 'photography', 'booking_mode' => 'REQUEST_QUOTE', 'is_active' => true]);
+        $transport = VendorCategory::create(['name' => 'Transport', 'slug' => 'transport', 'booking_mode' => 'REQUEST_QUOTE', 'is_active' => true]);
+        $application = app(VendorRecruitmentService::class)->submit($this->applicationPayload(['vendor_category_id' => $photo->id]));
+
+        $this->assertTrue($application->onboarding_checklist['category_assigned']);
+        $this->assertSame(13, $application->profile_completion);
+        $this->assertContains('Portfolio samples', $application->document_requirements);
+
+        Livewire::actingAs($this->admin())->test(VendorRecruitmentAdmin::class)
+            ->call('assignCategory', $application->id, (string) $transport->id)
+            ->assertHasNoErrors();
+
+        $this->assertContains('Driver/vehicle records', $application->fresh()->document_requirements);
+        $this->assertNotContains('Portfolio samples', $application->fresh()->document_requirements);
+        $this->assertSame(13, $application->fresh()->profile_completion);
+    }
+
+    public function test_guest_application_signup_verification_and_trial_expiry_do_not_bypass_launch_rules(): void
+    {
+        $this->seed();
+        config(['platform.billing_enabled' => false, 'platform.free_access_days' => 30]);
+        Mail::fake();
+        Http::fake();
+
+        $email = 'pilot-workflow-owner@example.test';
+        $business = 'Pilot Workflow Photography';
+        $password = 'pilot-test-password';
+        $photo = VendorCategory::query()->where('slug', 'photography')->firstOrFail();
+        $admin = $this->admin();
+        SubscriptionPlan::query()->update(['trial_days' => 0]);
+
+        $this->travelTo(Carbon::parse('2026-12-19 09:00:00'));
+
+        try {
+            $this->assertGuest();
+            $initialTenantCount = Tenant::query()->count();
+            Livewire::test(VendorRecruitment::class)
+                ->set('name', 'Pilot Workflow Owner')
+                ->set('businessName', $business)
+                ->set('email', $email)
+                ->set('phone', '+92 300 8756432')
+                ->set('city', 'Karachi')
+                ->set('vendorCategoryId', $photo->id)
+                ->call('submit')
+                ->assertHasNoErrors()
+                ->assertSee('Application submitted.')
+                ->assertSee('does not create an account, listing, or payment');
+
+            $application = VendorRecruitmentApplication::query()->where('email', $email)->firstOrFail();
+            Livewire::actingAs($admin)->test(VendorRecruitmentAdmin::class)
+                ->call('setStatus', $application->id, 'APPROVED')
+                ->assertHasNoErrors();
+
+            $this->assertSame($initialTenantCount, Tenant::query()->count());
+            $this->assertDatabaseMissing('users', ['email' => $email]);
+            $this->assertNull($application->fresh()->converted_tenant_id);
+
+            Auth::logout();
+            $this->travelTo(Carbon::parse('2026-12-20 09:00:00'));
+            Livewire::test(Register::class)
+                ->assertSee('starts when you register')
+                ->set('vendorCategoryId', $photo->id)
+                ->set('hallName', $business)
+                ->set('ownerName', 'Pilot Workflow Owner')
+                ->set('email', $email)
+                ->set('city', 'Karachi')
+                ->set('phone', '+92 300 8756432')
+                ->set('password', $password)
+                ->set('password_confirmation', $password)
+                ->call('register')
+                ->assertHasNoErrors();
+
+            $owner = User::query()->where('email', $email)->firstOrFail();
+            $tenant = $owner->tenant;
+            $expiry = Carbon::parse('2027-01-19 09:00:00');
+            $this->assertEquals($expiry, $tenant->subscription_expires_at);
+            $this->assertSame('PENDING', $tenant->verification_status);
+            $tenant->update(['marketplace_visible' => false]);
+
+            Livewire::actingAs($admin)->test(VendorRecruitmentAdmin::class)
+                ->call('linkConvertedTenant', $application->id, $tenant->id)
+                ->assertHasErrors(['conversion.'.$application->id]);
+            $this->assertNull($application->fresh()->converted_tenant_id);
+
+            $this->travelTo(Carbon::parse('2026-12-30 09:00:00'));
+            Livewire::actingAs($admin)->test(AdminDashboard::class)
+                ->call('approveVendor', $tenant->id)
+                ->assertHasNoErrors();
+            Livewire::actingAs($admin)->test(VendorRecruitmentAdmin::class)
+                ->call('linkConvertedTenant', $application->id, $tenant->id)
+                ->call('setStatus', $application->id, 'ONBOARDING')
+                ->assertHasNoErrors();
+
+            $this->assertSame($tenant->id, $application->fresh()->converted_tenant_id);
+            $this->assertEquals($expiry, $tenant->fresh()->subscription_expires_at);
+            $this->assertFalse($tenant->fresh()->marketplace_visible);
+            $this->assertDatabaseHas('notifications', ['user_id' => $owner->id, 'type' => 'VENDOR_RECRUITMENT']);
+
+            Auth::logout();
+            Livewire::test(PublicVendors::class)->set('search', $business)->assertDontSee($business);
+            // Fixture stands for a separately approved listing opt-in.
+            $tenant->update(['marketplace_visible' => true]);
+            Livewire::test(PublicVendors::class)->set('search', $business)->assertSee($business);
+
+            $this->travelTo($expiry->copy()->addDay());
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+            $this->assertSame('GRACE_PERIOD', $tenant->fresh()->subscription_status);
+            $this->assertTrue($tenant->fresh()->canAcceptBookings());
+            Livewire::test(PublicVendors::class)->set('search', $business)->assertSee($business);
+
+            $this->travelTo($expiry->copy()->addDays(3)->addMinute());
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+            $this->assertSame('EXPIRED', $tenant->fresh()->subscription_status);
+            $this->assertFalse($tenant->fresh()->canAcceptBookings());
+            Livewire::test(PublicVendors::class)->set('search', $business)->assertDontSee($business);
+
+            Livewire::test(Login::class)
+                ->set('email', $email)->set('password', $password)
+                ->call('login')->assertHasErrors('email')->assertSee('This venue account is locked');
+            $this->assertGuest();
+            $this->assertNull($owner->fresh()->last_login_at);
+            $this->assertDatabaseHas('vendor_recruitment_applications', ['id' => $application->id, 'converted_tenant_id' => $tenant->id]);
+            $this->assertDatabaseMissing('subscription_payments', ['tenant_id' => $tenant->id]);
+            Http::assertNothingSent();
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_non_admin_cannot_access_recruitment_admin(): void

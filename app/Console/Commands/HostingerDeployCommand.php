@@ -3,128 +3,167 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Throwable;
 
 class HostingerDeployCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
     protected $signature = 'hostinger:setup
-                            {--dry-run : Perform a preflight safety check without executing migrations or file changes}
+                            {--dry-run : Preview setup without changing files, migrations, or caches}
                             {--skip-migrate : Skip database migrations during setup}';
 
-    protected $description = 'Automate production deployment checks, storage symlinking, database migrations, and caching for Hostinger hosting';
+    protected $description = 'Prepare storage, migrations and Laravel caches for Hostinger';
 
-    /**
-     * Execute the console command.
-     */
     public function handle(): int
     {
-        $this->info('====================================================');
-        $this->info('   Riwaj Grand — Hostinger Production Setup & Optimizer ');
-        $this->info('====================================================');
+        $preview = (bool) $this->option('dry-run');
+        $target = storage_path('app/public');
+        $link = public_path('storage');
+        $hot = public_path('hot');
 
-        $isDryRun = (bool) $this->option('dry-run');
-        if ($isDryRun) {
-            $this->warn('PREFLIGHT DRY-RUN MODE: Validating setup requirements without executing changes.');
+        if ($preview) {
+            $this->info('Hostinger preflight (read-only preview).');
         }
 
-        // 1. Check Vite dev hot file
-        if (File::exists(public_path('hot'))) {
-            if (! $isDryRun) {
-                File::delete(public_path('hot'));
+        foreach ([
+            storage_path() => 0775,
+            storage_path('framework/cache') => 0775,
+            storage_path('framework/sessions') => 0775,
+            storage_path('framework/views') => 0775,
+            storage_path('logs') => 0775,
+            $this->laravel->bootstrapPath('cache') => 0775,
+            $target => 0755,
+        ] as $directory => $mode) {
+            if (! $this->prepareDirectory($directory, $mode, $preview)) {
+                return self::FAILURE;
             }
-            $this->line('<info>✅</info> '.($isDryRun ? 'Found dev hot file (will remove)' : 'Removed dev hot file (public/hot)'));
         }
 
-        // 2. Storage symlink
-        $storageTarget = storage_path('app/public');
-        $publicLink = public_path('storage');
+        // An ordinary directory, a dangling link or a link outside the real
+        // public disk must never be accepted (or replaced automatically).
+        $hasLink = is_link($link);
+        if (($hasLink || File::exists($link)) && ! $this->validStorageLink($link, $target)) {
+            $this->error("Storage path must be a symlink to {$target}; inspect {$link} manually.");
 
-        if (! File::exists($storageTarget) && ! $isDryRun) {
-            File::makeDirectory($storageTarget, 0755, true);
+            return self::FAILURE;
         }
 
-        if (! file_exists($publicLink)) {
-            if ($isDryRun) {
-                $this->line('<info>ℹ️</info> Public storage symlink needs creation: '.$publicLink);
-            } else {
-                $exit = Artisan::call('storage:link');
-                if ($exit !== 0 || ! file_exists($publicLink)) {
-                    $this->error('Public storage symlink creation failed: '.trim(Artisan::output()));
-
-                    return self::FAILURE;
-                }
-                $this->line('Public storage symlink created: '.$publicLink);
-            }
-        } else {
-            $this->line('<info>✅</info> Public storage symlink already exists');
-        }
-
-        // 3. Database Migration
-        if ($this->option('skip-migrate')) {
-            $this->line('<info>ℹ️</info> Skipping database migrations (--skip-migrate active)');
-        } elseif ($isDryRun) {
-            $this->line('<info>ℹ️</info> Would run: php artisan migrate --force');
-        } else {
-            $this->info('Running database migrations...');
-            try {
-                Artisan::call('migrate', ['--force' => true]);
-                $this->line(trim(Artisan::output()));
-                $this->line('<info>✅</info> Database migrations executed successfully');
-            } catch (\Throwable $e) {
-                $this->error('Database migration failed: '.$e->getMessage());
+        if (File::exists($hot) || is_link($hot)) {
+            if ($preview) {
+                $this->line("Would remove Vite development marker: {$hot}");
+            } elseif (! File::delete($hot)) {
+                $this->error("Could not remove Vite development marker: {$hot}");
 
                 return self::FAILURE;
             }
         }
 
-        // 4. Seeding is intentionally not available. Demo seeders create
-        //    known credentials and must never run against production data.
+        if ($preview) {
+            if (! $hasLink) {
+                $this->line('Would run: php artisan storage:link');
+            }
+            $this->line($this->option('skip-migrate') ? 'Would skip migrations.' : 'Would run: php artisan migrate --force');
+            $this->line('Would clear and rebuild config, routes, views and events caches.');
+            $this->info('Preview finished; no setup actions ran and no deployment was verified.');
 
-        // 5. Caching for peak performance on Hostinger LiteSpeed/Apache
-        if ($isDryRun) {
-            $this->line('<info>ℹ️</info> Would optimize config, route, view, and event caches');
-        } else {
-            $this->info('Optimizing caches for production...');
-            Artisan::call('optimize:clear');
-            Artisan::call('config:cache');
-            Artisan::call('route:cache');
-            Artisan::call('view:cache');
-            Artisan::call('event:cache');
-            $this->line('<info>✅</info> Config, routes, views, and events cached');
+            return self::SUCCESS;
         }
 
-        // 6. Check Storage and Cache Permissions
-        $writableDirs = [
-            storage_path(),
-            storage_path('framework/cache'),
-            storage_path('framework/sessions'),
-            storage_path('framework/views'),
-            storage_path('logs'),
-            base_path('bootstrap/cache'),
-        ];
+        if (! $hasLink && (! $this->runArtisanStep('storage:link') || ! $this->validStorageLink($link, $target))) {
+            $this->error("Public storage symlink was not created correctly: {$link}");
 
-        foreach ($writableDirs as $dir) {
-            if (! File::exists($dir)) {
-                File::makeDirectory($dir, 0775, true);
-            }
-            if (! is_writable($dir)) {
-                @chmod($dir, 0775);
+            return self::FAILURE;
+        }
+
+        if ($this->option('skip-migrate')) {
+            $this->line('Skipping migrations (--skip-migrate).');
+        } elseif (! $this->runArtisanStep('migrate', ['--force' => true])) {
+            return self::FAILURE;
+        }
+
+        // Demo provisioning is deliberately excluded from this command.
+        foreach (['optimize:clear', 'config:cache', 'route:cache', 'view:cache', 'event:cache'] as $command) {
+            if (! $this->runArtisanStep($command)) {
+                return self::FAILURE;
             }
         }
-        $this->line('<info>✅</info> Verified storage & cache directory permissions');
 
-        $this->newLine();
-        $this->info('====================================================');
-        $this->info('  HOSTINGER DEPLOYMENT READY & OPTIMIZED!           ');
-        $this->info('====================================================');
-        $this->line('Your site is live and operating with peak performance.');
+        $this->info('Hostinger application setup finished. Verify the URL, workers and integrations separately.');
 
         return self::SUCCESS;
+    }
+
+    private function prepareDirectory(string $directory, int $mode, bool $preview): bool
+    {
+        if (! File::isDirectory($directory)) {
+            if (File::exists($directory) || is_link($directory)) {
+                $this->error("Expected a directory at {$directory}.");
+
+                return false;
+            }
+
+            if ($preview) {
+                $this->line("Would create directory: {$directory}");
+
+                return true;
+            }
+
+            try {
+                File::makeDirectory($directory, $mode, true);
+            } catch (Throwable $e) {
+                $this->error("Could not create {$directory}: ".$e->getMessage());
+
+                return false;
+            }
+        }
+
+        clearstatcache(true, $directory);
+        if (File::isDirectory($directory) && is_writable($directory)) {
+            return true;
+        }
+
+        if ($preview) {
+            $this->line("Would check and repair write permissions: {$directory}");
+
+            return true;
+        }
+
+        if (File::isDirectory($directory) && @chmod($directory, $mode)) {
+            clearstatcache(true, $directory);
+            if (is_writable($directory)) {
+                return true;
+            }
+        }
+
+        $this->error("Directory is not writable by the PHP CLI user: {$directory}");
+
+        return false;
+    }
+
+    private function validStorageLink(string $link, string $target): bool
+    {
+        clearstatcache(true);
+        $expected = realpath($target);
+
+        return is_link($link) && $expected !== false && is_dir($expected) && realpath($link) === $expected;
+    }
+
+    private function runArtisanStep(string $command, array $arguments = []): bool
+    {
+        try {
+            $exitCode = $this->call($command, $arguments);
+        } catch (Throwable $e) {
+            $this->error("php artisan {$command} failed: ".$e->getMessage());
+
+            return false;
+        }
+
+        if ($exitCode !== self::SUCCESS) {
+            $this->error("php artisan {$command} failed (exit {$exitCode}).");
+
+            return false;
+        }
+
+        return true;
     }
 }

@@ -8,7 +8,9 @@ use App\Models\Booking;
 use App\Models\Hall;
 use App\Models\Package;
 use App\Services\BookingService;
+use App\Support\CalendarWindow;
 use App\Support\PermissionMatrix;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -105,7 +107,7 @@ class BookingController extends ApiController
         $validator = Validator::make($request->all(), [
             'hall_id' => 'required|uuid|exists:halls,id',
             'event_type' => 'required|string|max:50',
-            'event_date' => 'required|date|after:today',
+            'event_date' => 'required|date_format:Y-m-d',
             'slot_type' => 'required|in:AFTERNOON,EVENING,NIGHT,FULL_DAY',
             'guest_count' => 'required|integer|min:1|max:10000',
             'customer_name' => $user->isCustomer() ? 'nullable|string|max:100' : 'required|string|max:100',
@@ -147,6 +149,10 @@ class BookingController extends ApiController
         // fields, lifecycle status, references and payment records must be
         // derived server-side from authoritative records.
         $data = $validator->validated();
+
+        if ($data['event_date'] <= Carbon::today(CalendarWindow::timezone($hall->tenant->timezone))->toDateString()) {
+            return response()->json(['errors' => ['event_date' => ['The event date must be after today for this venue.']]], 422);
+        }
 
         $package = null;
         if (! empty($data['package_id'])) {

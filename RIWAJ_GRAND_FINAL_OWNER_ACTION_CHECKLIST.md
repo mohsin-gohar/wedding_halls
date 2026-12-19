@@ -1,6 +1,6 @@
 # Riwaj Grand — Owner Action Checklist
 
-**Updated:** 2026-12-18
+**Updated:** 2026-12-19
 
 Statuses used: `COMPLETE` · `PARTIAL` · `BLOCKED` · `NOT STARTED` · `NOT VERIFIED` · `OUT OF SCOPE`.
 
@@ -41,10 +41,10 @@ Items are ordered by what unblocks the most. Code changes are tracked in GitHub.
 | # | Action | Status | Detail |
 |---|---|---|---|
 | C1 | SMTP credentials for mail delivery | **BLOCKED** | Never supplied; never written into Git or chat. Mail stays inert while unset. |
-| C2 | ClamAV daemon | **PARTIAL** | Upload validation uses ClamAV when enabled. TCP and Unix-socket protocol are covered by tests. Verify the real daemon and fail-closed behavior on staging before relying on uploads. |
+| C2 | ClamAV daemon | **PARTIAL** | A disposable real daemon passed clean, quarantine, and unavailable checks; TCP and Unix framing are covered by tests. Verify the staging host's daemon access, signature freshness and limits before relying on uploads. |
 | C3 | WhatsApp Cloud API credentials | **BLOCKED** | `WHATSAPP_*` intentionally blank → outbound dispatch stays in log/sandbox mode. Inbound webhook route exists and is the only webhook in the app. |
 | C4 | External penetration test | **NOT VERIFIED** | No engagement available. |
-| C5 | CI green on the exact release | **PARTIAL** | [CI #541](https://github.com/mohsin-gohar/wedding_halls/actions/runs/50354430903) ran for the earlier release branch commit. Require static, MySQL, and Playwright success on the actual release candidate; do not carry results across commits. |
+| C5 | CI green on the exact release | **PARTIAL** | [CI #551](https://github.com/mohsin-gohar/wedding_halls/actions/runs/50495443230) passed for the first four ERP modules. Check the branch head's own static, MySQL, and Playwright runs before release; never reuse a previous commit's result. |
 
 ---
 
@@ -52,7 +52,7 @@ Items are ordered by what unblocks the most. Code changes are tracked in GitHub.
 
 | # | Action | Status | Detail |
 |---|---|---|---|
-| D1 | Category-specific vendor ERP depth | **PARTIAL** | All 13 non-hall categories have per-booking records. Fleet/driver masters, room inventory, actual proof-file uploads, and reusable measurement templates need pilot scope and workflow decisions. |
+| D1 | Category-specific vendor ERP depth | **COMPLETE** for documented scope | The branch supplies fleet and driver dispatch, room inventory, private proof versions, measurement templates, and an internal garment catalog. See the [vendor operations guide](docs/VENDOR_OPERATIONS_MODULES.md) for their limits and pilot verification. |
 | D2 | Two unused model/table pairs | **NOT STARTED** | Defer changing the contract/dispatch data model until the desired workflows and any external consumers are confirmed. Do not drop existing tables as release cleanup. |
 | D3 | Authorise monetization (or keep free forever) | **NOT STARTED** | Free-launch is the shipped, verified default. Enabling billing is an explicit owner decision — see section E. |
 
@@ -78,7 +78,7 @@ Items are ordered by what unblocks the most. Code changes are tracked in GitHub.
 
 | # | Action | Status | Detail |
 |---|---|---|---|
-| F1 | Review and merge the release changes | **PARTIAL** | The previous fixes were pushed as commit 8134618. Require CI and review before merge; this is separate from staging or production deployment. |
+| F1 | Review and merge the release changes | **OUT OF SCOPE** | Changes stay on the release branch until the owner authorizes a merge. This is separate from staging or production deployment. |
 | F2 | Review `composer.lock` changes from the security update | **NOT STARTED** | `composer update --with-all-dependencies` moved Laravel 12.75.0 → 12.77.0, PHPUnit → 11.5.58, Livewire → 4.4.13 and cleared 36 advisories. Only `composer.lock` changed; no constraint was loosened. |
 | F3 | Remove ephemeral local artefacts | **NOT STARTED** | `database/e2e.sqlite`, `storage/app/backups/*.enc` + `.rows.json`, `%TEMP%\opencode\mysql84-riwaj`, `test-results/`, `storage/logs/*`. All are gitignored or untracked; none are secrets. |
 | F4 | Rotate any credential that ever touched this machine | **OUT OF SCOPE** | No real credential was entered. Local MySQL root uses an empty password **in the throwaway temp datadir only** — that instance should simply be deleted. |

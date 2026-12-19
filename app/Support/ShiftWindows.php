@@ -110,22 +110,27 @@ class ShiftWindows
      * True when the two shifts overlap, or the gap between them is shorter
      * than the configured turnover buffer. A zero buffer only rejects overlap.
      */
-    public static function conflicts(array $windows, string $left, string $right, int $bufferMinutes): bool
+    public static function conflicts(array $windows, string $left, string $right, int $bufferMinutes, int $rightDateOffset = 0): bool
     {
         $left = strtoupper($left);
         $right = strtoupper($right);
         $windows = self::normalize($windows);
 
+        // FULL_DAY retains exclusivity for its named event date. On another
+        // date only the actual overnight interval and turnover apply.
+        if ($rightDateOffset === 0 && ($left === $right || $left === 'FULL_DAY' || $right === 'FULL_DAY')) {
+            return true;
+        }
+
         if (! isset($windows[$left], $windows[$right])) {
-            return $left === $right || $left === 'FULL_DAY' || $right === 'FULL_DAY';
+            return false;
         }
 
         [$leftStart, $leftEnd] = self::interval($windows[$left]);
         [$rightStart, $rightEnd] = self::interval($windows[$right]);
+        $offset = $rightDateOffset * 1440;
 
-        return self::intervalsConflict($leftStart, $leftEnd, $rightStart, $rightEnd, $bufferMinutes)
-            || self::intervalsConflict($leftStart, $leftEnd, $rightStart + 1440, $rightEnd + 1440, $bufferMinutes)
-            || self::intervalsConflict($leftStart + 1440, $leftEnd + 1440, $rightStart, $rightEnd, $bufferMinutes);
+        return self::intervalsConflict($leftStart, $leftEnd, $rightStart + $offset, $rightEnd + $offset, max(0, $bufferMinutes));
     }
 
     /**

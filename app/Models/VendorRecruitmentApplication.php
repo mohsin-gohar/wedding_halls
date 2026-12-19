@@ -42,6 +42,14 @@ class VendorRecruitmentApplication extends Model
         'profile_completion' => 'integer',
     ];
 
+    /** @param array<string, mixed> $checklist */
+    public static function onboardingProgress(array $checklist): int
+    {
+        $known = array_intersect_key($checklist, self::ONBOARDING_ITEMS);
+
+        return (int) round(count(array_filter($known)) / count(self::ONBOARDING_ITEMS) * 100);
+    }
+
     public function vendorCategory(): BelongsTo
     {
         return $this->belongsTo(VendorCategory::class);

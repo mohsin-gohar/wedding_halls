@@ -45,6 +45,46 @@ class PublicVendors extends Component
     #[Url]
     public string $sort = 'featured';
 
+    #[Url]
+    public string $compare = '';
+
+    /** @return array<int, string> */
+    public function getComparisonIdsProperty(): array
+    {
+        $ids = VendorCompare::parseIds($this->compare);
+        if ($ids === []) {
+            return [];
+        }
+
+        $visible = Tenant::query()->marketplaceVisible()->whereKey($ids)->pluck('id')->all();
+
+        return array_values(array_intersect($ids, $visible));
+    }
+
+    public function toggleComparison(string $vendorId): void
+    {
+        if (VendorCompare::parseIds($vendorId) !== [$vendorId]) {
+            return;
+        }
+
+        $ids = $this->getComparisonIdsProperty();
+        if (in_array($vendorId, $ids, true)) {
+            $this->compare = implode(',', array_diff($ids, [$vendorId]));
+
+            return;
+        }
+
+        if (count($ids) < VendorCompare::MAX
+            && Tenant::query()->marketplaceVisible()->whereKey($vendorId)->exists()) {
+            $this->compare = implode(',', [...$ids, $vendorId]);
+        }
+    }
+
+    public function clearComparison(): void
+    {
+        $this->compare = '';
+    }
+
     public function updatingVerified(): void
     {
         $this->resetPage();
@@ -71,6 +111,11 @@ class PublicVendors extends Component
     }
 
     public function updatingRating(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingSort(): void
     {
         $this->resetPage();
     }
@@ -140,6 +185,8 @@ class PublicVendors extends Component
         $this->search = '';
         $this->budget = '';
         $this->rating = '';
+        $this->verified = '';
+        $this->availableOn = '';
         $this->sort = 'featured';
         $this->resetPage();
     }

@@ -16,7 +16,10 @@
     </section>
 
     @if($isSubmitted)
-        <div class="border border-emerald-500/40 bg-emerald-500/10 p-5 text-emerald-700 dark:text-emerald-300">Application submitted. No marketplace listing or payment has been created.</div>
+        <div role="status" class="border border-emerald-500/40 bg-emerald-500/10 p-5 text-emerald-700 dark:text-emerald-300 space-y-2">
+            <p class="font-semibold">Application submitted.</p>
+            <p class="text-sm">This does not create an account, listing, or payment. If you register a vendor account, use the same email so the reviewer can match it to your application.</p>
+        </div>
     @else
         <form wire:submit="submit" class="border border-stone-200 dark:border-white/10 bg-white dark:bg-[#171513] p-6 space-y-5">
             <h2 class="font-serif-luxury text-2xl">Vendor application</h2>

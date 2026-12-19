@@ -14,7 +14,7 @@
             </nav>
             <h1 class="font-serif-luxury text-3xl sm:text-4xl">Request a Free Quote</h1>
             <p class="text-sm text-stone-300 font-light">
-                Tell {{ $vendor->name }} about your event — they usually respond within 24 hours.
+                Tell {{ $vendor->name }} about your event so they can prepare a quote.
             </p>
         </div>
     </section>
@@ -53,11 +53,14 @@
                             {{ $category?->name }} @if($vendor->city) · {{ $vendor->city }} @endif
                         </p>
                     </div>
-                    @if($this->selectedService)
+                    @php
+                        $selectedItem = $this->selectedItem;
+                    @endphp
+                    @if($selectedItem)
                         <div class="ml-auto text-right shrink-0">
                             <p class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">Selected</p>
-                            <p class="text-xs font-semibold text-stone-600 dark:text-stone-300 truncate max-w-[180px]">{{ $this->selectedService->name }}</p>
-                            <p class="text-[11px] font-bold text-[#8F7239] dark:text-[#C6A15B]">{{ $this->selectedService->priceLabel() }}</p>
+                            <p class="text-xs font-semibold text-stone-600 dark:text-stone-300 truncate max-w-[180px]">{{ $selectedItem->name }}</p>
+                            <p class="text-[11px] font-bold text-[#8F7239] dark:text-[#C6A15B]">{{ $selectedItem->priceLabel() }}</p>
                         </div>
                     @endif
                 </div>
