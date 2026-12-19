@@ -190,7 +190,7 @@
                     Featured Venues
                 </h2>
                 <p class="text-sm text-stone-400 font-light leading-relaxed">
-                    Each banquet operates its own live booking calendar and itemized quotation engine — zero double-bookings, guaranteed.
+                    Explore hall details and guest capacity, then check available dates and shifts.
                 </p>
             </div>
 
@@ -198,25 +198,21 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 @forelse($halls as $hall)
                     @php
-                        $coverImg = !empty($hall->cover_image) 
-                            ? $hall->cover_image 
-                            : ($hall->images[0] ?? 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop');
+                        $coverImg = filled($hall->cover_image) ? $hall->cover_image : ($hall->images[0] ?? null);
                         $hasVideo = !empty($hall->videos) && count($hall->videos) > 0;
                     @endphp
                     <div class="group bg-[#1C1917] border border-[#C6A15B]/25 hover:border-[#C6A15B]/55 rounded-2xl transition-all duration-300 overflow-hidden hover:shadow-[0_12px_32px_-8px_rgba(0,0,0,0.6)] hover:-translate-y-0.5 flex flex-col justify-between">
                         <div>
                             <!-- Opulent 4:3 Image Banner with subtle frame -->
                             <div class="relative aspect-[4/3] overflow-hidden bg-stone-900">
-                                <img loading="lazy" src="{{ $coverImg }}"
-                                     alt="{{ $hall->name }}" 
-                                     loading="lazy"
-                                     decoding="async"
-                                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 opacity-90">
-                                <div class="absolute inset-0 bg-gradient-to-t from-[#1C1917] via-transparent to-black/30"></div>
+                                <x-venue-listing-image :src="$coverImg" :hall-name="$hall->name" />
+                                @if(filled($coverImg))
+                                    <div class="absolute inset-0 bg-gradient-to-t from-[#1C1917] via-transparent to-black/30"></div>
+                                @endif
 
                                 <!-- Location Badge -->
                                 <span class="absolute top-4 left-4 px-3 py-1 rounded-full bg-black/75 text-stone-200 text-[11px] font-medium border border-white/15 backdrop-blur-md font-sans">
-                                    {{ $hall->venue->city ?? 'Lahore' }} • {{ $hall->venue->area ?? 'Gulberg' }}
+                                    {{ $hall->venue?->city ?: 'Location not listed' }}{{ filled($hall->venue?->area) ? ' • '.$hall->venue->area : '' }}
                                 </span>
 
                                 <!-- Capacity Badge -->
@@ -247,7 +243,7 @@
                                     </a>
                                 </h3>
                                 <p class="text-xs text-stone-400 font-normal leading-relaxed line-clamp-2">
-                                    {{ $hall->description ?? 'Spectacular 5-star wedding banquet ballroom with crystal chandeliers, climate control, and power backup.' }}
+                                    {{ filled($hall->description) ? $hall->description : 'View this listing for venue details and available dates.' }}
                                 </p>
                                 
                                 <!-- Amenities Strip -->
@@ -288,7 +284,7 @@
             @if($halls->count() > 0)
                 <div class="text-center pt-2">
                     <a href="{{ route('public.venues') }}" class="btn-gold !h-11 !px-8 text-xs font-bold uppercase tracking-wider">
-                        <span>View All Certified Venues &rarr;</span>
+                        <span>View All Listed Venues &rarr;</span>
                     </a>
                 </div>
             @endif
@@ -297,22 +293,22 @@
     </section>
 
     <!-- ===================================================================
-         3b. STATISTICS — Large gold numbers with ivory labels
+         3b. VENUE PLANNING — gold feature cues with ivory labels
          =================================================================== -->
     <section class="py-16 sm:py-20 bg-[#171513] border-b border-[#C6A15B]/20">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-8 sm:gap-10 text-center">
                 <div class="space-y-1.5">
-                    <span class="font-cinzel text-4xl sm:text-6xl font-bold text-[#C6A15B] block">100+</span>
-                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Verified Luxury Venues</span>
+                    <span class="font-cinzel text-3xl lg:text-5xl font-bold text-[#C6A15B] block">Discover</span>
+                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Explore wedding venues</span>
                 </div>
                 <div class="space-y-1.5 sm:border-x sm:border-white/10 sm:px-8">
-                    <span class="font-cinzel text-4xl sm:text-6xl font-bold text-[#C6A15B] block">5,000+</span>
-                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Celebrations Hosted</span>
+                    <span class="font-cinzel text-3xl lg:text-5xl font-bold text-[#C6A15B] block">Compare</span>
+                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Find the right guest capacity</span>
                 </div>
                 <div class="space-y-1.5">
-                    <span class="font-cinzel text-4xl sm:text-6xl font-bold text-[#C6A15B] block">99.4%</span>
-                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Client Satisfaction</span>
+                    <span class="font-cinzel text-3xl lg:text-5xl font-bold text-[#C6A15B] block">Plan</span>
+                    <span class="text-xs sm:text-sm uppercase tracking-[0.16em] text-stone-300 font-medium font-sans">Check dates and shifts</span>
                 </div>
             </div>
         </div>
@@ -359,7 +355,7 @@
                     Premier Wedding Destinations
                 </h2>
                 <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    From Gulberg and DHA Lahore to Clifton Karachi and the scenic foothills of Islamabad.
+                    Browse listings by city. The images below are for inspiration.
                 </p>
             </div>
 
@@ -367,7 +363,7 @@
                 <!-- Lahore -->
                 <a href="{{ route('public.venues', ['city' => 'Lahore']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop"
-                         alt="Lahore Wedding Venues" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -380,7 +376,7 @@
                 <!-- Islamabad -->
                 <a href="{{ route('public.venues', ['city' => 'Islamabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=800&auto=format&fit=crop"
-                         alt="Islamabad Wedding Venues" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -393,7 +389,7 @@
                 <!-- Karachi -->
                 <a href="{{ route('public.venues', ['city' => 'Karachi']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop"
-                         alt="Karachi Wedding Venues" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -406,7 +402,7 @@
                 <!-- Faisalabad / Multan -->
                 <a href="{{ route('public.venues', ['city' => 'Faisalabad']) }}" class="group relative aspect-[4/5] rounded-2xl overflow-hidden bg-stone-900 border border-stone-200/70 dark:border-white/10 shadow-sm hover:shadow-lg transition-all duration-300">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop"
-                         alt="Faisalabad Wedding Venues" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-75">
                     <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-black/20 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -622,11 +618,12 @@
             <div class="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/10 pb-6">
                 <div class="space-y-2">
                     <span class="text-[11px] uppercase tracking-[0.2em] text-[#C6A15B] font-semibold block font-sans">
-                        Visual Excellence
+                        Wedding Inspiration
                     </span>
                     <h2 class="font-serif-luxury text-3xl sm:text-5xl text-white font-normal">
                         Bespoke Banqueting Aesthetics
                     </h2>
+                    <p class="text-sm text-stone-300">Editorial images for inspiration, not photos of listed halls.</p>
                 </div>
                 <div class="flex items-center gap-3">
                     <a href="{{ route('public.gallery') }}" class="btn-outline-gold !h-9 text-xs text-white">
@@ -639,18 +636,18 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop"
-                         alt="Crystal Chandeliers" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
                     <div class="absolute bottom-4 left-4 text-white">
                         <span class="text-[10px] uppercase font-semibold tracking-wider text-[#C6A15B] font-sans">Lighting Architecture</span>
-                        <h4 class="font-serif-luxury text-lg font-normal">Austrian Crystal Chandeliers</h4>
+                        <h4 class="font-serif-luxury text-lg font-normal">Crystal Chandelier Styling</h4>
                     </div>
                 </div>
 
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1000&auto=format&fit=crop"
-                         alt="Royal Stage Decor" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
                     <div class="absolute bottom-4 left-4 text-white">
@@ -661,7 +658,7 @@
 
                 <div class="relative aspect-[4/3] rounded-2xl overflow-hidden border border-white/10 group bg-stone-900 shadow-sm">
                     <img loading="lazy" src="https://images.unsplash.com/photo-1465495976277-4387d4b0b4c6?q=80&w=1000&auto=format&fit=crop"
-                         alt="Imperial Dining Setup" 
+                         alt=""
                          class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent"></div>
                     <div class="absolute bottom-4 left-4 text-white">
@@ -693,14 +690,14 @@
                         <span class="italic text-[#C6A15B]">Power Your Banquet with Riwaj Grand.</span>
                     </h2>
                     <p class="text-sm sm:text-base text-stone-300 font-light leading-relaxed max-w-2xl">
-                        Manage your entire banquet operation seamlessly on Riwaj Grand. Every hall receives a dedicated public showcase link to share with families, a private Rent Admin workspace, guaranteed single-shift exclusivity, kitchen order slips, and complete expense tracking.
+                        Give families a showcase link for your published hall, and use your private workspace to manage bookings by shift and track expenses.
                     </p>
 
                     <!-- Features Grid -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs text-stone-200 font-sans">
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
-                            <span>Dedicated Public Showcase for Each Hall</span>
+                            <span>Public Showcase for Published Halls</span>
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
@@ -708,12 +705,18 @@
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
-                            <span>Guaranteed Shift Exclusivity (Zero Double-Bookings)</span>
+                            <span>Calendar and Shift-Based Reservations</span>
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
-                            <span>Printable Contracts &amp; WhatsApp Guest RSVP</span>
+                            <span>Printable Booking Contracts</span>
                         </div>
+                        @if(config('platform.kitchen_module_enabled'))
+                            <div class="flex items-center gap-2.5">
+                                <span class="text-[#C6A15B] font-bold">✓</span>
+                                <span>Kitchen order slips</span>
+                            </div>
+                        @endif
                     </div>
 
                     <div class="flex flex-wrap items-center gap-4 pt-3">

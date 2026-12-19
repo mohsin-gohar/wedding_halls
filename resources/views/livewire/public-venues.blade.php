@@ -80,9 +80,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             @forelse($halls as $hall)
                 @php
-                    $coverImg = !empty($hall->cover_image)
-                        ? $hall->cover_image
-                        : ($hall->images[0] ?? 'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1000&auto=format&fit=crop');
+                    $coverImg = filled($hall->cover_image) ? $hall->cover_image : ($hall->images[0] ?? null);
                     $hasVideo = !empty($hall->videos) && count($hall->videos) > 0;
                     $amenities = [];
                     if ($hall->has_air_conditioning) { $amenities[] = 'Central AC'; }
@@ -94,11 +92,10 @@
                    class="group flex flex-col rounded-2xl overflow-hidden bg-white dark:bg-[#1C1917] border border-stone-200/80 dark:border-white/10 hover:border-[#C6A15B]/60 shadow-xs hover:shadow-[0_12px_30px_-8px_rgba(23,21,19,0.12)] hover:-translate-y-0.5 transition-all duration-300">
                     <!-- Image Banner (16:10) -->
                     <div class="relative aspect-[16/10] overflow-hidden bg-stone-900">
-                        <img src="{{ $coverImg }}"
-                             alt="{{ $hall->name }}"
-                             loading="lazy"
-                             class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-103">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10"></div>
+                        <x-venue-listing-image :src="$coverImg" :hall-name="$hall->name" />
+                        @if(filled($coverImg))
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/10"></div>
+                        @endif
 
                         <!-- Location Badge (top-left) -->
                         <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-black/75 backdrop-blur-md text-white text-[11px] font-medium font-sans border border-white/15">
@@ -212,7 +209,7 @@
                     Popular Wedding Destinations
                 </h2>
                 <p class="text-xs text-stone-600 dark:text-stone-300 font-sans">
-                    Explore marquee complexes and luxury hotel ballrooms in Pakistan's premier cultural hubs.
+                    Filter venues by city. The images below are for inspiration.
                 </p>
             </div>
 
@@ -221,7 +218,7 @@
                 <button type="button" wire:click="$set('city', 'Lahore')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
                     <img src="https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=800&auto=format&fit=crop"
-                         alt="Lahore Wedding Halls"
+                         alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -235,7 +232,7 @@
                 <button type="button" wire:click="$set('city', 'Karachi')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
                     <img src="https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=800&auto=format&fit=crop"
-                         alt="Karachi Wedding Halls"
+                         alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -249,7 +246,7 @@
                 <button type="button" wire:click="$set('city', 'Islamabad')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
                     <img src="https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=800&auto=format&fit=crop"
-                         alt="Islamabad Wedding Venues"
+                         alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">
@@ -263,7 +260,7 @@
                 <button type="button" wire:click="$set('city', 'Faisalabad')"
                         class="group text-left relative aspect-[4/5] rounded-2xl overflow-hidden bg-black border border-[#E7E5E4] dark:border-white/10 cursor-pointer shadow-xs hover:shadow-lg transition-all">
                     <img src="https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop"
-                         alt="Faisalabad Wedding Halls"
+                         alt=""
                          loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-103 transition-transform duration-700 opacity-65">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-transparent"></div>
                     <div class="absolute bottom-6 left-6 right-6 text-white space-y-1">

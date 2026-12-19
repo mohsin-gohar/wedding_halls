@@ -7,7 +7,12 @@
             </h1>
             <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">Category-specific operational stages, staff assignment and scheduling. Every action is tenant-scoped and permission-checked.</p>
         </div>
-        <span class="self-start px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-full bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B]">{{ $tenant->name }}</span>
+        <div class="flex flex-wrap items-center gap-2">
+            @if($module = \App\Support\VendorOperationsModules::navigation(auth()->user()))
+                <a href="{{ route($module['route']) }}" class="btn-gold !h-9 !px-3 text-xs">{{ $module['label'] }}</a>
+            @endif
+            <span class="px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-full bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B]">{{ $tenant->name }}</span>
+        </div>
     </div>
 
     @if(! $workflow)
@@ -179,8 +184,11 @@
 
                         <div class="border-t border-[#E7E5E4] dark:border-white/10 pt-4 space-y-2">
                             <h3 class="font-mono text-[10px] uppercase tracking-wider text-stone-500">Saved Records ({{ $records->count() }})</h3>
+                            @error('proofFile')
+                                <p role="alert" class="text-sm text-red-700 dark:text-red-300">{{ $message }}</p>
+                            @enderror
                             @forelse($records as $record)
-                                <div class="border border-[#E7E5E4] dark:border-white/10 p-3 space-y-1">
+                                <div wire:key="operation-record-{{ $record->id }}" class="border border-[#E7E5E4] dark:border-white/10 p-3 space-y-1">
                                     <div class="flex items-start justify-between gap-2">
                                         <div>
                                             <p class="text-xs font-semibold text-[#171513] dark:text-white">{{ $record->title }}</p>
@@ -209,6 +217,9 @@
                                     @endif
                                     @if($record->notes)
                                         <p class="text-[10px] text-stone-500">Notes: {{ $record->notes }}</p>
+                                    @endif
+                                    @if($canViewProofs && $record->record_type === 'print_proof' && $record->category_slug === 'invitations-printing')
+                                        @include('livewire.partials.print-proof-versions')
                                     @endif
                                 </div>
                             @empty

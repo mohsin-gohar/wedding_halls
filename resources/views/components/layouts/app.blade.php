@@ -382,6 +382,14 @@
                     </a>
                     @endif
 
+                    @if($operationsModule = \App\Support\VendorOperationsModules::navigation(auth()->user()))
+                        <a href="{{ route($operationsModule['route']) }}"
+                           @if(request()->routeIs($operationsModule['route'])) aria-current="page" @endif
+                           class="flex items-center gap-3 rounded-lg px-3 py-2.5 pl-10 transition-colors {{ request()->routeIs($operationsModule['route']) ? 'bg-[#C6A15B]/15 text-stone-950 dark:text-white' : 'text-stone-600 hover:bg-black/5 dark:text-stone-300 dark:hover:bg-white/5' }}">
+                            {{ $operationsModule['label'] }}
+                        </a>
+                    @endif
+
                     @if(auth()->user()->tenant && $can('availability.view'))
                     <a href="{{ route('vendor.availability') }}"
                         class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('vendor.availability') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">

@@ -7,11 +7,14 @@ use App\Models\ServiceBookingOperationRecord;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\CategoryWorkflowService;
+use App\Services\PrintProofService;
 use App\Support\CategoryWorkflows;
 use App\Support\PermissionMatrix;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 /**
  * Category-specific operations board for vendor service bookings.
@@ -21,6 +24,8 @@ use Livewire\Component;
 #[Layout('components.layouts.app', ['title' => 'Category Operations — Vendor ERP'])]
 class VendorCategoryOperations extends Component
 {
+    use WithFileUploads;
+
     public ?string $selectedBookingId = null;
 
     public string $stageInput = '';
@@ -48,6 +53,10 @@ class VendorCategoryOperations extends Component
     /** @var array<string, string> */
     public array $recordMetaInput = [];
 
+    public ?int $proofRecordId = null;
+
+    public $proofFile = null;
+
     public function mount(): void
     {
         $user = Auth::user();
@@ -68,6 +77,40 @@ class VendorCategoryOperations extends Component
         $this->feedbackMessage = null;
         $this->errorMessage = null;
         $this->resetRecordForm();
+        $this->reset('proofRecordId', 'proofFile');
+        $this->resetValidation('proofFile');
+    }
+
+    public function selectProofRecord(int $recordId): void
+    {
+        app(PrintProofService::class)->recordQuery(Auth::user(), true)
+            ->where('service_booking_id', $this->selectedBookingId)
+            ->findOrFail($recordId);
+
+        $this->resetValidation('proofFile');
+        $this->reset('proofFile');
+        $this->proofRecordId = $recordId;
+    }
+
+    public function uploadProof(): void
+    {
+        abort_unless($this->selectedBookingId && $this->proofRecordId, 404);
+        $this->validate(['proofFile' => ['required', 'file', 'max:10240']]);
+        abort_unless($this->proofFile instanceof UploadedFile, 422);
+
+        $version = app(PrintProofService::class)->upload(
+            Auth::user(), $this->selectedBookingId, $this->proofRecordId, $this->proofFile
+        );
+        $this->reset('proofRecordId', 'proofFile');
+        $this->feedbackMessage = "Proof version {$version->version} uploaded.";
+    }
+
+    public function approveProof(int $recordId, string $versionId): void
+    {
+        abort_unless($this->selectedBookingId, 404);
+        $this->resetValidation('proofFile');
+        app(PrintProofService::class)->approve(Auth::user(), $this->selectedBookingId, $recordId, $versionId);
+        $this->feedbackMessage = 'Proof approved.';
     }
 
     public function updateStage(): void
@@ -205,6 +248,7 @@ class VendorCategoryOperations extends Component
                 ->where('tenant_id', $tenant->id)
                 ->where('service_booking_id', $selected->id)
                 ->with('assignee:id,name')
+                ->with(['printProofVersions' => fn ($query) => $query->orderByDesc('version')])
                 ->latest()
                 ->get()
             : collect();
@@ -217,6 +261,8 @@ class VendorCategoryOperations extends Component
             'selected' => $selected,
             'recordTypes' => $recordTypes,
             'records' => $records,
+            'canViewProofs' => PrintProofService::canAccess($user),
+            'canManageProofs' => PrintProofService::canAccess($user, true),
         ]);
     }
 }

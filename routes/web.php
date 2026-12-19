@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\PrintProofDownloadController;
 use App\Http\Controllers\PublicAgentController;
 use App\Http\Controllers\PublicLegalDocumentController;
 use App\Http\Controllers\ReportExportController;
@@ -38,6 +39,7 @@ use App\Livewire\HallMediaManager;
 use App\Livewire\HelpCenter;
 use App\Livewire\InventoryTracker;
 use App\Livewire\KitchenKotBoard;
+use App\Livewire\MeasurementTemplates;
 use App\Livewire\MultiVendorRfq;
 use App\Livewire\NotificationCenter;
 use App\Livewire\PackageManager;
@@ -70,12 +72,14 @@ use App\Livewire\VendorBookingsBoard;
 use App\Livewire\VendorCategoryOperations;
 use App\Livewire\VendorCompare;
 use App\Livewire\VendorFinanceBoard;
+use App\Livewire\VendorFleetRoster;
 use App\Livewire\VendorLocationsManager;
 use App\Livewire\VendorPortfolioManager;
 use App\Livewire\VendorQuoteRequest;
 use App\Livewire\VendorQuotesBoard;
 use App\Livewire\VendorRecruitment;
 use App\Livewire\VendorRecruitmentAdmin;
+use App\Livewire\VendorRoomInventory;
 use App\Livewire\VendorServicesManager;
 use App\Livewire\WeddingPlannerDashboard;
 use App\Livewire\WhatsAppRsvpManager;
@@ -342,6 +346,19 @@ Route::get('/concierge', HallChat::class)->middleware('throttle:public-pages')->
 // Middleware is referenced as an FQCN string with a permission parameter so
 // Laravel can resolve it without a bootstrap alias registration.
 Route::middleware(['auth', 'tenant.staff'])->group(function () {
+    Route::get('/vendor/fleet', VendorFleetRoster::class)
+        ->middleware(RequirePortalPermission::class.':service-bookings.view')
+        ->name('vendor.fleet');
+    Route::get('/vendor/room-inventory', VendorRoomInventory::class)
+        ->middleware(RequirePortalPermission::class.':service-bookings.view')
+        ->name('vendor.room-inventory');
+    Route::get('/vendor/measurement-templates', MeasurementTemplates::class)
+        ->middleware(RequirePortalPermission::class.':service-bookings.view')
+        ->name('vendor.measurement-templates');
+    Route::get('/vendor/print-proofs/{version}', PrintProofDownloadController::class)
+        ->whereUuid('version')
+        ->middleware(RequirePortalPermission::class.':service-bookings.view')
+        ->name('vendor.print-proof.download');
     Route::get('/vendor/quotes', VendorQuotesBoard::class)
         ->middleware(RequirePortalPermission::class.':rfq.view')
         ->name('vendor.quotes');
