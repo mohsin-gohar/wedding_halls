@@ -140,7 +140,7 @@
                         </div>
 
                         <p class="text-xs sm:text-[13px] text-stone-600 dark:text-stone-300 leading-relaxed line-clamp-2">
-                            {{ $hall->description ?? 'Spectacular wedding banquet ballroom with crystal chandeliers, climate control, and power backup.' }}
+                            {{ $hall->publicDescription() }}
                         </p>
 
                         <!-- Amenities -->

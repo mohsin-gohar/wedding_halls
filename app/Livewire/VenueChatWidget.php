@@ -243,7 +243,7 @@ class VenueChatWidget extends Component
             return "🏛️ **{$hall->name} Rates & Capacity:**\n\n"
                 ."• **Base Hall Rental:** PKR {$formattedRent} per event shift (Afternoon ya Evening).\n"
                 ."• **Seating Capacity:** {$minCap} se {$maxCap} guests araam se accommodate hotay hain.\n"
-                ."• **Included Facilities:** Central Chiller AC, 100% heavy generator power backup, private bridal suite aur secure parking.\n\n"
+                ."• **Facilities:** Please confirm amenities and any extras with the venue.\n\n"
                 .'Aap kis date ya month ke liye booking plan kar rahe hain? Manager ko bhi alert bhej diya gaya hai taake aap ko best discounted package offer kiya ja sakay!';
         }
 
@@ -280,16 +280,16 @@ class VenueChatWidget extends Component
 
         // 6. Amenities: Generator, AC, Bridal Suite, Stage Decor
         if (preg_match('/(ac|air condition|chiller|generator|light|bijli|load shedding|bridal|stage|decor|flower|sound|parking|valet)/i', $lower)) {
-            $acText = $hall->has_air_conditioning ? 'High-Tonnage Central Chiller Air Conditioning' : 'Standard cooling ventilation';
-            $genText = $hall->has_generator_backup ? '100% Heavy-Duty Backup Generator (Seamless Transfer)' : 'Standard Power';
-            $bridalText = $hall->has_bridal_room ? 'Private VIP Bridal Suite with personal vanity' : 'Available on request';
+            $acText = $hall->has_air_conditioning ? 'Air conditioning listed; confirm details with the venue' : 'Ask the venue';
+            $genText = $hall->has_generator_backup ? 'Generator backup listed; confirm coverage with the venue' : 'Ask the venue';
+            $bridalText = $hall->has_bridal_room ? 'Bridal room listed; confirm facilities with the venue' : 'Ask the venue';
 
             return "✨ **Facilities & Amenities at {$hall->name}:**\n\n"
                 ."• ⚡ **Power Backup:** {$genText}\n"
                 ."• ❄️ **Climate Control:** {$acText}\n"
-                ."• 👰 **Bridal Suite:** {$bridalText}\n"
-                ."• 🚗 **Guest Parking:** On-site secure parking & valet assistance\n"
-                .'• 🌸 **Stage & Decor:** Bespoke thematic stage decor mojood hai.';
+                ."• 👰 **Bridal Room:** {$bridalText}\n"
+                ."• 🚗 **Guest Parking:** Ask the venue about parking and valet options\n"
+                .'• 🌸 **Stage & Decor:** Ask the venue about stage and decor options.';
         }
 
         // 7. Contact Human / Venue Manager / Phone Number

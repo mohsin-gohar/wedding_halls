@@ -82,13 +82,13 @@
                             @if(in_array($booking->status, ['ACCEPTED', 'CONFIRMED', 'IN_PROGRESS'], true))
                                 <div class="flex flex-wrap gap-2 pt-2">
                                     @if($booking->status === 'ACCEPTED' && $this->hasPortalPermission('service-bookings.confirm'))
-                                        <button wire:click="confirmBooking({{ $booking->id }})" class="btn-gold !h-9 !px-4 text-[10px] font-mono uppercase">Confirm booking</button>
+                                        <button wire:click="confirmBooking('{{ $booking->id }}')" class="btn-gold !h-9 !px-4 text-[10px] font-mono uppercase">Confirm booking</button>
                                     @endif
                                     @if(in_array($booking->status, ['CONFIRMED', 'ACCEPTED'], true) && $this->hasPortalPermission('service-bookings.update'))
-                                        <button wire:click="startBooking({{ $booking->id }})" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Start event</button>
+                                        <button wire:click="startBooking('{{ $booking->id }}')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Start event</button>
                                     @endif
                                     @if($booking->status === 'IN_PROGRESS' && $this->hasPortalPermission('service-bookings.complete'))
-                                        <button wire:click="completeBooking({{ $booking->id }})" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Mark completed</button>
+                                        <button wire:click="completeBooking('{{ $booking->id }}')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Mark completed</button>
                                     @endif
                                     @if($booking->isCancellable() && $this->hasPortalPermission('service-bookings.cancel'))
                                         <button wire:click="cancelBooking({{ $booking->id }}, 'Vendor-initiated cancellation.')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Cancel</button>

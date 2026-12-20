@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Mail\MailDiagnostic;
+use Illuminate\Mail\PendingMail;
+use Illuminate\Mail\SentMessage;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
@@ -10,7 +12,10 @@ class MailDiagnosticsCommandTest extends TestCase
 {
     public function test_it_prints_configuration_and_sends_a_test_message(): void
     {
-        Mail::fake();
+        $pending = \Mockery::mock(PendingMail::class);
+        $pending->shouldReceive('send')->once()->with(\Mockery::type(MailDiagnostic::class))
+            ->andReturn(\Mockery::mock(SentMessage::class));
+        Mail::shouldReceive('to')->once()->with('ops@example.test')->andReturn($pending);
         config([
             'mail.default' => 'smtp',
             'mail.mailers.smtp.host' => 'smtp.example.test',
@@ -24,7 +29,6 @@ class MailDiagnosticsCommandTest extends TestCase
             ->expectsOutputToContain('Test message accepted')
             ->assertSuccessful();
 
-        Mail::assertSent(MailDiagnostic::class, fn (MailDiagnostic $mail) => $mail->hasTo('ops@example.test'));
     }
 
     public function test_it_warns_when_the_log_mailer_is_active(): void
@@ -37,6 +41,35 @@ class MailDiagnosticsCommandTest extends TestCase
             ->assertSuccessful();
 
         Mail::assertNothingSent();
+    }
+
+    public function test_live_verification_refuses_non_delivering_and_mixed_paths(): void
+    {
+        Mail::fake();
+
+        foreach (['array', 'log', 'failover'] as $mailer) {
+            config(['mail.default' => $mailer]);
+            $this->artisan('mail:diagnose', ['--send' => 'ops@example.test'])
+                ->expectsOutputToContain('No live test sent')
+                ->assertFailed();
+        }
+
+        config(['mail.default' => 'smtp', 'mail.mailers.smtp.url' => 'log://localhost']);
+        $this->artisan('mail:diagnose', ['--send' => 'ops@example.test'])
+            ->expectsOutputToContain('No live test sent')
+            ->assertFailed();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_no_transport_acceptance_is_not_success(): void
+    {
+        Mail::fake();
+        config(['mail.default' => 'smtp']);
+
+        $this->artisan('mail:diagnose', ['--send' => 'ops@example.test'])
+            ->expectsOutputToContain('did not return an acceptance receipt')
+            ->assertFailed();
     }
 
     public function test_it_rejects_an_invalid_recipient(): void

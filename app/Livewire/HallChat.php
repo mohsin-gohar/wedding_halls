@@ -266,7 +266,7 @@ class HallChat extends Component
             return "🏛️ **{$hall->name} — Rates & Capacity:**\n\n"
                 ."• **Base Hall Rental:** PKR {$formattedRent} per event shift (Afternoon or Evening).\n"
                 ."• **Guest Capacity:** Accommodates from {$minCap} up to {$maxCap} guests.\n"
-                ."• **Included:** Central AC, 100% generator backup, private bridal suite, and parking.\n\n"
+                ."• **Facilities:** Please confirm amenities and any extras with the venue.\n\n"
                 .'Would you like to review our royal catering packages or check live date availability?';
         }
 
@@ -304,16 +304,16 @@ class HallChat extends Component
 
         // 4. Amenities: Generator, AC, Bridal Suite, Stage Decor
         if (preg_match('/(ac|air condition|chiller|generator|light|bijli|bridal|stage|decor|flower|sound|parking|valet)/i', $lower)) {
-            $acText = $hall->has_air_conditioning ? 'High-Tonnage Central Chiller Air Conditioning' : 'Standard cooling ventilation';
-            $genText = $hall->has_generator_backup ? '100% Heavy-Duty Backup Generator (Seamless Transfer)' : 'Standard Power';
-            $bridalText = $hall->has_bridal_room ? 'Private VIP Bridal Suite with dressing vanity and restroom' : 'Available on request';
+            $acText = $hall->has_air_conditioning ? 'Air conditioning listed; confirm details with the venue' : 'Ask the venue';
+            $genText = $hall->has_generator_backup ? 'Generator backup listed; confirm coverage with the venue' : 'Ask the venue';
+            $bridalText = $hall->has_bridal_room ? 'Bridal room listed; confirm facilities with the venue' : 'Ask the venue';
 
             return "✨ **Facilities & Luxury Amenities at {$hall->name}:**\n\n"
                 ."• ⚡ **Power Backup:** {$genText}\n"
                 ."• ❄️ **Climate Control:** {$acText}\n"
-                ."• 👰 **Bridal Suite:** {$bridalText}\n"
-                ."• 🚗 **Guest Parking:** On-site secure parking & valet assistance\n"
-                .'• 🌸 **Stage & Decor:** Bespoke thematic stage decor and fresh floral styling are available through our services catalog.';
+                ."• 👰 **Bridal Room:** {$bridalText}\n"
+                ."• 🚗 **Guest Parking:** Ask the venue about parking and valet options\n"
+                .'• 🌸 **Stage & Decor:** Ask the venue about stage and decor options.';
         }
 
         // 5. Contact Human / Venue Manager

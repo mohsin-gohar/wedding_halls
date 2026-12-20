@@ -61,6 +61,10 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
         $hall = Hall::where('name', 'Shehnai Royal Palace')->first();
         $this->assertNotNull($hall);
         $this->assertEquals('A Regal Jewel in Coastal Hospitality', $hall->tagline);
+        $this->assertFalse($hall->has_air_conditioning);
+        $this->assertFalse($hall->has_generator_backup);
+        $this->assertFalse($hall->has_bridal_room);
+        $this->assertNull($hall->description);
         $this->assertEquals(280000, (float) $hall->base_rent);
         $this->assertIsArray($hall->services);
         $this->assertNotEmpty($hall->services);
@@ -148,6 +152,7 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
             ->assertSee('Signature Drone Aerial Filming')
             ->assertSee('PKR 75,000')
             ->assertSee('Upcoming 3-Month Shift Availability')
-            ->assertSee('Verified Couple Experiences');
+            ->assertSee('Guest Reviews')
+            ->assertSee('No guest reviews have been published for this venue yet.');
     }
 }

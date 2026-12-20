@@ -77,20 +77,20 @@
 
 ```bash
 # 1. Obtain SMTP credentials from your mail provider (Hostinger, Mailgun, SendGrid, etc.)
-# 2. Configure .env on production server:
+# 2. In the isolated staging environment, set provider-issued values:
+# Use MAIL_PORT=465 and MAIL_SCHEME=smtps for implicit TLS if required.
 MAIL_MAILER=smtp
 MAIL_HOST=your-smtp-host.com
-MAIL_PORT=587 (or 465 for SSL)
+MAIL_PORT=587
 MAIL_USERNAME=your-smtp-username
 MAIL_PASSWORD=your-smtp-password
-MAIL_ENCRYPTION=tls (or ssl)
+MAIL_SCHEME=smtp
 MAIL_FROM_ADDRESS=noreply@your-domain.com
 MAIL_FROM_NAME="Riwaj Grand"
 
-# 3. Generate app key:
-php artisan key:generate
+# 3. Reload configuration and restart staging workers; do not regenerate APP_KEY.
 
-# 4. Run mail diagnostics:
+# 4. Send only to an approved staging test inbox and verify receipt:
 php artisan mail:diagnose --send=owner@your-domain.com
 
 # 5. Configure queue worker (Supervisor):

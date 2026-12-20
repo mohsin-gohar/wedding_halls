@@ -35,6 +35,22 @@ class GenericVendorRegistrationTest extends TestCase
         return (int) VendorCategory::query()->where('slug', $slug)->firstOrFail()->id;
     }
 
+    public function test_registration_copy_follows_the_selected_business_category(): void
+    {
+        Livewire::test(Register::class)
+            ->assertSee('Register Venue')
+            ->assertSee('Venue review and publication')
+            ->set('vendorCategoryId', $this->categoryId('photography'))
+            ->assertSee('Register Business')
+            ->assertSee('Creating Business Account...')
+            ->assertSee('It appears only after admin approval')
+            ->assertDontSee('Register Venue')
+            ->assertDontSee('Instant Live Launch')
+            ->set('vendorCategoryId', $this->categoryId('wedding-halls'))
+            ->assertSee('Register Venue')
+            ->assertDontSee('Vendor listing approval');
+    }
+
     public function test_photographer_registers_without_venue_fields_or_records(): void
     {
         $photoId = $this->categoryId('photography');
@@ -115,6 +131,10 @@ class GenericVendorRegistrationTest extends TestCase
 
         $hall = Hall::query()->where('tenant_id', $tenant->id)->firstOrFail();
         $this->assertSame(600, (int) $hall->max_capacity);
+        $this->assertFalse($hall->has_air_conditioning);
+        $this->assertFalse($hall->has_generator_backup);
+        $this->assertFalse($hall->has_bridal_room);
+        $this->assertNull($hall->description);
         $this->assertSame(200000.0, (float) $hall->base_rent);
     }
 

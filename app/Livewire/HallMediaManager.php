@@ -41,11 +41,11 @@ class HallMediaManager extends Component
 
     public float $base_rent = 150000;
 
-    public bool $has_air_conditioning = true;
+    public bool $has_air_conditioning = false;
 
-    public bool $has_generator_backup = true;
+    public bool $has_generator_backup = false;
 
-    public bool $has_bridal_room = true;
+    public bool $has_bridal_room = false;
 
     public bool $is_active = true;
 
@@ -264,12 +264,9 @@ class HallMediaManager extends Component
                 'min_capacity' => 150,
                 'max_capacity' => 500,
                 'base_rent' => 150000.00,
-                'description' => 'Luxury wedding banquet hall with central AC and heavy generator backup.',
+                'description' => null,
                 'cover_image' => null,
                 'images' => [],
-                'has_air_conditioning' => true,
-                'has_generator_backup' => true,
-                'has_bridal_room' => true,
                 'is_active' => true,
             ]);
         }
@@ -414,12 +411,9 @@ class HallMediaManager extends Component
                 'min_capacity' => (int) ($this->newHallCapacity * 0.4),
                 'max_capacity' => $this->newHallCapacity,
                 'base_rent' => $this->newHallRent,
-                'description' => 'Spectacular wedding banquet marquee ballroom.',
+                'description' => null,
                 'cover_image' => null,
                 'images' => [],
-                'has_air_conditioning' => true,
-                'has_generator_backup' => true,
-                'has_bridal_room' => true,
                 'is_active' => true,
             ]);
         });

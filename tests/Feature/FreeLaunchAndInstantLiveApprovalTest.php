@@ -45,7 +45,7 @@ class FreeLaunchAndInstantLiveApprovalTest extends TestCase
         $this->get(route('register'))
             ->assertStatus(200)
             ->assertSee('100% Free Launch Registration')
-            ->assertSee('Free Onboarding &amp; Instant Live Launch', false);
+            ->assertSee('Venue review and publication');
     }
 
     public function test_hall_goes_live_on_marketplace_immediately_upon_super_admin_approval(): void

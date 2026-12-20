@@ -7,8 +7,16 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Mail\MailManager;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Mockery;
+use Symfony\Component\Mailer\Envelope;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 use Tests\TestCase;
 
 class NotificationDeliveryTest extends TestCase
@@ -196,6 +204,58 @@ class NotificationDeliveryTest extends TestCase
 
         $this->assertInstanceOf(Notification::class, $notification);
         $this->assertNull($notification->fresh()->email_sent_at);
+    }
+
+    public function test_failed_smtp_followed_by_logging_does_not_mark_notification_sent(): void
+    {
+        config(['mail.default' => 'failover']);
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('__toString')->andReturn('smtp://test-only');
+        $transport->shouldReceive('send')->once()->andThrow(new TransportException('Synthetic SMTP failure'));
+        Mail::swap(new MailManager($this->app));
+        Mail::extend('smtp', fn () => $transport);
+
+        $acceptedByLaravel = 0;
+        Event::listen(MessageSent::class, function () use (&$acceptedByLaravel): void {
+            $acceptedByLaravel++;
+        });
+
+        $user = User::factory()->create([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notification = app(NotificationService::class)->send(
+            $user->id,
+            'TEST_NOTIFICATION',
+            'Test title',
+            'Test message'
+        );
+
+        $this->assertSame(1, $acceptedByLaravel, 'The log fallback did accept the message.');
+        $this->assertNull($notification->fresh()->email_sent_at);
+    }
+
+    public function test_direct_transport_acceptance_marks_notification_sent(): void
+    {
+        config(['mail.default' => 'smtp']);
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('send')->once()
+            ->andReturnUsing(fn ($message, $envelope = null) => new SentMessage($message, $envelope ?? Envelope::create($message)));
+        Mail::swap(new MailManager($this->app));
+        Mail::extend('smtp', fn () => $transport);
+
+        $user = User::factory()->create([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notification = app(NotificationService::class)->send(
+            $user->id,
+            'TEST_NOTIFICATION',
+            'Test title',
+            'Test message'
+        );
+
+        $this->assertNotNull($notification->fresh()->email_sent_at);
     }
 
     public function test_email_notification_view_renders_with_an_action_button(): void

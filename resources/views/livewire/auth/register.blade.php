@@ -17,7 +17,7 @@
             </p>
             <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#C6A15B]/10 border border-[#C6A15B]/40 text-[#8F7239] dark:text-[#C6A15B] text-[10px] font-sans font-bold uppercase tracking-wider">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#C6A15B]"></span>
-                100% Free Launch Registration &mdash; Zero Rent &amp; Zero Listing Charges
+                100% Free Launch Registration
             </div>
             <p class="mt-2 text-[11px] text-stone-500 dark:text-stone-400 font-sans leading-relaxed">
                 Your <strong>{{ $trialDays }}-day</strong> complimentary access starts when you register. Marketplace approval does not reset this period.
@@ -250,25 +250,29 @@
             <div class="p-3.5 rounded-xl bg-[#F8F5EF] dark:bg-white/5 border border-[#C6A15B]/40 text-stone-700 dark:text-stone-300 text-xs space-y-1">
                 <div class="flex items-center gap-1.5 font-bold text-[#8F7239] dark:text-[#C6A15B] uppercase text-[10px] font-mono">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span>Free Onboarding &amp; Instant Live Launch</span>
+                    <span>{{ $this->isVenueSelection() ? 'Venue review and publication' : 'Vendor listing approval' }}</span>
                 </div>
                 <p class="leading-relaxed">
-                    Registration is completely free with zero rent or listing fees. Once submitted, our admin team reviews your hall details and your venue goes <strong>LIVE on the public website immediately upon approval</strong>!
+                    @if($this->isVenueSelection())
+                        Our team reviews your venue before it appears in the public venue directory.
+                    @else
+                        After verification, the business owner can request a marketplace listing. It appears only after admin approval, and the owner can hide it at any time.
+                    @endif
                 </p>
             </div>
 
             <!-- Submit Button -->
             <div class="pt-2">
                 <button type="submit" 
-                        wire:loading.attr="disabled"
+                        wire:loading.attr="disabled" wire:target="register"
                         class="btn-gold !w-full !h-11 text-xs font-bold uppercase tracking-wider font-sans rounded-lg shadow-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">
-                    <span wire:loading.remove>Register Venue &rarr;</span>
-                    <span wire:loading class="inline-flex items-center gap-2">
+                    <span wire:loading.remove wire:target="register">{{ $this->isVenueSelection() ? 'Register Venue' : 'Register Business' }} &rarr;</span>
+                    <span wire:loading wire:target="register" class="inline-flex items-center gap-2">
                         <svg class="animate-spin h-4 w-4 text-[#171513]" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
                         </svg>
-                        <span>Creating Venue Account...</span>
+                        <span>{{ $this->isVenueSelection() ? 'Creating Venue Account...' : 'Creating Business Account...' }}</span>
                     </span>
                 </button>
             </div>

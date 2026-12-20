@@ -530,16 +530,13 @@ class AdminDashboard extends Component
                 'min_capacity' => $this->newMinCapacity,
                 'max_capacity' => $this->newMaxCapacity,
                 'base_rent' => $this->newBaseRent,
-                'description' => 'Grand wedding banquet marquee ballroom featuring Austrian crystal chandeliers, climate control, VIP bridal suites, and standby CAT generators.',
+                'description' => null,
                 'operating_hours' => 'Morning: 11:30 AM - 3:30 PM | Evening: 7:00 PM - 12:00 AM',
                 'policies' => "1. 50% Token advance required to atomically secure wedding date.\n2. Music permissible till 10:00 PM per city banquet bylaws.\n3. Outside catering permitted with kitchen NOC.",
                 'cover_image' => null,
                 'images' => [],
                 'videos' => [],
                 'services' => $defaultServices,
-                'has_air_conditioning' => true,
-                'has_generator_backup' => true,
-                'has_bridal_room' => true,
                 'is_active' => true,
             ]);
 

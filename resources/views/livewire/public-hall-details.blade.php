@@ -18,7 +18,7 @@
             '@context' => 'https://schema.org',
             '@type' => 'EventVenue',
             'name' => $hall->name,
-            'description' => $hall->description ?? 'Luxury wedding banquet ballroom and marquee on Riwaj Grand Pakistan.',
+            'description' => $hall->publicDescription(),
             'url' => route('hall.showcase', $hall->slug),
             'image' => $activePhoto,
             'maximumAttendeeCapacity' => (int) $hall->max_capacity,
@@ -87,7 +87,7 @@
                 @endif
 
                 <p class="text-xs sm:text-sm text-stone-300 font-light max-w-3xl leading-relaxed">
-                    {{ $hall->description ?? 'Spectacular wedding banquet ballroom featuring Austrian crystal chandeliers, high-ceiling acoustics, climate control, VIP bridal suites, and standby CAT generators.' }}
+                    {{ $hall->publicDescription() }}
                 </p>
             </div>
 
@@ -181,33 +181,33 @@
                         <span class="text-xs">❄️</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_air_conditioning ? 'Central Chiller' : 'Natural Ventilation' }}
+                        {{ $hall->has_air_conditioning ? 'Air conditioning listed' : 'Ask the venue' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Zero Thermal Drift Guaranteed</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Confirm cooling arrangements for your date</span>
                 </div>
 
                 <!-- Metric 3: Generator -->
                 <div class="p-6 rounded-xl border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-[#1a1714] hover:border-[#C6A15B]/60 hover:shadow-md transition-all duration-300 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-sans uppercase font-semibold tracking-wider text-[#8F7239] dark:text-[#C6A15B]">Power Reliability</span>
+                        <span class="text-[11px] font-sans uppercase font-semibold tracking-wider text-[#8F7239] dark:text-[#C6A15B]">Power Backup</span>
                         <span class="text-xs">⚡</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_generator_backup ? '100% Cat Power' : 'Standard Grid' }}
+                        {{ $hall->has_generator_backup ? 'Generator backup listed' : 'Ask the venue' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Zero-Flicker Automatic Synchronization</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Confirm backup arrangements for your event</span>
                 </div>
 
                 <!-- Metric 4: VIP Suites -->
                 <div class="p-6 rounded-xl border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-[#1a1714] hover:border-[#C6A15B]/60 hover:shadow-md transition-all duration-300 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-[11px] font-sans uppercase font-semibold tracking-wider text-[#8F7239] dark:text-[#C6A15B]">VIP Staging</span>
+                        <span class="text-[11px] font-sans uppercase font-semibold tracking-wider text-[#8F7239] dark:text-[#C6A15B]">Bridal Room</span>
                         <span class="text-xs">👑</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_bridal_room ? 'Bridal Suite' : 'Standard Lounge' }}
+                        {{ $hall->has_bridal_room ? 'Bridal room listed' : 'Ask the venue' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Private Dressing Vault &amp; Vanity</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Confirm dressing-room facilities with the venue</span>
                 </div>
 
             </div>
@@ -895,106 +895,33 @@
     </section>
 
 
-    <!-- ===================================================================
-         SECTION 7: VERIFIED VIP CLIENT REVIEWS & EXPERIENCE TESTIMONIALS
-         =================================================================== -->
+    @if(data_get($hall->website_settings, 'show_reviews', true))
     <section class="py-16 bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-            <div class="text-center space-y-2 max-w-2xl mx-auto">
-                <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#8F7239] font-bold block">
-                    Verified Couple Experiences
-                </span>
-                <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
-                    Treasured Memories &amp; Reviews
-                </h2>
-                <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
-                    Read genuine reviews from families who celebrated their Barat, Valima, and Mehndi nights at this banquet hall.
-                </p>
-            </div>
-
+            <h2 class="text-center font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
+                Guest Reviews
+            </h2>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                @if(!empty($settings['reviews']))
-                    @foreach($settings['reviews'] as $rev)
-                        <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                            <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                                @for($r = 0; $r < ($rev['rating'] ?? 5); $r++) ★ @endfor
-                            </div>
-                            <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                                "{{ $rev['quote'] }}"
-                            </p>
-                            <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                                <div>
-                                    <strong class="text-[#171513] dark:text-white block font-sans">{{ $rev['author'] }}</strong>
-                                    <span class="text-[10px] text-stone-400 font-mono">{{ $rev['event'] }}</span>
-                                </div>
-                                <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                    Verified Host
-                                </span>
-                            </div>
-                        </div>
-                    @endforeach
-                @else
-                    <!-- Review 1 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "The crystal ballroom atmosphere for our Barat event was breathtaking. The air conditioning was freezing despite 600 guests, and the Mutton Qorma was praised by all our elder relatives."
+                @forelse($reviews as $review)
+                    <article class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
+                        <p class="text-stone-600 dark:text-stone-300 text-xs">
+                            <span aria-hidden="true" class="text-[#C6A15B] text-sm">{{ str_repeat('★', $review['rating']) }}</span>
+                            <span class="sr-only">{{ $review['rating'] }} out of 5 stars</span>
                         </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Chaudhry Bilal &amp; Ayesha</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Barat Function (550 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Review 2 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "What impressed us most was the atomic booking lock. We received our official A4 contract and WhatsApp receipt within seconds. Valet parking handled 200 cars without any congestion."
-                        </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Mian Salman Tariq</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Valima Reception (400 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Review 3 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "Our Mehndi night dholak setup and fairy light walkway looked straight out of a royal fairy tale. Standby generator switched over instantly during a brief power outage. Highly recommended!"
-                        </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Dr. Naveed &amp; Fatima</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Festive Mehndi Night (300 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
-                @endif
+                        <blockquote class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
+                            {{ $review['body'] }}
+                        </blockquote>
+                        @if($review['verified'])
+                            <p class="text-[10px] font-mono uppercase text-[#8F7239] dark:text-[#C6A15B] font-bold">Verified booking</p>
+                        @endif
+                    </article>
+                @empty
+                    <p class="md:col-span-3 text-center text-sm text-stone-600 dark:text-stone-300">No guest reviews have been published for this venue yet.</p>
+                @endforelse
             </div>
         </div>
     </section>
-
+    @endif
 
     <!-- ===================================================================
          SECTION 8: VENUE POLICIES, OPERATING HOURS & CONCIERGE BOOKING DESK

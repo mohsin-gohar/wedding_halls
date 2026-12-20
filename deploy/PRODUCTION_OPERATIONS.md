@@ -219,18 +219,23 @@ confirm the alert arrives before go-live.
 ## 5. SMTP and WhatsApp live delivery
 
 ### SMTP
-Set real provider-issued MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD,
-MAIL_ENCRYPTION, and verified MAIL_FROM_ADDRESS. Send a test message to an
-address you control from the deployed application, confirm receipt and
-spam-folder placement, and verify a queue-backed message completes with no
-failed job. A configured SMTP hostname is not proof of delivery.
-
-The built-in diagnostics command prints the active mailer and can send a live
-test message through the real transport:
+Use direct `MAIL_MAILER=smtp` for staging acceptance, with provider-issued
+`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` and a verified
+`MAIL_FROM_ADDRESS`. Set `MAIL_SCHEME=smtps` for implicit TLS (typically 465)
+or `MAIL_SCHEME=smtp` for the provider's STARTTLS endpoint (typically 587).
+Use the actual provider's documented settings. Don't leave a conflicting
+`MAIL_URL`; reload cached configuration and restart workers after changes.
 
 ~~~bash
 php artisan mail:diagnose --send=ops@your-domain.example
 ~~~
+
+Use an explicitly approved test mailbox. The command rejects routes with
+log/array fallbacks; success means transport accepted the test, not that it
+reached the inbox. Verify receipt in the mailbox (including spam) and provider
+acceptance. Trigger one real synthetic customer notification with email enabled
+and confirm both its inbox copy and application state. Separately exercise a
+queue-backed job; the diagnostic is synchronous and cannot verify workers.
 
 ### WhatsApp Cloud API
 Set WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_ACCESS_TOKEN,

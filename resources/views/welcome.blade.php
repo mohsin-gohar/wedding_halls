@@ -243,7 +243,7 @@
                                     </a>
                                 </h3>
                                 <p class="text-xs text-stone-400 font-normal leading-relaxed line-clamp-2">
-                                    {{ filled($hall->description) ? $hall->description : 'View this listing for venue details and available dates.' }}
+                                    {{ $hall->publicDescription() }}
                                 </p>
                                 
                                 <!-- Amenities Strip -->

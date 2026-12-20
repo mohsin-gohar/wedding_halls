@@ -9,6 +9,7 @@ use App\Models\HallWishlist;
 use App\Models\ListingInquiry;
 use App\Models\Package;
 use App\Models\PageVisit;
+use App\Models\Review;
 use App\Services\AttributionService;
 use App\Services\HallAvailabilityService;
 use App\Support\CalendarWindow;
@@ -497,7 +498,24 @@ class PublicHallDetails extends Component
             })
             ->get();
 
+        $reviews = Review::approved()
+            ->where('hall_id', $this->hall->id)
+            ->with('booking:id,hall_id,customer_id,status')
+            ->latest()
+            ->orderByDesc('id')
+            ->limit(6)
+            ->get()
+            ->map(fn (Review $review) => [
+                'rating' => max(1, min(5, $review->rating)),
+                'body' => $review->body,
+                'verified' => $review->is_verified_booking
+                    && $review->booking?->hall_id === $review->hall_id
+                    && $review->booking?->customer_id === $review->user_id
+                    && in_array($review->booking?->status, ['CONFIRMED', 'COMPLETED'], true),
+            ]);
+
         return view('livewire.public-hall-details', [
+            'reviews' => $reviews,
             'today' => $today,
             'targetDate' => $targetDate,
             'monthTitle' => $monthTitle,
@@ -520,7 +538,7 @@ class PublicHallDetails extends Component
             'selectedMonthNumber' => $this->selectedMonthNumber,
         ])->layout('components.layouts.public', [
             'title' => $this->hall->name.' — Riwaj Grand Pakistan',
-            'metaDescription' => Str::limit(strip_tags($this->hall->description ?? ''), 155, '...'),
+            'metaDescription' => Str::limit(strip_tags($this->hall->publicDescription()), 155, '...'),
             'ogImage' => $this->activePhoto ? Media::publicUrl($this->activePhoto) : asset('images/riwaj-grand-mark.png'),
         ]);
     }

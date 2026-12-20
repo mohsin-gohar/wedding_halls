@@ -482,7 +482,7 @@
                         </label>
 
                         <label class="flex items-center justify-between p-3 bg-[#171513] border border-white/10 cursor-pointer">
-                            <span class="text-xs font-mono text-stone-300">⭐ Client Testimonials / Reviews</span>
+                            <span class="text-xs font-mono text-stone-300">⭐ Approved Guest Reviews</span>
                             <input type="checkbox" wire:model="website_settings.show_reviews" class="accent-[#C6A15B] w-4 h-4">
                         </label>
                     </div>
@@ -493,8 +493,8 @@
             <div class="bg-[#171513] border border-white/10 p-6 space-y-6">
                 <div class="border-b border-white/10 pb-3 flex items-center justify-between">
                     <div>
-                        <span class="text-xs font-mono uppercase tracking-widest text-[#C6A15B] block font-bold">5. FAQs &amp; Client Testimonials</span>
-                        <p class="text-[11px] text-white/50 font-sans mt-0.5">Build trust with prospective couples by adding authentic questions and real wedding feedback.</p>
+                        <span class="text-xs font-mono uppercase tracking-widest text-[#C6A15B] block font-bold">5. FAQs &amp; Private Testimonial Notes</span>
+                        <p class="text-[11px] text-white/50 font-sans mt-0.5">FAQs appear on the website. Testimonial notes stay private; only approved guest reviews appear publicly.</p>
                     </div>
                 </div>
 
@@ -532,7 +532,7 @@
 
                 <!-- Add Testimonial Sub-form -->
                 <div class="bg-[#171513] border border-white/10 p-4 space-y-3 pt-4 border-t border-white/15">
-                    <span class="text-[10px] font-mono uppercase text-[#C6A15B] tracking-wider font-bold">+ Add Client Testimonial</span>
+                    <span class="text-[10px] font-mono uppercase text-[#C6A15B] tracking-wider font-bold">+ Add Private Testimonial Note</span>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input type="text" wire:model="newReviewAuthor" placeholder="Client Name (e.g. Usman &amp; Ayesha)"
                                class="w-full bg-[#171513] border border-white/15 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B]">
@@ -543,7 +543,7 @@
                               class="w-full bg-[#171513] border border-white/15 text-white text-xs p-2.5 outline-none focus:border-[#C6A15B]"></textarea>
                     <div class="flex justify-end">
                         <button type="button" wire:click="addReview" class="btn-gold !h-8 !px-3 text-xs font-mono uppercase">
-                            + Add Testimonial to Website
+                            + Save Private Note
                         </button>
                     </div>
                 </div>
@@ -551,7 +551,7 @@
                 <!-- Current Reviews -->
                 @if(!empty($website_settings['reviews']))
                     <div class="space-y-2">
-                        <span class="text-[10px] font-mono uppercase text-white/60">Active Testimonials:</span>
+                        <span class="text-[10px] font-mono uppercase text-white/60">Saved Private Notes:</span>
                         @foreach($website_settings['reviews'] as $rIdx => $revItem)
                             <div class="p-3 bg-[#171513] border border-white/10 flex items-start justify-between gap-3 text-xs">
                                 <div>

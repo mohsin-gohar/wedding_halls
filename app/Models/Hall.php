@@ -16,6 +16,28 @@ class Hall extends Model
 
     public const LISTING_STATUS_LISTED = 'LISTED';
 
+    protected $attributes = [
+        'has_air_conditioning' => false,
+        'has_generator_backup' => false,
+        'has_bridal_room' => false,
+    ];
+
+    /** Skip exact legacy placeholder copy without changing an owner's stored description. */
+    public function publicDescription(): string
+    {
+        $description = trim((string) $this->description);
+        $placeholders = [
+            'Grand wedding banquet marquee ballroom featuring Austrian crystal chandeliers, climate control, VIP bridal suites, and standby CAT generators.',
+            'Luxury banqueting hall space with central climate control, power backup, and VIP bridal room.',
+            'Luxury wedding banquet hall with central AC and heavy generator backup.',
+            'Spectacular wedding banquet marquee ballroom.',
+        ];
+
+        return $description === '' || in_array($description, $placeholders, true)
+            ? 'Contact the venue for details about the space, facilities, and event options.'
+            : $description;
+    }
+
     /**
      * Override route key name so that the Hall is resolved by its slug
      * (e.g. /venues/executive-crystal-lawn) instead of the raw UUID.

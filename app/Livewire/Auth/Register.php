@@ -199,7 +199,7 @@ class Register extends Component
             session()->flash(
                 'message',
                 'Congratulations! Your business has been registered and is now under platform review. '
-                .'Complete your profile, services and portfolio to go live on the marketplace.'
+                .'Complete your profile, services and portfolio, then request a marketplace listing after verification. Publication requires admin approval.'
             );
 
             return redirect()->route($this->postRegistrationRoute());
@@ -274,13 +274,10 @@ class Register extends Component
                     'min_capacity' => (int) ($this->capacity * 0.4),
                     'max_capacity' => $this->capacity,
                     'base_rent' => $this->baseRent,
-                    'description' => 'Luxury banqueting hall space with central climate control, power backup, and VIP bridal room.',
+                    'description' => null,
                     'cover_image' => null,
                     'images' => [],
                     'videos' => [],
-                    'has_air_conditioning' => true,
-                    'has_generator_backup' => true,
-                    'has_bridal_room' => true,
                     'is_active' => true,
                 ]);
             }

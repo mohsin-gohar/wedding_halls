@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Mail\MailDiagnostic;
+use App\Support\MailDeliveryPath;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
@@ -16,7 +17,7 @@ class DiagnoseMailCommand extends Command
 
     public function handle(): int
     {
-        $default = (string) config('mail.default');
+        $default = (string) (config('mail.driver') ?? config('mail.default'));
         $mailer = (array) config("mail.mailers.{$default}", []);
 
         $this->table(['Setting', 'Value'], [
@@ -24,13 +25,14 @@ class DiagnoseMailCommand extends Command
             ['Transport', (string) ($mailer['transport'] ?? 'unknown')],
             ['Host', (string) ($mailer['host'] ?? 'n/a')],
             ['Port', (string) ($mailer['port'] ?? 'n/a')],
-            ['Encryption', (string) ($mailer['encryption'] ?? $mailer['scheme'] ?? 'n/a')],
+            ['Scheme', (string) ($mailer['scheme'] ?? 'auto')],
             ['From address', (string) config('mail.from.address')],
             ['From name', (string) config('mail.from.name')],
         ]);
 
-        if (in_array($default, ['log', 'array'], true)) {
-            $this->warn("MAIL_MAILER={$default} does not deliver real email. Configure SMTP (or a transactional provider) for production.");
+        $canVerifyDelivery = MailDeliveryPath::isDeliveryOnly($default);
+        if (! $canVerifyDelivery) {
+            $this->warn("MAIL_MAILER={$default} does not guarantee a delivery transport. Configure direct SMTP or a delivery-only provider.");
         }
 
         $recipient = $this->option('send');
@@ -47,11 +49,21 @@ class DiagnoseMailCommand extends Command
             return self::FAILURE;
         }
 
+        if (! $canVerifyDelivery) {
+            $this->error('No live test sent: the configured mail path can discard the message or accept it without delivery.');
+
+            return self::FAILURE;
+        }
+
         try {
-            Mail::to($recipient)->send(new MailDiagnostic);
+            if (Mail::to($recipient)->send(new MailDiagnostic) === null) {
+                $this->error('The transport did not return an acceptance receipt.');
+
+                return self::FAILURE;
+            }
 
             $this->info("Test message accepted by the [{$default}] mailer for {$recipient}.");
-            $this->line('If it does not arrive, check the provider dashboard, spam folder, and application logs.');
+            $this->line('Transport acceptance is not inbox delivery. Confirm receipt in the approved test inbox.');
 
             return self::SUCCESS;
         } catch (Throwable $e) {

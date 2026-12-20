@@ -68,7 +68,9 @@ class WebsiteCustomizerAndDynamicSectionsTest extends TestCase
             ->set('newReviewRating', 5)
             ->set('newReviewQuote', 'Unmatched elegance and attentive hospitality staff.')
             ->call('addReview')
-            ->call('save');
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Testimonial notes stay private');
 
         $hall->refresh();
         $this->assertNotNull($hall->website_settings);
@@ -77,11 +79,22 @@ class WebsiteCustomizerAndDynamicSectionsTest extends TestCase
         $this->assertEquals('Is sound and DJ system included in hall rent?', $hall->website_settings['faqs'][0]['question']);
         $this->assertCount(1, $hall->website_settings['reviews']);
 
-        // Check that the public landing page renders these custom dynamic elements
+        // FAQs and announcements are public; owner-entered testimonial notes are not.
         $response = $this->get(route('hall.showcase', $hall->id));
         $response->assertStatus(200);
         $response->assertSee('Exclusive Winter 2026 15% Discount on Barat Packages!');
         $response->assertSee('Is sound and DJ system included in hall rent?');
-        $response->assertSee('Malik Zeeshan &amp; Family', false);
+        $response->assertSee('No guest reviews have been published for this venue yet.');
+        $response->assertDontSee('Malik Zeeshan & Family');
+        $response->assertDontSee('Unmatched elegance and attentive hospitality staff.');
+
+        Livewire::test(HallMediaManager::class)
+            ->set('website_settings.show_reviews', false)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($hall->fresh()->website_settings['show_reviews']);
+        $hiddenReviews = $this->get(route('hall.showcase', $hall->id))->assertOk();
+        $this->assertDoesNotMatchRegularExpression('/<h2\b[^>]*>\s*Guest Reviews\s*<\/h2>/', $hiddenReviews->getContent());
     }
 }

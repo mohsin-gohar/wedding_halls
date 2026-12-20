@@ -8,6 +8,9 @@ live production server. It complements the automated pieces added in deploy/.
 > monitoring, encrypted backups, staging restore drills, and live SMTP/WhatsApp
 > evidence. Repository automation does not provision external provider accounts.
 
+For a fresh, non-public environment, follow [Private staging acceptance](PRIVATE_STAGING.md)
+before onboarding test vendors.
+
 ## 1. Server prerequisites
 
 | Component | Version | Notes |

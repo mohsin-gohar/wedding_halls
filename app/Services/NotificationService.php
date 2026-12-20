@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Notification;
 use App\Models\User;
+use App\Support\MailDeliveryPath;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -111,7 +112,7 @@ class NotificationService
 
             RateLimiter::hit($throttleKey, 60);
 
-            Mail::send('emails.notification', [
+            $sent = Mail::send('emails.notification', [
                 'user' => $user,
                 'notification' => $notification,
             ], function ($mail) use ($user, $notification) {
@@ -119,10 +120,10 @@ class NotificationService
                     ->subject($notification->title);
             });
 
-            $mailer = (string) config('mail.default');
+            $mailer = (string) (config('mail.driver') ?? config('mail.default'));
 
-            if (in_array($mailer, ['log', 'array', 'null'], true)) {
-                Log::info('Email notification rendered but not delivered', [
+            if ($sent === null || ! MailDeliveryPath::isDeliveryOnly($mailer)) {
+                Log::info('Email notification acceptance not confirmed by a delivery-only transport', [
                     'user_id' => $user->id,
                     'notification_id' => $notification->id,
                     'mailer' => $mailer,

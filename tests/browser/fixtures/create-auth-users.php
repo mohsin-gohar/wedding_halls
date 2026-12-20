@@ -34,6 +34,39 @@ if (! ($localMysql || $localSqlite)) {
     $refuse();
 }
 
+if (($argv[1] ?? null) === '--quote-lifecycle') {
+    $fixture = DB::transaction(function (): array {
+        $slug = 'browser-quote-'.Str::lower(Str::random(12));
+        $category = VendorCategory::where('slug', 'catering')->firstOrFail();
+        $tenant = Tenant::create([
+            'name' => 'Browser Quote Caterer', 'slug' => $slug, 'business_type' => 'vendor',
+            'vendor_category_id' => $category->id, 'city' => 'Lahore',
+            'verification_status' => 'APPROVED', 'is_active' => true, 'marketplace_visible' => true,
+            'subscription_status' => 'ACTIVE', 'subscription_expires_at' => now()->addMonth(),
+        ]);
+        $fixtures = ['slug' => $slug, 'date' => today()->addDays(14)->toDateString()];
+        foreach ([
+            'vendor' => ['role' => 'ROLE_TENANT_OWNER', 'tenant_id' => $tenant->id],
+            'customer' => ['role' => 'ROLE_CUSTOMER', 'tenant_id' => null],
+        ] as $persona => $attributes) {
+            $email = $slug.'-'.$persona.'@example.test';
+            $password = Str::random(48);
+            $user = User::factory()->create($attributes + [
+                'name' => 'Browser Quote '.ucfirst($persona), 'status' => 'ACTIVE',
+                'email' => $email, 'password' => Hash::make($password),
+                'email_notifications_enabled' => false, 'sms_notifications_enabled' => false,
+            ]);
+            $user->assignRole($attributes['role']);
+            $fixtures[$persona] = ['email' => $email, 'password' => $password];
+        }
+
+        return $fixtures;
+    });
+
+    echo json_encode($fixture, JSON_THROW_ON_ERROR);
+    exit;
+}
+
 if (($argv[1] ?? null) === '--listing') {
     $fixture = DB::transaction(function (): array {
         $slug = 'browser-listing-'.Str::lower(Str::random(12));
