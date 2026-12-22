@@ -33,6 +33,16 @@ class BackupDatabaseCommand extends Command
             ? (string) $this->option('destination')
             : storage_path('app/backups');
 
+        if ($this->option('verify-only')) {
+            if (! File::isDirectory($destDir)) {
+                $this->error('No backup directory exists; no backup was verified.');
+
+                return self::FAILURE;
+            }
+
+            return $this->verifyBackups($destDir);
+        }
+
         if (! File::exists($destDir)) {
             File::makeDirectory($destDir, 0750, true, true);
         }
@@ -45,10 +55,6 @@ class BackupDatabaseCommand extends Command
         $indexFile = $destDir.'/index.html';
         if (! File::exists($indexFile)) {
             File::put($indexFile, '<!DOCTYPE html><html><head><title>403 Forbidden</title></head><body><h1>403 Forbidden</h1></body></html>');
-        }
-
-        if ($this->option('verify-only')) {
-            return $this->verifyBackups($destDir);
         }
 
         $connection = Config::get('database.default', 'mysql');
@@ -64,6 +70,7 @@ class BackupDatabaseCommand extends Command
 
         try {
             $dumpSuccess = false;
+            $exportedRowCounts = null;
 
             if ($connection === 'sqlite') {
                 $dbPath = (string) ($dbConfig['database'] ?? database_path('database.sqlite'));
@@ -77,12 +84,12 @@ class BackupDatabaseCommand extends Command
                     // In-memory (or not yet created) SQLite: export schema and
                     // rows as SQL. Writing a header-only placeholder here used
                     // to be reported as a successful backup.
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
+                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
                 }
-            } elseif (DB::connection($connection)->getPdo()->inTransaction()) {
-                // An external mysqldump cannot see this connection's uncommitted
-                // rows, and its table locks can wait on this very transaction.
-                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
+            } elseif (! function_exists('exec') || DB::connection($connection)->getPdo()->inTransaction()) {
+                // Shared hosts can disable exec. An external dump also cannot
+                // see this connection's uncommitted rows.
+                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
             } else {
                 // MySQL / MariaDB dump generator
                 $host = escapeshellarg((string) ($dbConfig['host'] ?? '127.0.0.1'));
@@ -103,7 +110,7 @@ class BackupDatabaseCommand extends Command
                     $dumpSuccess = true;
                 } else {
                     // Fallback SQL schema/data exporter if mysqldump CLI binary is not in PATH
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
+                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
                 }
             }
 
@@ -115,7 +122,7 @@ class BackupDatabaseCommand extends Command
             // The DR drill must compare the restored copy against what was
             // actually dumped, not against a live database that keeps moving
             // (audit, cache and session rows change between dump and drill).
-            $snapshotRowCounts = $this->captureRowCounts($connection);
+            $snapshotRowCounts = $exportedRowCounts ?? $this->captureRowCounts($connection);
 
             $finalFile = $rawDumpFile;
 
@@ -201,58 +208,75 @@ class BackupDatabaseCommand extends Command
      * throws on any read/write failure so the command reports FAILURE instead
      * of a silent empty backup.
      */
-    protected function generateSqlFallback(string $targetFile, string $dbName): bool
+    protected function generateSqlFallback(string $targetFile, string $dbName, ?array &$exportedRowCounts = null): bool
     {
         $connection = DB::connection();
         $driver = $connection->getDriverName();
         $pdo = $connection->getPdo();
 
-        // Always dump the schema the connection is actually attached to.
-        // Trusting a caller-supplied name meant a mismatched name produced a
-        // header-only file that was still reported as a successful backup.
-        $schemaName = $dbName;
+        // Keep all InnoDB table reads on one repeatable-read snapshot.
+        // Do not change or close a transaction already owned by the caller.
+        $ownsSnapshot = $driver === 'mysql' && ! $pdo->inTransaction();
+        if ($ownsSnapshot) {
+            $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            $pdo->beginTransaction();
+        }
 
-        if ($driver === 'mysql') {
-            $connected = $pdo->query('SELECT DATABASE()')->fetchColumn();
+        try {
+            // Always dump the schema the connection is actually attached to.
+            // Trusting a caller-supplied name meant a mismatched name produced a
+            // header-only file that was still reported as a successful backup.
+            $schemaName = $dbName;
 
-            if (is_string($connected) && $connected !== '') {
-                $schemaName = $connected;
+            if ($driver === 'mysql') {
+                $connected = $pdo->query('SELECT DATABASE()')->fetchColumn();
+
+                if (is_string($connected) && $connected !== '') {
+                    $schemaName = $connected;
+                }
+            }
+
+            $header = "-- Riwaj Grand Database Backup (built-in PHP exporter) --\n"
+                .'-- Date: '.date('Y-m-d H:i:s')."\n"
+                ."-- Database: {$schemaName}\n"
+                ."-- Driver: {$driver}\n\n";
+
+            if ($driver === 'mysql') {
+                $header .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
+            }
+
+            File::put($targetFile, $header);
+
+            $tables = $this->listBackupTables($pdo, $driver, $schemaName);
+
+            $rowCounts = [];
+            foreach ($tables as $table) {
+                $createSql = $this->createTableSql($pdo, $driver, $table);
+
+                File::append($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n");
+                $rowCounts[$table] = $this->appendTableRows($targetFile, $pdo, $driver, $table);
+            }
+
+            if ($driver === 'mysql') {
+                File::append($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n");
+            }
+
+            if ($tables === []) {
+                // A dump with no tables is not a backup. Reporting success here is
+                // exactly the silent-empty-backup defect this exporter replaced.
+                throw new RuntimeException(
+                    "Database backup produced no tables for schema '{$schemaName}'; refusing to report a header-only file as a backup."
+                );
+            }
+
+            $exportedRowCounts = $rowCounts;
+
+            return true;
+        } finally {
+            if ($ownsSnapshot && $pdo->inTransaction()) {
+                $pdo->rollBack();
             }
         }
-
-        $header = "-- Riwaj Grand Database Backup (built-in PHP exporter) --\n"
-            .'-- Date: '.date('Y-m-d H:i:s')."\n"
-            ."-- Database: {$schemaName}\n"
-            ."-- Driver: {$driver}\n\n";
-
-        if ($driver === 'mysql') {
-            $header .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
-        }
-
-        File::put($targetFile, $header);
-
-        $tables = $this->listBackupTables($pdo, $driver, $schemaName);
-
-        foreach ($tables as $table) {
-            $createSql = $this->createTableSql($pdo, $driver, $table);
-
-            File::append($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n");
-            $this->appendTableRows($targetFile, $pdo, $driver, $table);
-        }
-
-        if ($driver === 'mysql') {
-            File::append($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n");
-        }
-
-        if ($tables === []) {
-            // A dump with no tables is not a backup. Reporting success here is
-            // exactly the silent-empty-backup defect this exporter replaced.
-            throw new RuntimeException(
-                "Database backup produced no tables for schema '{$schemaName}'; refusing to report a header-only file as a backup."
-            );
-        }
-
-        return true;
     }
 
     /**
@@ -365,7 +389,7 @@ class BackupDatabaseCommand extends Command
         return $driver === 'mysql' ? "`{$identifier}`" : '"'.$identifier.'"';
     }
 
-    protected function appendTableRows(string $targetFile, PDO $pdo, string $driver, string $table): void
+    protected function appendTableRows(string $targetFile, PDO $pdo, string $driver, string $table): int
     {
         $statement = $pdo->query('SELECT * FROM '.$this->quoteIdentifier($driver, $table));
 
@@ -375,8 +399,10 @@ class BackupDatabaseCommand extends Command
 
         $insertHeader = null;
         $batch = [];
+        $rowCount = 0;
 
         while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $rowCount++;
             if ($insertHeader === null) {
                 $columns = array_map(
                     fn ($column) => $this->quoteIdentifier($driver, $column),
@@ -405,6 +431,8 @@ class BackupDatabaseCommand extends Command
         if ($insertHeader !== null) {
             File::append($targetFile, "\n");
         }
+
+        return $rowCount;
     }
 
     protected function sqlLiteral(PDO $pdo, mixed $value): string
@@ -475,9 +503,14 @@ class BackupDatabaseCommand extends Command
 
         foreach ($files as $file) {
             $path = $file->getPathname();
-            if (str_ends_with($path, '.sha256')
-                || str_ends_with($path, '.rows.json')   // row-count manifest sidecar
-                || in_array($file->getFilename(), ['.htaccess', 'index.html'], true)) {
+            if (! str_ends_with($path, '.sql') && ! str_ends_with($path, '.sql.enc')) {
+                continue;
+            }
+
+            if ($file->getSize() === 0) {
+                $this->error('Empty backup archive: '.basename($path));
+                $failed++;
+
                 continue;
             }
 
@@ -506,6 +539,10 @@ class BackupDatabaseCommand extends Command
             ['Failed / Corrupt', $failed],
         ]);
 
-        return $failed === 0 ? self::SUCCESS : self::FAILURE;
+        if ($verified === 0) {
+            $this->error('No backup archive passed verification.');
+        }
+
+        return $failed === 0 && $verified > 0 ? self::SUCCESS : self::FAILURE;
     }
 }

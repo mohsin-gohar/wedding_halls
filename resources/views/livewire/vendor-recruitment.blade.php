@@ -37,7 +37,15 @@
             <div><label class="block text-xs font-bold mb-2">Services / packages</label><textarea wire:model="services" rows="3" maxlength="3000" class="input-luxury w-full"></textarea></div>
             <div><label class="block text-xs font-bold mb-2">Business details / requested support</label><textarea wire:model="message" rows="4" maxlength="3000" class="input-luxury w-full"></textarea></div>
 
-            <div><label class="block text-xs font-bold mb-2">Supporting documents (optional, private; JPG/PNG/PDF, max 5 × 5 MB)</label><input type="file" wire:model="documents" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="w-full text-sm"><p class="text-xs text-red-600">@error('documents.*'){{ $message }}@enderror</p><p class="text-xs text-stone-500">Production upload scanning requires external ClamAV; no file is made publicly downloadable.</p></div>
+            @if($documentScannerConfigured)
+            <div><label class="block text-xs font-bold mb-2">Supporting documents (optional, private; JPG/PNG/PDF, max 5 × 5 MB)</label><input type="file" wire:model="documents" multiple accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" class="w-full text-sm"><p class="text-xs text-stone-500">Files are malware-scanned and kept private.</p></div>
+            @else
+                <p class="text-xs text-stone-500">Document uploads are temporarily paused. You can still submit your application without attachments.</p>
+            @endif
+            @if($documents !== [])
+                <button type="button" wire:click="$set('documents', [])" class="text-xs underline">Remove attachments and continue without them</button>
+            @endif
+            <p class="text-xs text-red-600">@error('documents.*'){{ $message }}@enderror</p>
 
             <!-- Honeypot field; hidden from real applicants, checked server-side. -->
             <div style="position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;" aria-hidden="true"><label>Website</label><input wire:model="websiteHoneypot" name="website_honeypot" tabindex="-1" autocomplete="off"></div>

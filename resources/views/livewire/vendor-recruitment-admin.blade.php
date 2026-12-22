@@ -35,7 +35,22 @@
 
             @if($application->services)<p class="text-sm text-stone-600 dark:text-stone-300"><strong>Services:</strong> {{ $application->services }}</p>@endif
             @if($application->message)<p class="text-sm text-stone-600 dark:text-stone-300"><strong>Application:</strong> {{ $application->message }}</p>@endif
-            @if($application->documents)<div class="text-xs text-stone-500"><p>{{ count($application->documents) }} private document(s) uploaded · external scan required</p><ul class="list-disc pl-5">@foreach($application->documents as $documentIndex => $document)<li><a href="{{ route('admin.vendor-recruitment.document', ['application' => $application->id, 'document' => $documentIndex]) }}" class="underline" target="_blank">{{ $document['original_name'] ?? 'Document' }}</a> · scan: {{ $document['scan_status'] ?? 'EXTERNAL_SCAN_REQUIRED' }}</li>@endforeach</ul></div>@endif
+            @if($application->documents)
+                <div class="text-xs text-stone-500">
+                    <p>{{ count($application->documents) }} private document(s) uploaded</p>
+                    <ul class="list-disc pl-5">
+                        @foreach($application->documents as $documentIndex => $document)
+                            <li>
+                                @if(\App\Models\VendorRecruitmentApplication::documentHasVerifiedScan($document))
+                                    <a href="{{ route('admin.vendor-recruitment.document', ['application' => $application->id, 'document' => $documentIndex]) }}" class="underline">{{ $document['original_name'] ?? 'Document' }}</a> · scan verified
+                                @else
+                                    {{ $document['original_name'] ?? 'Document' }} · held for a verified scan
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
             @if($application->document_requirements)<ul class="text-xs text-stone-500 list-disc pl-5">@foreach($application->document_requirements as $requirement)<li>{{ $requirement }}</li>@endforeach</ul>@endif
 
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">

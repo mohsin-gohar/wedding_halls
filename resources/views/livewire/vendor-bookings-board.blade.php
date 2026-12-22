@@ -91,7 +91,13 @@
                                         <button wire:click="completeBooking('{{ $booking->id }}')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Mark completed</button>
                                     @endif
                                     @if($booking->isCancellable() && $this->hasPortalPermission('service-bookings.cancel'))
-                                        <button wire:click="cancelBooking({{ $booking->id }}, 'Vendor-initiated cancellation.')" class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Cancel</button>
+                                        @if((float) $booking->paid_amount <= 0)
+                                            <button wire:click="cancelBooking('{{ $booking->id }}', 'Vendor-initiated cancellation.')" wire:confirm="Cancel this booking? No cash return will be recorded." class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Cancel</button>
+                                        @elseif($this->hasPortalPermission('payments.refund'))
+                                            <button wire:click="cancelBookingAfterCashReturn('{{ $booking->id }}', '{{ number_format((float) $booking->paid_amount, 2, '.', '') }}')" wire:confirm="Confirm you have already returned PKR {{ number_format((float) $booking->paid_amount, 2) }} in cash to the customer. This records the return and cancels the booking; it does not send money." class="btn-outline-gold !h-9 !px-4 text-[10px] font-mono uppercase">Record cash returned &amp; cancel</button>
+                                        @else
+                                            <p class="text-xs text-stone-600 dark:text-stone-300">Paid booking: authorized staff must confirm cash was returned before cancelling.</p>
+                                        @endif
                                     @endif
                                 </div>
                             @endif

@@ -17,6 +17,7 @@ use App\Models\VendorService;
 use App\Models\VendorWallet;
 use App\Models\WalletTransaction;
 use App\Support\CashOnlyPayments;
+use App\Support\PermissionMatrix;
 use Carbon\Carbon;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -525,11 +526,11 @@ class ServiceBookingService
         return $booking->fresh();
     }
 
-    public function cancelServiceBooking(string $serviceBookingId, ?string $reason, string $tenantId): ServiceBooking
+    public function cancelServiceBooking(string $serviceBookingId, ?string $reason, string $tenantId, ?string $cashReturnedAmount = null): ServiceBooking
     {
         // A refund touches the booking, a refund row and the wallet ledger. If
         // the wallet debit fails, none of those writes may survive.
-        return DB::transaction(function () use ($serviceBookingId, $reason, $tenantId): ServiceBooking {
+        return DB::transaction(function () use ($serviceBookingId, $reason, $tenantId, $cashReturnedAmount): ServiceBooking {
             // Row-lock the booking and re-check state inside the transaction:
             // two concurrent cancellations must never create two cash refunds.
             $booking = ServiceBooking::query()
@@ -540,6 +541,25 @@ class ServiceBookingService
 
             if (! $booking->isCancellable()) {
                 throw ServiceBookingException::invalidState('This service booking can no longer be cancelled.');
+            }
+
+            $refundAmount = round((float) $booking->paid_amount, 2);
+            $refundActor = null;
+
+            if ($cashReturnedAmount !== null) {
+                $refundActor = auth()->user();
+
+                if (! $refundActor || (string) $refundActor->tenant_id !== $tenantId
+                    || ! PermissionMatrix::userCan($refundActor, 'service-bookings.cancel')
+                    || ! PermissionMatrix::userCan($refundActor, 'payments.refund')) {
+                    throw ServiceBookingException::invalidState('Only authorized staff in this vendor organization may record a cash return.');
+                }
+
+                if ($refundAmount <= 0 || $cashReturnedAmount !== number_format($refundAmount, 2, '.', '')) {
+                    throw ServiceBookingException::invalidState('The paid amount changed. Refresh the booking before recording a cash return.');
+                }
+            } elseif ($refundAmount > 0) {
+                throw ServiceBookingException::invalidState('This booking has a recorded cash payment. Authorized staff must confirm the physical cash return before cancelling.');
             }
 
             if (ServicePayment::query()
@@ -555,10 +575,7 @@ class ServiceBookingService
                 'cancellation_reason' => $reason,
             ]);
 
-            $refundAmount = 0.0;
-
-            if ((float) $booking->paid_amount > 0) {
-                $refundAmount = round((float) $booking->paid_amount, 2);
+            if ($refundActor !== null) {
                 $refund = ServicePayment::create([
                     'tenant_id' => $booking->tenant_id,
                     'service_booking_id' => $booking->id,
@@ -567,7 +584,9 @@ class ServiceBookingService
                     'method' => CashOnlyPayments::CASH,
                     'status' => 'REFUNDED',
                     'kind' => 'REFUND',
-                    'notes' => $reason ?? 'Service booking cancelled before completion.',
+                    'verified_by' => $refundActor->id,
+                    'verified_at' => now(),
+                    'notes' => $reason ?? 'Cash returned in person before service booking cancellation.',
                 ]);
 
                 $this->reverseBookingPayment($booking, (float) $refund->amount, (string) $booking->id);
@@ -577,7 +596,8 @@ class ServiceBookingService
 
             AuditLog::log(
                 'SERVICE_BOOKING_CANCELLED',
-                "Service booking [{$booking->booking_reference}] cancelled by user ".((int) auth()->id()).'. Cash refund PKR '.number_format($refundAmount, 2).'.',
+                "Service booking [{$booking->booking_reference}] cancelled by user ".((int) auth()->id())
+                    .($refundActor ? '. Physical cash return confirmed: PKR '.number_format($refundAmount, 2).'.' : '. No cash return recorded.'),
                 $booking->tenant_id,
                 'ServiceBooking',
                 (string) $booking->id
@@ -670,7 +690,7 @@ class ServiceBookingService
      * @param  array<string, mixed>  $data
      * @return array{success: bool, payment: ServicePayment, replayed?: bool}
      */
-    public function submitCustomerPayment(ServiceBooking $booking, array $data, int $customerId): array
+    public function submitCustomerPayment(ServiceBooking $booking, array $data, int $customerId, bool $confirmedOnly = false): array
     {
         CashOnlyPayments::assert($data['method'] ?? CashOnlyPayments::CASH, 'service payments');
 
@@ -687,11 +707,15 @@ class ServiceBookingService
             throw new \InvalidArgumentException('Unsupported service payment kind.');
         }
 
-        return DB::transaction(function () use ($booking, $customerId, $amount, $reference, $kind, $data) {
+        return DB::transaction(function () use ($booking, $customerId, $amount, $reference, $kind, $data, $confirmedOnly) {
             $locked = ServiceBooking::query()->whereKey($booking->id)->lockForUpdate()->firstOrFail();
 
             if ((string) $locked->customer_id !== (string) $customerId) {
                 throw new \RuntimeException('You can only pay for your own booking.');
+            }
+
+            if ($confirmedOnly && $locked->status !== 'CONFIRMED') {
+                throw ServiceBookingException::invalidState('Cash can only be reported for a confirmed service booking.');
             }
 
             if (in_array($locked->status, ['CANCELLED', 'DECLINED'], true)) {

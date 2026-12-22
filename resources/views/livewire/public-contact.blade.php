@@ -27,10 +27,10 @@
                 </div>
 
                 @if($isSubmitted)
-                    <div class="p-6 rounded-xl bg-[#C6A15B]/15 dark:bg-[#171513]/85 border border-[#C6A15B]/60 dark:border-[#C6A15B]/50 text-[#8F7239] dark:text-[#E8DCBE] space-y-2">
-                        <strong class="font-cinzel text-lg block">✓ Inquiry Transmitted Successfully</strong>
+                    <div role="status" class="p-6 rounded-xl bg-[#C6A15B]/15 dark:bg-[#171513]/85 border border-[#C6A15B]/60 dark:border-[#C6A15B]/50 text-[#8F7239] dark:text-[#E8DCBE] space-y-2">
+                        <strong class="font-cinzel text-lg block">✓ Inquiry received</strong>
                         <p class="text-xs leading-relaxed">
-                            Thank you, {{ $name }}. Your wedding requirements have been forwarded to our senior hospitality concierge. We will contact you within 2 business hours via phone ({{ $phone }}) or email.
+                            Thank you, {{ $name }}. We’ve received your wedding inquiry. If we need more details, we can use the contact information you provided.
                         </p>
                     </div>
                 @else

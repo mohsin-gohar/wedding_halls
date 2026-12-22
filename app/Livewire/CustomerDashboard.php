@@ -8,10 +8,14 @@ use App\Models\RFQ;
 use App\Models\RFQBid;
 use App\Models\ServiceBooking;
 use App\Services\ServiceBookingService;
+use App\Support\CashOnlyPayments;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
+use PDOException;
+use RuntimeException;
 
 #[Layout('components.layouts.public', ['title' => 'Customer Dashboard — Riwaj Grand Pakistan'])]
 class CustomerDashboard extends Component
@@ -27,6 +31,15 @@ class CustomerDashboard extends Component
     public ?string $errorMessage = null;
 
     public string $activeTab = 'bookings';
+
+    #[Locked]
+    public ?string $cashReportBookingId = null;
+
+    public string $cashReportAmount = '';
+
+    public string $cashReportReference = '';
+
+    public bool $cashReportAttested = false;
 
     public string $profileName = '';
 
@@ -195,6 +208,78 @@ class CustomerDashboard extends Component
         }
     }
 
+    public function openCashReport(string $bookingId): void
+    {
+        $booking = $this->ownedServiceBooking($bookingId);
+        $this->closeCashReport();
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
+
+        if ($booking->status !== 'CONFIRMED') {
+            $this->errorMessage = 'Cash can only be reported for a confirmed service booking.';
+
+            return;
+        }
+
+        $this->cashReportBookingId = $booking->id;
+    }
+
+    public function closeCashReport(): void
+    {
+        $this->reset(['cashReportBookingId', 'cashReportAmount', 'cashReportReference', 'cashReportAttested']);
+        $this->resetValidation(['cashReportAmount', 'cashReportReference', 'cashReportAttested']);
+    }
+
+    public function submitCashReport(): void
+    {
+        $booking = $this->ownedServiceBooking($this->cashReportBookingId ?? '');
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
+        $this->cashReportReference = strtoupper(trim($this->cashReportReference));
+
+        $data = $this->validate([
+            'cashReportAmount' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:100000000'],
+            'cashReportReference' => ['required', 'string', 'max:60', 'regex:~\A[A-Z0-9][A-Z0-9._/-]*\z~'],
+            'cashReportAttested' => ['accepted'],
+        ], [
+            'cashReportReference.regex' => 'Use the receipt reference (letters, numbers, dots, hyphens, underscores or slashes).',
+        ], [
+            'cashReportAmount' => 'cash amount',
+            'cashReportReference' => 'receipt reference',
+            'cashReportAttested' => 'cash handover confirmation',
+        ]);
+
+        try {
+            $result = app(ServiceBookingService::class)->submitCustomerPayment($booking, [
+                'amount' => $data['cashReportAmount'],
+                'method' => CashOnlyPayments::CASH,
+                'reference' => $data['cashReportReference'],
+            ], (int) Auth::id(), confirmedOnly: true);
+        } catch (PDOException $e) {
+            report($e);
+            $this->errorMessage = 'The cash report could not be saved. Please try again.';
+
+            return;
+        } catch (ServiceBookingException|RuntimeException $e) {
+            $this->errorMessage = $e->getMessage();
+
+            return;
+        }
+
+        $this->closeCashReport();
+        $this->feedbackMessage = ! empty($result['replayed'])
+            ? 'This receipt reference has already been reported. No duplicate was added.'
+            : 'Cash report submitted. Your balance has not changed; the vendor still needs to verify receipt.';
+    }
+
+    private function ownedServiceBooking(string $bookingId): ServiceBooking
+    {
+        $user = Auth::user();
+        abort_unless($user?->isCustomer(), 403);
+
+        return ServiceBooking::query()->forCustomer((int) $user->id)->findOrFail($bookingId);
+    }
+
     public function render()
     {
         $user = Auth::user();
@@ -224,6 +309,10 @@ class CustomerDashboard extends Component
 
         $serviceBookings = ServiceBooking::where('customer_id', $user->id)
             ->with(['tenant', 'vendorCategory'])
+            ->withSum(['payments as pending_cash_amount' => fn ($payments) => $payments
+                ->where('method', CashOnlyPayments::CASH)
+                ->where('status', 'PENDING')
+                ->where('kind', '!=', 'REFUND')], 'amount')
             ->latest()
             ->get();
 

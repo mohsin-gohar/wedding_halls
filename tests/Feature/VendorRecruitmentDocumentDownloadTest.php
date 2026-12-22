@@ -34,7 +34,7 @@ class VendorRecruitmentDocumentDownloadTest extends TestCase
                 'original_name' => $originalName,
                 'mime_type' => 'application/pdf',
                 'size' => 16,
-                'scan_status' => 'EXTERNAL_SCAN_REQUIRED',
+                'scan_status' => VendorRecruitmentApplication::DOCUMENT_SCAN_CLEAN,
             ]],
         ]);
 
@@ -46,7 +46,7 @@ class VendorRecruitmentDocumentDownloadTest extends TestCase
                 'original_name' => $originalName,
                 'mime_type' => 'application/pdf',
                 'size' => 16,
-                'scan_status' => 'EXTERNAL_SCAN_REQUIRED',
+                'scan_status' => VendorRecruitmentApplication::DOCUMENT_SCAN_CLEAN,
             ]],
         ])->save();
 
@@ -66,6 +66,21 @@ class VendorRecruitmentDocumentDownloadTest extends TestCase
         $response->assertOk();
         $response->assertDownload('cnic.pdf');
         $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+    }
+
+    public function test_legacy_document_is_held_even_for_super_admin(): void
+    {
+        Storage::fake('local');
+        $application = $this->applicationWithDocument();
+        $documents = $application->documents;
+        $documents[0]['scan_status'] = 'PENDING';
+        $application->update(['documents' => $documents]);
+        Storage::disk('local')->put($documents[0]['path'], '%PDF-1.4 held');
+
+        $this->actingAs($this->superAdmin())
+            ->get(route('admin.vendor-recruitment.document', ['application' => $application->id, 'document' => 0]))
+            ->assertForbidden();
+        Storage::disk('local')->assertExists($documents[0]['path']);
     }
 
     public function test_unauthorized_roles_and_guests_cannot_download_private_recruitment_documents(): void

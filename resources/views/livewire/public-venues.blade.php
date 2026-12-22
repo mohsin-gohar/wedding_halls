@@ -370,7 +370,7 @@
                 <div class="p-6 rounded-xl border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-[#1C1917] space-y-2">
                     <h4 class="font-serif-luxury text-lg text-[#171513] dark:text-white font-medium">What is the payment deposit schedule?</h4>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                        Typically, a 50% token advance is paid upon date confirmation, followed by the remaining balance clearance 3 days prior to the event date. Official A4 printable receipts and WhatsApp notifications are issued automatically.
+                        @include('components.public.venue-payment-terms')
                     </p>
                 </div>
             </div>
@@ -441,6 +441,16 @@
                 @endif
             </div>
 
+            @if($calendarHallsList->isEmpty())
+                <div role="status" class="max-w-2xl mx-auto text-center rounded-2xl border border-[#C6A15B]/40 bg-[#171513] p-6 space-y-3">
+                    @if($hasPublicHalls)
+                        <p>No matching halls to show on the availability calendar.</p>
+                        <button type="button" wire:click="resetFilters" class="btn-gold !h-10 !px-5 text-xs">Clear venue filters</button>
+                    @else
+                        <p>Availability will appear when verified halls are listed.</p>
+                    @endif
+                </div>
+            @else
             <!-- Main Golden Card Container -->
             <div class="max-w-6xl mx-auto rounded-2xl border border-[#C6A15B]/40 bg-[#171513] shadow-[0_20px_50px_rgba(0,0,0,0.75)] p-5 sm:p-8 lg:p-10">
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -712,6 +722,7 @@
 
                 </div>
             </div>
+            @endif
         </div>
     </section>
 </div>

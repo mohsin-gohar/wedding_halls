@@ -228,7 +228,21 @@ class VendorBookingsBoard extends Component
 
     public function cancelBooking(string $serviceBookingId, ?string $reason = null): void
     {
+        $this->performCancellation($serviceBookingId, $reason);
+    }
+
+    public function cancelBookingAfterCashReturn(string $serviceBookingId, string $cashReturnedAmount): void
+    {
+        $this->assertCan('payments.refund');
+
+        $this->performCancellation($serviceBookingId, 'Vendor-initiated cancellation after cash return.', $cashReturnedAmount);
+    }
+
+    private function performCancellation(string $serviceBookingId, ?string $reason, ?string $cashReturnedAmount = null): void
+    {
         $this->assertCan('service-bookings.cancel');
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
 
         $tenantId = Auth::user()->tenant_id;
 
@@ -255,9 +269,11 @@ class VendorBookingsBoard extends Component
         }
 
         try {
-            app(ServiceBookingService::class)->cancelServiceBooking($serviceBookingId, $reason, $tenantId);
+            app(ServiceBookingService::class)->cancelServiceBooking($serviceBookingId, $reason, $tenantId, $cashReturnedAmount);
 
-            $this->feedbackMessage = 'Booking cancelled.';
+            $this->feedbackMessage = $cashReturnedAmount === null
+                ? 'Booking cancelled.'
+                : 'Booking cancelled and physical cash return recorded.';
         } catch (ServiceBookingException $e) {
             $this->errorMessage = $e->getMessage();
         }

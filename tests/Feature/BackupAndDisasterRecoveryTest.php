@@ -34,6 +34,37 @@ class BackupAndDisasterRecoveryTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_verify_only_fails_without_creating_a_missing_backup_directory(): void
+    {
+        $missing = $this->testBackupDir.'/not-present';
+
+        $this->assertSame(1, Artisan::call('backup:database', ['--destination' => $missing, '--verify-only' => true]));
+        $this->assertFalse(File::exists($missing));
+    }
+
+    public function test_verify_only_fails_on_an_empty_directory_without_initializing_it(): void
+    {
+        File::ensureDirectoryExists($this->testBackupDir);
+
+        $this->assertSame(1, Artisan::call('backup:database', [
+            '--destination' => $this->testBackupDir, '--verify-only' => true,
+        ]));
+        $this->assertStringContainsString('No backup archive passed verification.', Artisan::output());
+        $this->assertFalse(File::exists($this->testBackupDir.'/.htaccess'));
+    }
+
+    public function test_verify_only_rejects_an_empty_archive_with_a_matching_checksum(): void
+    {
+        $file = $this->testBackupDir.'/backup_empty.sql';
+        File::put($file, '');
+        File::put($file.'.sha256', hash_file('sha256', $file).'  backup_empty.sql');
+
+        $this->assertSame(1, Artisan::call('backup:database', [
+            '--destination' => $this->testBackupDir, '--verify-only' => true,
+        ]));
+        $this->assertStringContainsString('Empty backup archive', Artisan::output());
+    }
+
     public function test_backup_database_command_creates_backup_and_checksum_file(): void
     {
         $exitCode = Artisan::call('backup:database', [

@@ -39,6 +39,8 @@ class VendorRecruitmentDocumentController extends Controller
         $expectedRootPrefix = rtrim(str_replace('\\', '/', $expectedRoot), '/').'/';
         abort_unless(str_starts_with($normalizedFullPath, $expectedRootPrefix), 403);
 
+        abort_unless(VendorRecruitmentApplication::documentHasVerifiedScan($file), 403);
+
         $downloadName = trim((string) ($file['original_name'] ?? 'document'));
         $downloadName = str_replace("\0", '', $downloadName);
         $downloadName = basename(str_replace('\\', '/', $downloadName));

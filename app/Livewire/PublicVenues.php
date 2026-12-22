@@ -9,6 +9,7 @@ use App\Services\HallAvailabilityService;
 use App\Support\CalendarWindow;
 use App\Support\ShiftWindows;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -250,6 +251,18 @@ class PublicVenues extends Component
             return;
         }
 
+        if (! $this->calendarHallQuery()->whereKey($this->calendarHallId)->exists()) {
+            $this->calendarHallId = null;
+            $this->dispatch('luxury-alert',
+                title: 'Hall No Longer Matches',
+                message: 'Choose a hall from the current results or clear your filters.',
+                type: 'gold',
+                confirmText: 'Acknowledge',
+            );
+
+            return;
+        }
+
         $this->dispatch('openWalkInModal', [
             'hall_id' => $this->calendarHallId,
             'event_date' => $this->selectedCalendarDate,
@@ -311,14 +324,14 @@ class PublicVenues extends Component
         $startOfMonth = $monthCarbon->copy()->startOfMonth()->toDateString();
         $endOfMonth = $monthCarbon->copy()->endOfMonth()->toDateString();
 
-        $calendarHallsQuery = Hall::publicVisible()
-            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
-            ->with(['venue', 'tenant']);
+        $calendarHallsList = $this->calendarHallQuery()
+            ->with(['venue', 'tenant'])
+            ->orderBy('name')
+            ->get();
 
-        $this->applyDiscoveryFilters($calendarHallsQuery);
-
-        $calendarHallsList = $calendarHallsQuery->orderBy('name')->get();
-        $totalScopeHalls = max(1, $calendarHallsList->count());
+        if ($this->calendarHallId !== null && ! $calendarHallsList->contains('id', $this->calendarHallId)) {
+            $this->calendarHallId = null;
+        }
 
         // When exactly one hall is in scope, preselect it so the "Book Now"
         // action always targets a real venue instead of passing a null hall.
@@ -330,7 +343,7 @@ class PublicVenues extends Component
         $gridHallIds = ! empty($this->calendarHallId)
             ? [$this->calendarHallId]
             : $calendarHallsList->pluck('id')->all();
-        $effectiveCapacity = ! empty($this->calendarHallId) ? 1 : $totalScopeHalls;
+        $effectiveCapacity = ! empty($this->calendarHallId) ? 1 : $calendarHallsList->count();
 
         $blockedByDate = $availability->blockedSlotsForHallsInRange($gridHallIds, $startOfMonth, $endOfMonth);
         $monthGrid = [];
@@ -410,6 +423,16 @@ class PublicVenues extends Component
             'selectedDayDetails' => $selectedDayDetails,
             'calendarHallsList' => $calendarHallsList,
         ]);
+    }
+
+    private function calendarHallQuery(): Builder
+    {
+        $query = Hall::publicVisible()
+            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible());
+
+        $this->applyDiscoveryFilters($query);
+
+        return $query;
     }
 
     private function applyDiscoveryFilters($query): void

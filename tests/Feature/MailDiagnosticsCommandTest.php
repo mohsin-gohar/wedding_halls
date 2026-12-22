@@ -10,6 +10,26 @@ use Tests\TestCase;
 
 class MailDiagnosticsCommandTest extends TestCase
 {
+    public function test_blank_smtp_url_does_not_override_explicit_smtp_transport(): void
+    {
+        $original = $_ENV;
+        $originalServer = $_SERVER;
+        try {
+            $_ENV['MAIL_URL'] = $_SERVER['MAIL_URL'] = ' ';
+            $mail = require config_path('mail.php');
+
+            $this->assertNull($mail['mailers']['smtp']['url']);
+            $this->assertSame('smtp', $mail['mailers']['smtp']['transport']);
+
+            $_ENV['MAIL_URL'] = $_SERVER['MAIL_URL'] = 'smtp://smtp.example.test:587';
+            $mail = require config_path('mail.php');
+            $this->assertSame('smtp://smtp.example.test:587', $mail['mailers']['smtp']['url']);
+        } finally {
+            $_ENV = $original;
+            $_SERVER = $originalServer;
+        }
+    }
+
     public function test_it_prints_configuration_and_sends_a_test_message(): void
     {
         $pending = \Mockery::mock(PendingMail::class);

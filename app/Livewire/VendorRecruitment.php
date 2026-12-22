@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\VendorCategory;
+use App\Models\VendorRecruitmentApplication;
 use App\Rules\ClamAvClean;
 use App\Services\AttributionService;
 use App\Services\VendorRecruitmentService;
@@ -68,15 +69,14 @@ class VendorRecruitment extends Component
             'services' => ['nullable', 'string', 'max:3000'],
             'message' => ['nullable', 'string', 'max:3000'],
             'documents' => ['array', 'max:5'],
-            'documents.*' => ['bail', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', new ClamAvClean],
+            'documents.*' => ['bail', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120', new ClamAvClean(requireVerifiedScan: true)],
             // Hidden honeypot; real applicants leave this empty.
             'websiteHoneypot' => ['nullable', 'string', 'max:120'],
         ]);
 
         try {
             // The recruitment record is created first; uploads are private and
-            // never exposed through public storage. Validation above scans them
-            // before storage when ClamAV is enabled.
+            // never exposed through public storage. Validation requires a clean scan.
             $documentRecords = [];
             // Documents are staged after validation; failed inserts leave only
             // orphaned private files, never public or fabricated evidence.
@@ -103,9 +103,7 @@ class VendorRecruitment extends Component
                     'mime' => $file->getMimeType(),
                     'size' => $file->getSize(),
                     'path' => $path,
-                    // No download route is exposed; an authorized admin flow
-                    // must check scanning + authorization before downloads.
-                    'scan_status' => config('services.clamav.enabled', false) ? 'PENDING' : 'EXTERNAL_SCAN_REQUIRED',
+                    'scan_status' => VendorRecruitmentApplication::DOCUMENT_SCAN_CLEAN,
                 ];
             }
 
@@ -126,6 +124,7 @@ class VendorRecruitment extends Component
     public function render()
     {
         return view('livewire.vendor-recruitment', [
+            'documentScannerConfigured' => ClamAvClean::verifiedScannerConfigured(),
             'categories' => VendorCategory::query()->whereNull('parent_id')->where('is_active', true)->orderBy('sort')->orderBy('name')->get(['id', 'name', 'slug']),
         ]);
     }

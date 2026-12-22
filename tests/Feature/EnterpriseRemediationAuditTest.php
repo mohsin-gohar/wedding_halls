@@ -226,7 +226,10 @@ class EnterpriseRemediationAuditTest extends TestCase
             ->set('eventDate', Carbon::tomorrow()->addMonths(2)->format('Y-m-d'))
             ->set('message', 'Inquiring regarding corporate banquet booking for 400 executives.')
             ->call('submitInquiry')
-            ->assertSet('isSubmitted', true);
+            ->assertSet('isSubmitted', true)
+            ->assertSee('Inquiry received')
+            ->assertDontSee('senior hospitality concierge')
+            ->assertDontSee('within 2 business hours');
 
         // Verify database persistence
         $inquiry = ContactInquiry::where('email', 'hamza@example.com')->first();

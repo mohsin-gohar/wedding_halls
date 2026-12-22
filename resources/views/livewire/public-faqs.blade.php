@@ -48,7 +48,7 @@
                     3. What are the deposit requirements and payment schedules?
                 </h3>
                 <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed font-normal" style="text-wrap: pretty;">
-                    A minimum token advance of PKR 50,000 to PKR 200,000 (depending on the venue's tier) is required upon reservation. A 50% second installment is payable 15 days before the event, and the final remaining balance must be cleared 48 hours prior to function commencement. Official thermal tax receipts and legal contracts are generated automatically.
+                    @include('components.public.venue-payment-terms')
                 </p>
             </div>
 

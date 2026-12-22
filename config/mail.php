@@ -1,5 +1,7 @@
 <?php
 
+$smtpUrl = env('MAIL_URL');
+
 return [
 
     /*
@@ -40,7 +42,8 @@ return [
         'smtp' => [
             'transport' => 'smtp',
             'scheme' => env('MAIL_SCHEME'),
-            'url' => env('MAIL_URL'),
+            // A blank URL must not override the separately configured SMTP host.
+            'url' => blank($smtpUrl) ? null : $smtpUrl,
             'host' => env('MAIL_HOST', '127.0.0.1'),
             'port' => env('MAIL_PORT', 2525),
             'username' => env('MAIL_USERNAME'),

@@ -15,6 +15,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorCategory;
 use App\Models\VendorRecruitmentApplication;
+use App\Services\ClamAvScannerService;
 use App\Services\SubscriptionService;
 use App\Services\VendorRecruitmentService;
 use Carbon\Carbon;
@@ -23,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -79,6 +81,65 @@ class VendorRecruitmentTest extends TestCase
             ->set('phone', '+92 300 9999999')
             ->call('submit')
             ->assertSet('error', 'An application with this email address already exists.');
+    }
+
+    public function test_disabled_scanner_holds_new_attachments_but_preserves_text_only_applications(): void
+    {
+        config(['services.clamav.enabled' => false]);
+
+        $submission = Livewire::test(VendorRecruitment::class)
+            ->assertSee('Document uploads are temporarily paused.')
+            ->set('name', 'Upload Check')
+            ->set('businessName', 'Upload Test Studio')
+            ->set('email', 'upload-held@example.test')
+            ->set('phone', '+92 300 1212345')
+            ->set('documents', [UploadedFile::fake()->createWithContent('proof.pdf', "%PDF-1.4\n%%EOF\n")])
+            ->call('submit')
+            ->assertHasErrors(['documents.0']);
+
+        $this->assertDatabaseMissing('vendor_recruitment_applications', ['email' => 'upload-held@example.test']);
+
+        $submission->set('documents', [])->call('submit')->assertSet('isSubmitted', true);
+        $this->assertDatabaseHas('vendor_recruitment_applications', ['email' => 'upload-held@example.test']);
+    }
+
+    public function test_application_records_verified_clean_only_after_positive_scan(): void
+    {
+        config(['services.clamav.enabled' => true, 'services.clamav.mode' => 'socket']);
+        $this->mock(ClamAvScannerService::class)
+            ->shouldReceive('scan')->once()->andReturn(['clean' => true, 'status' => 'CLEAN']);
+        Storage::fake('local');
+
+        Livewire::test(VendorRecruitment::class)
+            ->set('name', 'Scanned Upload')
+            ->set('businessName', 'Synthetic Verified Studio')
+            ->set('email', 'upload-scanned@example.test')
+            ->set('phone', '+92 300 1212346')
+            ->set('documents', [UploadedFile::fake()->createWithContent('proof.pdf', "%PDF-1.4\n%%EOF\n")])
+            ->call('submit')
+            ->assertSet('isSubmitted', true);
+
+        $document = VendorRecruitmentApplication::where('email', 'upload-scanned@example.test')->firstOrFail()->documents[0];
+        $this->assertTrue(VendorRecruitmentApplication::documentHasVerifiedScan($document));
+        Storage::disk('local')->assertExists($document['path']);
+    }
+
+    public function test_recruitment_does_not_accept_permissive_scanner_fallback(): void
+    {
+        config(['services.clamav.enabled' => true, 'services.clamav.mode' => 'socket', 'services.clamav.fail_closed' => false]);
+        $this->mock(ClamAvScannerService::class)
+            ->shouldReceive('scan')->once()->andReturn(['clean' => true, 'status' => 'SCANNER_BYPASSED']);
+
+        Livewire::test(VendorRecruitment::class)
+            ->set('name', 'Scanner Fallback')
+            ->set('businessName', 'Synthetic Fallback Studio')
+            ->set('email', 'upload-fallback@example.test')
+            ->set('phone', '+92 300 1212347')
+            ->set('documents', [UploadedFile::fake()->createWithContent('proof.pdf', "%PDF-1.4\n%%EOF\n")])
+            ->call('submit')
+            ->assertHasErrors(['documents.0']);
+
+        $this->assertDatabaseMissing('vendor_recruitment_applications', ['email' => 'upload-fallback@example.test']);
     }
 
     public function test_application_with_document_fails_closed_if_scanner_is_unavailable(): void

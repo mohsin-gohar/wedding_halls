@@ -345,6 +345,7 @@
                                         <th class="py-3 pr-4 font-bold">Event Date</th>
                                         <th class="py-3 pr-4 font-bold">Amount</th>
                                         <th class="py-3 pr-4 font-bold">Status</th>
+                                        <th class="py-3 pr-4 font-bold">Cash</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-[#E7E5E4] dark:divide-white/10">
@@ -360,11 +361,49 @@
                                             <td class="py-3 pr-4">
                                                 <span class="px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider {{ in_array($sb->status, ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED']) ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : ($sb->status === 'CANCELLED' || $sb->status === 'DECLINED' ? 'bg-red-500/15 text-red-600 dark:text-red-400' : 'bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B]') }}">{{ str_replace('_', ' ', $sb->status) }}</span>
                                             </td>
+                                            <td class="py-3 pr-4">
+                                                @if((float) $sb->pending_cash_amount > 0)
+                                                    <p>PKR {{ number_format((float) $sb->pending_cash_amount, 2) }} awaiting verification</p>
+                                                @endif
+                                                @if($sb->status === 'CONFIRMED' && $sb->balanceDue() > 0)
+                                                    <button type="button" wire:click="openCashReport(@js($sb->id))" class="btn-outline-gold !h-9 !px-3 mt-1">
+                                                        Report cash paid
+                                                    </button>
+                                                @endif
+                                            </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
+
+                        @if($reportedBooking = $serviceBookings->firstWhere('id', $cashReportBookingId))
+                            <form wire:submit="submitCashReport" class="space-y-3 border border-[#C6A15B]/40 rounded-xl p-4">
+                                <h3 class="font-semibold">Report cash already paid · {{ $reportedBooking->booking_reference }}</h3>
+                                <p class="text-xs">Use this only after handing cash to your vendor. This does not transfer money or confirm payment.</p>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div>
+                                        <label for="cashReportAmount" class="block text-xs">Cash amount (PKR)</label>
+                                        <input id="cashReportAmount" type="number" wire:model="cashReportAmount" min="0.01" step="0.01" required class="input-luxury w-full">
+                                        @error('cashReportAmount') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                                    </div>
+                                    <div>
+                                        <label for="cashReportReference" class="block text-xs">Vendor receipt reference</label>
+                                        <input id="cashReportReference" type="text" wire:model="cashReportReference" maxlength="60" required class="input-luxury w-full">
+                                        @error('cashReportReference') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                                    </div>
+                                </div>
+                                <label class="flex items-center gap-2 text-xs">
+                                    <input type="checkbox" wire:model="cashReportAttested" required>
+                                    I have already handed this cash to the vendor.
+                                </label>
+                                @error('cashReportAttested') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="submit" wire:loading.attr="disabled" class="btn-gold !h-9 !px-3">Submit cash report</button>
+                                    <button type="button" wire:click="closeCashReport" class="btn-outline-gold !h-9 !px-3">Close</button>
+                                </div>
+                            </form>
+                        @endif
                     @endif
                 </div>
             </div>

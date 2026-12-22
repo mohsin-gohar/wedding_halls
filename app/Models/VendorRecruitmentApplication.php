@@ -10,6 +10,8 @@ class VendorRecruitmentApplication extends Model
 {
     use HasUuids;
 
+    public const DOCUMENT_SCAN_CLEAN = 'CLAMAV_VERIFIED_CLEAN';
+
     public const STATUSES = ['PENDING', 'REVIEWING', 'ONBOARDING', 'APPROVED', 'REJECTED', 'COMPLETED'];
 
     public const ONBOARDING_ITEMS = [
@@ -48,6 +50,11 @@ class VendorRecruitmentApplication extends Model
         $known = array_intersect_key($checklist, self::ONBOARDING_ITEMS);
 
         return (int) round(count(array_filter($known)) / count(self::ONBOARDING_ITEMS) * 100);
+    }
+
+    public static function documentHasVerifiedScan(mixed $document): bool
+    {
+        return is_array($document) && ($document['scan_status'] ?? null) === self::DOCUMENT_SCAN_CLEAN;
     }
 
     public function vendorCategory(): BelongsTo

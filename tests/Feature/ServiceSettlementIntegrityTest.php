@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Exceptions\ServiceBookingException;
+use App\Livewire\VendorBookingsBoard;
 use App\Models\ServiceBooking;
 use App\Models\ServicePayment;
 use App\Models\Tenant;
@@ -13,6 +14,7 @@ use App\Models\WalletTransaction;
 use App\Services\PlatformRevenueService;
 use App\Services\ServiceBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class ServiceSettlementIntegrityTest extends TestCase
@@ -77,7 +79,8 @@ class ServiceSettlementIntegrityTest extends TestCase
         $this->assertSame('900.00', (string) $wallet->fresh()->balance);
         $this->assertSame(0.0, (float) $booking->fresh()->commission_reversed_amount);
 
-        app(ServiceBookingService::class)->cancelServiceBooking((string) $booking->id, 'Event cancelled', (string) $tenant->id);
+        $this->actingAs(User::query()->findOrFail($wallet->user_id));
+        app(ServiceBookingService::class)->cancelServiceBooking((string) $booking->id, 'Event cancelled', (string) $tenant->id, '1000.00');
 
         $fresh = $booking->fresh();
         $this->assertSame('CANCELLED', $fresh->status);
@@ -160,7 +163,16 @@ class ServiceSettlementIntegrityTest extends TestCase
         // The customer's cash refund is an obligation independent of the
         // vendor wallet balance. A never-settled partial payment must still be
         // refundable; only the (zero) wallet reversal is skipped.
-        $cancelled = app(ServiceBookingService::class)->cancelServiceBooking($booking->id, null, $tenant->id);
+        $owner = User::query()->findOrFail($wallet->user_id);
+        $this->actingAs($owner);
+        $cancelled = app(ServiceBookingService::class)->cancelServiceBooking($booking->id, null, $tenant->id, '500.00');
+        $this->assertDatabaseHas('service_payments', [
+            'service_booking_id' => $booking->id,
+            'kind' => 'REFUND',
+            'status' => 'REFUNDED',
+            'verified_by' => $owner->id,
+        ]);
+        $this->assertNotNull(ServicePayment::query()->where('kind', 'REFUND')->sole()->verified_at);
 
         $this->assertSame('CANCELLED', $cancelled->status);
         $this->assertSame('0.00', (string) $cancelled->paid_amount);
@@ -173,6 +185,89 @@ class ServiceSettlementIntegrityTest extends TestCase
             'action' => 'SERVICE_BOOKING_CANCELLED',
             'entity_id' => (string) $booking->id,
         ]);
+    }
+
+    public function test_paid_cancellation_requires_explicit_cash_return_at_the_current_locked_amount(): void
+    {
+        [$tenant, $customer] = $this->makeFixtures(10.0);
+        $wallet = $this->makeWallet($tenant, 0);
+        $owner = User::query()->findOrFail($wallet->user_id);
+        $booking = $this->makeBooking($tenant, $customer, 1000, 100, 900);
+        $booking->update(['paid_amount' => 500, 'payment_status' => 'PARTIAL']);
+
+        $component = Livewire::actingAs($owner)->test(VendorBookingsBoard::class)
+            ->assertSeeHtml("cancelBookingAfterCashReturn('{$booking->id}', '500.00')")
+            ->assertSee('This records the return and cancels the booking; it does not send money.');
+
+        $component->call('cancelBooking', $booking->id, 'No physical handover')
+            ->assertSet('errorMessage', 'This booking has a recorded cash payment. Authorized staff must confirm the physical cash return before cancelling.');
+
+        $component->call('cancelBookingAfterCashReturn', $booking->id, '499.99')
+            ->assertSet('errorMessage', 'The paid amount changed. Refresh the booking before recording a cash return.');
+
+        $this->assertSame('CONFIRMED', $booking->fresh()->status);
+        $this->assertSame('500.00', (string) $booking->fresh()->paid_amount);
+        $this->assertDatabaseMissing('service_payments', ['service_booking_id' => $booking->id, 'kind' => 'REFUND']);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'SERVICE_BOOKING_CANCELLED', 'entity_id' => $booking->id]);
+
+        $component->call('cancelBookingAfterCashReturn', $booking->id, '500.00')
+            ->assertSet('feedbackMessage', 'Booking cancelled and physical cash return recorded.');
+
+        $component->call('cancelBookingAfterCashReturn', $booking->id, '500.00')
+            ->assertSet('errorMessage', 'This booking can no longer be cancelled.')
+            ->assertSet('feedbackMessage', null);
+
+        $this->assertSame('CANCELLED', $booking->fresh()->status);
+        $this->assertDatabaseCount('service_payments', 1);
+        $this->assertDatabaseHas('service_payments', ['service_booking_id' => $booking->id, 'verified_by' => $owner->id]);
+    }
+
+    public function test_unpaid_booking_cancel_action_has_a_quoted_id_and_does_not_record_a_refund(): void
+    {
+        [$tenant, $customer] = $this->makeFixtures(10.0);
+        $wallet = $this->makeWallet($tenant, 0);
+        $booking = $this->makeBooking($tenant, $customer, 1000, 100, 900);
+
+        Livewire::actingAs(User::query()->findOrFail($wallet->user_id))->test(VendorBookingsBoard::class)
+            ->assertSeeHtml("cancelBooking('{$booking->id}', 'Vendor-initiated cancellation.')")
+            ->call('cancelBooking', $booking->id, 'Event cancelled')
+            ->assertSet('feedbackMessage', 'Booking cancelled.');
+
+        $this->assertSame('CANCELLED', $booking->fresh()->status);
+        $this->assertDatabaseCount('service_payments', 0);
+    }
+
+    public function test_direct_paid_cancellation_rejects_foreign_and_unprivileged_staff(): void
+    {
+        [$tenant, $customer] = $this->makeFixtures(10.0);
+        [$otherTenant] = $this->makeFixtures(10.0);
+        $wallet = $this->makeWallet($otherTenant, 0);
+        $booking = $this->makeBooking($tenant, $customer, 1000, 100, 900);
+        $booking->update(['paid_amount' => 500, 'payment_status' => 'PARTIAL']);
+
+        $this->actingAs(User::query()->findOrFail($wallet->user_id));
+
+        try {
+            app(ServiceBookingService::class)->cancelServiceBooking($booking->id, null, $tenant->id, '500.00');
+            $this->fail('A foreign tenant must never record cash return.');
+        } catch (ServiceBookingException $e) {
+            $this->assertStringContainsString('Only authorized staff in this vendor organization', $e->getMessage());
+        }
+
+        $manager = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'ROLE_VENDOR_MANAGER',
+            'status' => 'ACTIVE',
+        ]);
+
+        Livewire::actingAs($manager)->test(VendorBookingsBoard::class)
+            ->assertSee('Paid booking: authorized staff must confirm cash was returned before cancelling.')
+            ->assertDontSee('Record cash returned & cancel')
+            ->call('cancelBookingAfterCashReturn', $booking->id, '500.00')
+            ->assertForbidden();
+
+        $this->assertSame('CONFIRMED', $booking->fresh()->status);
+        $this->assertDatabaseCount('service_payments', 0);
     }
 
     public function test_failed_commission_debit_rolls_back_wallet_credit_and_booking_payment(): void
