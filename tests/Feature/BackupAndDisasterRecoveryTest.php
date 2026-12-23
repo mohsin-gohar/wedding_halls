@@ -203,6 +203,7 @@ class BackupAndDisasterRecoveryTest extends TestCase
 
         $manifest = json_decode(File::get($manifestPath), true);
         $manifest['tables']['platform_settings'] = (int) $manifest['tables']['platform_settings'] + 5;
+        $manifest['total_rows'] += 5;
         File::put($manifestPath, json_encode($manifest));
 
         $tamperedExit = Artisan::call('backup:restore-test', [

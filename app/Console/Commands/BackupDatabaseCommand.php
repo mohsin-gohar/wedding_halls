@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
+use App\Support\DatabaseBackupSet;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -103,9 +104,9 @@ class BackupDatabaseCommand extends Command
             $finalFile = $rawDumpFile;
 
             // Handle Authenticated Encryption (Encrypt-then-MAC AES-256-CBC + HMAC-SHA256)
-            $shouldEncrypt = $this->option('encrypt') || env('BACKUP_ENCRYPTION_ENABLED', false);
+            $shouldEncrypt = $this->option('encrypt') || config('backup.encryption_enabled', false);
             if ($shouldEncrypt) {
-                $encKey = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
+                $encKey = DatabaseBackupSet::encryptionKey($this->option('key'));
                 $encryptedFile = $rawDumpFile.'.enc';
                 $contents = File::get($rawDumpFile);
                 $iv = random_bytes(16);
@@ -480,68 +481,69 @@ class BackupDatabaseCommand extends Command
     protected function pruneOldBackups(string $dir, int $days): void
     {
         $cutoff = time() - ($days * 86400);
-        $files = File::files($dir);
         $prunedCount = 0;
 
-        foreach ($files as $file) {
+        foreach (File::files($dir) as $file) {
             $path = $file->getPathname();
-            $filename = $file->getFilename();
-
-            if (in_array($filename, ['.htaccess', 'index.html'], true)) {
+            if (! DatabaseBackupSet::isManagedPayload($path) || $file->getMTime() >= $cutoff) {
                 continue;
             }
+            // Retention is based on the payload timestamp. Keep new payloads
+            // and both companions together, regardless of companion age.
+            if (! File::delete($path)) {
+                $this->warn('Could not prune backup: '.basename($path));
 
-            if ($file->getMTime() < $cutoff) {
-                File::delete($path);
-                $prunedCount++;
+                continue;
             }
+            foreach ([$path.'.sha256', $path.'.rows.json'] as $sidecar) {
+                if (! is_link($sidecar) && File::isFile($sidecar) && ! File::delete($sidecar)) {
+                    $this->warn('Could not prune backup companion: '.basename($sidecar));
+                }
+            }
+            $prunedCount++;
         }
 
         if ($prunedCount > 0) {
-            $this->line("<info>ℹ️</info> Pruned {$prunedCount} old backup files older than {$days} days.");
+            $this->line("<info>ℹ️</info> Pruned {$prunedCount} old backup sets older than {$days} days.");
         }
     }
 
     protected function verifyBackups(string $dir): int
     {
-        $this->info("Verifying existing backups in: {$dir}");
-        $files = File::files($dir);
+        $this->info("Verifying existing backup sets in: {$dir}");
         $verified = 0;
         $failed = 0;
 
-        foreach ($files as $file) {
+        foreach (File::files($dir) as $file) {
             $path = $file->getPathname();
-            if (str_ends_with($path, '.sha256')
-                || str_ends_with($path, '.rows.json')   // row-count manifest sidecar
-                || in_array($file->getFilename(), ['.htaccess', 'index.html'], true)) {
+            if (! DatabaseBackupSet::isManagedPayload($path)) {
                 continue;
             }
-
-            $checksumFile = $path.'.sha256';
-            if (! File::exists($checksumFile)) {
-                $this->warn('Missing checksum for: '.basename($path));
+            if (! DatabaseBackupSet::checksumMatches($path) || File::size($path) === 0) {
+                $this->error('CORRUPT '.basename($path).' [Missing or invalid checksum/payload]');
                 $failed++;
 
                 continue;
             }
-
-            $expectedChecksum = trim(explode(' ', File::get($checksumFile))[0] ?? '');
-            $actualChecksum = hash_file('sha256', $path);
-
-            if (hash_equals($expectedChecksum, $actualChecksum)) {
-                $this->line('<info>PASS</info> '.basename($path).' [SHA256 OK]');
-                $verified++;
-            } else {
-                $this->error('CORRUPT '.basename($path).' [SHA256 MISMATCH]');
+            if (DatabaseBackupSet::rowCounts($path) === null) {
+                $this->error('INCOMPLETE '.basename($path).' [Missing or invalid row-count manifest]');
                 $failed++;
+
+                continue;
             }
+            $this->line('<info>PASS</info> '.basename($path).' [Checksum and manifest valid; restore not performed]');
+            $verified++;
+        }
+
+        if ($verified === 0) {
+            $this->error('No complete backup sets verified.');
         }
 
         $this->table(['Metric', 'Count'], [
-            ['Verified Backups', $verified],
-            ['Failed / Corrupt', $failed],
+            ['Verified Backup Sets', $verified],
+            ['Failed / Corrupt / Incomplete', $failed],
         ]);
 
-        return $failed === 0 ? self::SUCCESS : self::FAILURE;
+        return $verified > 0 && $failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

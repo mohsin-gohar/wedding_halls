@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
+use App\Support\DatabaseBackupSet;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +46,7 @@ class RestoreTestDatabaseCommand extends Command
 
             foreach ($files as $file) {
                 $p = $file->getPathname();
-                if (! $this->isBackupPayload($p)) {
+                if (! DatabaseBackupSet::isManagedPayload($p)) {
                     continue;
                 }
                 if ($file->getMTime() > $latestMtime) {
@@ -57,7 +58,7 @@ class RestoreTestDatabaseCommand extends Command
             $backupFile = $latestFile;
         }
 
-        if (! $backupFile || ! File::isFile($backupFile) || ! $this->isBackupPayload($backupFile)) {
+        if (! $backupFile || ! DatabaseBackupSet::isPayload($backupFile)) {
             $this->error('No backup file available for disaster recovery drill.');
 
             return self::FAILURE;
@@ -68,11 +69,8 @@ class RestoreTestDatabaseCommand extends Command
 
         // Step 1: Checksum Verification
         $checksumFile = $backupFile.'.sha256';
-        if (File::exists($checksumFile)) {
-            $expectedChecksum = trim(explode(' ', File::get($checksumFile))[0] ?? '');
-            $actualChecksum = hash_file('sha256', $backupFile);
-
-            if (! hash_equals($expectedChecksum, $actualChecksum)) {
+        if (File::isFile($checksumFile)) {
+            if (! DatabaseBackupSet::checksumMatches($backupFile)) {
                 $this->error("DR DRILL FAILED: Checksum mismatch for {$backupFile}");
 
                 return self::FAILURE;
@@ -87,7 +85,13 @@ class RestoreTestDatabaseCommand extends Command
         // Step 2: Decryption & Authenticated MAC Verification (if encrypted)
         $payload = File::get($backupFile);
         if (str_ends_with($backupFile, '.enc')) {
-            $encKey = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
+            try {
+                $encKey = DatabaseBackupSet::encryptionKey($this->option('key'));
+            } catch (\RuntimeException $exception) {
+                $this->error('DR DRILL FAILED: '.$exception->getMessage());
+
+                return self::FAILURE;
+            }
             $rawPayload = $payload;
 
             if (str_starts_with($rawPayload, 'ENC:v2:')) {
@@ -167,19 +171,11 @@ class RestoreTestDatabaseCommand extends Command
 
         // A restore must be compared to the backup, not the mutable live database.
         $manifestFile = $backupFile.'.rows.json';
-        $manifest = File::isFile($manifestFile) ? json_decode(File::get($manifestFile), true) : null;
-        $expectedRows = $manifest['tables'] ?? null;
-        if (($manifest['format'] ?? null) !== 'riwaj-grand-row-counts-v1' || ! is_array($expectedRows) || $expectedRows === []) {
+        $expectedRows = DatabaseBackupSet::rowCounts($backupFile);
+        if ($expectedRows === null) {
             $this->error('DR DRILL FAILED: A valid backup row-count manifest is required.');
 
             return self::FAILURE;
-        }
-        foreach ($expectedRows as $table => $count) {
-            if (! preg_match('/^[A-Za-z0-9_]+$/', (string) $table) || ! is_int($count) || $count < 0) {
-                $this->error('DR DRILL FAILED: Invalid row-count manifest.');
-
-                return self::FAILURE;
-            }
         }
         $baseline = 'backup snapshot manifest '.basename($manifestFile);
 
@@ -318,11 +314,5 @@ class RestoreTestDatabaseCommand extends Command
         $this->info("<info>✅ Disaster Recovery Drill Completed Successfully!</info> {$summary}");
 
         return self::SUCCESS;
-    }
-
-    private function isBackupPayload(string $path): bool
-    {
-        return ! str_starts_with(basename($path), 'dr_temp_')
-            && (str_ends_with($path, '.sql') || str_ends_with($path, '.sql.enc'));
     }
 }

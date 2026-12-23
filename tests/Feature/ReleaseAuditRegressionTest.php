@@ -51,7 +51,7 @@ class ReleaseAuditRegressionTest extends TestCase
         try {
             File::makeDirectory($root.'/app/backups', 0700, true);
             $this->app->useStoragePath($root);
-            $file = storage_path('app/backups/synthetic.sql');
+            $file = storage_path('app/backups/backup_fixture_2026-12-23_00-00-00.sql');
             File::put($file, '-- synthetic payload');
             File::put($file.'.sha256', hash_file('sha256', $file));
             File::put($file.'.rows.json', '{}');
@@ -60,8 +60,8 @@ class ReleaseAuditRegressionTest extends TestCase
 
             $this->assertSame(1, Artisan::call('backup:restore-test'));
             $output = Artisan::output();
-            $this->assertStringContainsString('synthetic.sql', $output);
-            $this->assertStringNotContainsString('synthetic.sql.rows.json', $output);
+            $this->assertStringContainsString('backup_fixture_2026-12-23_00-00-00.sql', $output);
+            $this->assertStringNotContainsString('backup_fixture_2026-12-23_00-00-00.sql.rows.json', $output);
             $this->assertStringNotContainsString('dr_temp_old.sql', $output);
             $this->assertStringContainsString('requires a MySQL connection', $output);
         } finally {
@@ -85,13 +85,13 @@ class ReleaseAuditRegressionTest extends TestCase
             $iv = random_bytes(16);
             $cipher = openssl_encrypt('-- fixture', 'AES-256-CBC', hash_hkdf('sha256', $key, 32, 'riwaj_backup_cipher'), OPENSSL_RAW_DATA, $iv);
             $mac = hash_hmac('sha256', $iv.$cipher, hash_hkdf('sha256', $key, 32, 'riwaj_backup_mac'), true);
-            $file = storage_path('app/backups/synthetic.sql.enc');
+            $file = storage_path('app/backups/backup_fixture_2026-12-23_00-00-00.sql.enc');
             File::put($file, 'ENC:v2:'.$iv.$mac.$cipher);
             File::put($file.'.sha256', hash_file('sha256', $file));
 
             $this->assertSame(1, Artisan::call('backup:restore-test', ['--file' => $file, '--key' => $key]));
             $this->assertStringContainsString('requires a MySQL connection', Artisan::output());
-            $this->assertFalse(File::exists(storage_path('app/backups/dr_temp_synthetic.sql')));
+            $this->assertFalse(File::exists(storage_path('app/backups/dr_temp_backup_fixture_2026-12-23_00-00-00.sql')));
             $this->assertCount(2, File::files(storage_path('app/backups')));
         } finally {
             $this->app->useStoragePath($original);
@@ -104,7 +104,7 @@ class ReleaseAuditRegressionTest extends TestCase
         $dir = storage_path('framework/testing/restore-checksum-'.bin2hex(random_bytes(6)));
         try {
             File::makeDirectory($dir, 0700, true);
-            $file = $dir.'/synthetic.sql';
+            $file = $dir.'/backup_fixture_2026-12-23_00-00-00.sql';
             File::put($file, '-- fixture');
             $this->assertSame(1, Artisan::call('backup:restore-test', ['--file' => $file]));
             $this->assertStringContainsString('No checksum file found', Artisan::output());

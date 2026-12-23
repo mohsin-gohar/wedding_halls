@@ -273,3 +273,22 @@ test, and authenticated staging smoke-test results.
 Repository CI proves the code/build/test contract. It cannot manufacture
 provider accounts, domain ownership, secret values, external delivery, or a
 successful recovery exercise.
+
+### Artisan backup-set verification and encrypted recovery
+
+For Artisan backups, set `BACKUP_ENCRYPTION_ENABLED=true` and provision a
+dedicated `BACKUP_ENCRYPTION_KEY` through the host's private environment. Rebuild
+Laravel's configuration cache after setting it. Keep historical keys in secure
+storage; changing a key does not re-encrypt existing backups. An older backup
+created while config was cached may have used the previous application key.
+Restore such a backup on an isolated test host using the correct historical key;
+do not change or expose production keys merely to run a drill. The restore
+command accepts an explicit recovery key when necessary (avoid shell history or
+process-list exposure by configuring it privately on the isolated host instead).
+
+`php artisan backup:database --verify-only` requires at least one recognized
+backup payload with a matching checksum and structurally valid row-count manifest.
+It does not authenticate encrypted content or prove restoration. Run a separate
+MySQL restore drill against a fresh disposable schema for actual recovery
+verification. Retention matches generated backup names, removes a payload and
+its companions together based on payload age, and leaves unrelated files alone.
