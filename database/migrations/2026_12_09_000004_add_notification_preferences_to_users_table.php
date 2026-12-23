@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -25,6 +26,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Existing releases recorded the identical migration under 000001.
+        // Rolling back this renamed, no-op migration must not remove columns
+        // owned by the earlier migration or destroy existing preferences.
+        if (Schema::hasTable('migrations') && DB::table('migrations')
+            ->where('migration', '2026_12_09_000001_add_notification_preferences_to_users_table')->exists()) {
+            return;
+        }
+
         if (! Schema::hasTable('users')) {
             return;
         }

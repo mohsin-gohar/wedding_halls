@@ -32,6 +32,10 @@ class TenantAccess
 
     public static function lockMessage(): string
     {
+        if (! config('platform.billing_enabled', false)) {
+            return 'This venue account is locked. Contact the platform administrator to request a complimentary extension if eligible; paid renewal is disabled.';
+        }
+
         return 'This venue account is locked. Contact the platform administrator.';
     }
 }

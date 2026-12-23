@@ -593,6 +593,26 @@ class AdminDashboard extends Component
         $this->showEditVendorModal = true;
     }
 
+    public function extendComplimentaryAccess(): void
+    {
+        $this->ensureSuperAdmin();
+        if (! $this->editingVendorId) {
+            return;
+        }
+
+        $extended = app(SubscriptionService::class)
+            ->grantComplimentaryExtension((string) $this->editingVendorId, Auth::user());
+
+        if (! $extended) {
+            $this->errorMessage = 'Complimentary extension is available only for approved, active vendors with an ended access window; cancelled or suspended accounts remain locked.';
+
+            return;
+        }
+
+        $this->feedbackMessage = 'Complimentary access extended without a payment or plan change.';
+        $this->closeEditVendorModal();
+    }
+
     public function closeEditVendorModal()
     {
         $this->showEditVendorModal = false;

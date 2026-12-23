@@ -82,13 +82,14 @@ class BackupAndDisasterRecoveryTest extends TestCase
             '--force-dr-test-db' => true,
         ]);
 
-        $this->assertContains($exitCode, [0, 1]);
-
         if (config('database.default') !== 'mysql') {
             // Without a MySQL connection the drill must not pretend to have
             // restored anything - it has to say so and fail.
             $this->assertSame(1, $exitCode, 'The DR drill must fail when no restore was performed.');
             $this->assertStringContainsString('requires a MySQL connection', Artisan::output());
+        } else {
+            $this->assertSame(0, $exitCode, Artisan::output());
+            $this->assertStringContainsString('RESTORE VERIFIED', Artisan::output());
         }
     }
 
@@ -188,19 +189,11 @@ class BackupAndDisasterRecoveryTest extends TestCase
         }
 
         $cleanExit = Artisan::call('backup:restore-test', [
-            '--target-db' => 'riwaj_grand_dr_test',
+            '--target-db' => 'riwaj_grand_dr_snapshot_test',
             '--file' => $backupFile,
             '--force-dr-test-db' => true,
         ]);
-
-        if ($cleanExit !== 0) {
-            // Isolated schema not provisioned (usually a missing CREATE
-            // privilege). That must surface as a failure, never as a pass.
-            $this->assertSame(1, $cleanExit, 'An unprovisioned DR target must not report success.');
-            $this->assertStringContainsString('DR DRILL FAILED', Artisan::output());
-
-            return;
-        }
+        $this->assertSame(0, $cleanExit, Artisan::output());
 
         $this->assertStringContainsString('RESTORE VERIFIED', Artisan::output());
 
@@ -213,7 +206,7 @@ class BackupAndDisasterRecoveryTest extends TestCase
         File::put($manifestPath, json_encode($manifest));
 
         $tamperedExit = Artisan::call('backup:restore-test', [
-            '--target-db' => 'riwaj_grand_dr_test',
+            '--target-db' => 'riwaj_grand_dr_mismatch_test',
             '--file' => $backupFile,
             '--force-dr-test-db' => true,
         ]);

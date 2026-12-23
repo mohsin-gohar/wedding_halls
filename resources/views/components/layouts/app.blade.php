@@ -109,7 +109,7 @@
         </div>
     @elseif(auth()->user()->tenant && auth()->user()->tenant->subscription_status === 'GRACE_PERIOD')
         <div class="bg-[#24211E] border-b border-[#A98746]/50 text-[#F8F5EF] px-4 py-2.5 text-xs text-center font-medium">
-            <strong>Grace Period Active:</strong> Your subscription has ended. You have a 3-day grace period to submit renewal before operations lock.
+            <strong>Grace Period Active:</strong> Your access window has ended. You have a 3-day grace period. @if(config('platform.billing_enabled')) Submit renewal before operations lock. @else Contact the platform administrator to request a complimentary extension; paid renewal is disabled. @endif
         </div>
     @elseif(auth()->user()->tenant && auth()->user()->tenant->verification_status === 'PENDING')
         <div class="bg-[#C6A15B]/20 border-b border-[#C6A15B]/60 text-[#8F7239] px-4 py-2.5 text-xs text-center font-medium">

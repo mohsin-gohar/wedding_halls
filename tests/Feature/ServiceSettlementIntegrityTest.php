@@ -50,12 +50,12 @@ class ServiceSettlementIntegrityTest extends TestCase
         $this->assertSame('900.00', (string) $commission->balance_after);
         $this->assertSame((string) $booking->id, (string) $commission->service_booking_id);
 
-        // The last ledger balance must equal the stored wallet balance.
-        $latest = WalletTransaction::query()
+        // Both entries can share a second. Reconcile against the terminal
+        // commission debit, rather than treating the timestamp as a sequence.
+        $this->assertSame(2, WalletTransaction::query()
             ->where('vendor_wallet_id', $wallet->id)
-            ->latest('created_at')
-            ->firstOrFail();
-        $this->assertSame((string) $wallet->fresh()->balance, (string) $latest->balance_after);
+            ->count());
+        $this->assertSame((string) $wallet->fresh()->balance, (string) $commission->balance_after);
 
         $this->assertDatabaseHas('vendor_payouts', [
             'tenant_id' => $tenant->id,

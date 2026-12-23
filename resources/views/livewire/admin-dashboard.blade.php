@@ -2406,6 +2406,11 @@
                         <label class="block text-[11px] font-mono uppercase tracking-wider text-[#C6A15B] mb-1 font-semibold">Subscription Expiry Date</label>
                         <input type="date" wire:model="editVendorExpiresAt" class="w-full bg-[#171513] border border-white/20 text-white text-xs px-3.5 py-2.5 outline-none focus:border-[#C6A15B]">
                     </div>
+                    @else
+                    <div class="border border-white/10 p-3 text-xs text-stone-300">
+                        <p>For approved vendors whose complimentary window has ended. No payment or plan change is required.</p>
+                        <button type="button" wire:click="extendComplimentaryAccess" wire:loading.attr="disabled" class="mt-2 px-3 py-2 border border-[#C6A15B] text-[#C6A15B]">Grant complimentary extension</button>
+                    </div>
                     @endif
                 </div>
 

@@ -350,6 +350,44 @@ class SubscriptionService
         );
     }
 
+    /**
+     * During free launch an approved vendor can request another complimentary
+     * window from a Super Admin, without money, plan changes or unsuspension.
+     */
+    public function grantComplimentaryExtension(string $tenantId, User $actor): bool
+    {
+        if (! $actor->isSuperAdmin() || $this->billingEnabled()) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($tenantId): bool {
+            $tenant = Tenant::query()->whereKey($tenantId)->lockForUpdate()->firstOrFail();
+            $expiry = $tenant->subscription_expires_at ?? $tenant->trial_ends_at;
+            if (! $tenant->isVerified()
+                || ! in_array($tenant->subscription_status, ['ACTIVE', 'TRIAL', 'GRACE_PERIOD', 'EXPIRED'], true)
+                || $tenant->cancel_at_period_end || $tenant->cancellation_requested_at
+                || ! $expiry || $expiry->isFuture()) {
+                return false;
+            }
+
+            $days = max(1, (int) config('platform.free_access_days', 30));
+            $until = Carbon::now()->addDays($days);
+            $tenant->update([
+                'subscription_status' => 'ACTIVE',
+                'subscription_expires_at' => $until,
+            ]);
+            AuditLog::log(
+                'COMPLIMENTARY_ACCESS_EXTENDED',
+                "Super Admin granted a {$days}-day no-charge extension until {$until->toDateTimeString()}.",
+                $tenant->id,
+                'Tenant',
+                (string) $tenant->id
+            );
+
+            return true;
+        });
+    }
+
     public function isLocked(Tenant $tenant): bool
     {
         $status = strtoupper((string) $tenant->subscription_status);

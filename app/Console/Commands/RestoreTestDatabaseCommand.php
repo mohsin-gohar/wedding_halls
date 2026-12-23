@@ -39,13 +39,13 @@ class RestoreTestDatabaseCommand extends Command
 
         if (! $backupFile) {
             $backupDir = storage_path('app/backups');
-            $files = File::files($backupDir);
+            $files = File::isDirectory($backupDir) ? File::files($backupDir) : [];
             $latestFile = null;
             $latestMtime = 0;
 
             foreach ($files as $file) {
                 $p = $file->getPathname();
-                if (str_ends_with($p, '.sha256') || in_array($file->getFilename(), ['.htaccess', 'index.html'], true)) {
+                if (! $this->isBackupPayload($p)) {
                     continue;
                 }
                 if ($file->getMTime() > $latestMtime) {
@@ -57,7 +57,7 @@ class RestoreTestDatabaseCommand extends Command
             $backupFile = $latestFile;
         }
 
-        if (! $backupFile || ! File::exists($backupFile)) {
+        if (! $backupFile || ! File::isFile($backupFile) || ! $this->isBackupPayload($backupFile)) {
             $this->error('No backup file available for disaster recovery drill.');
 
             return self::FAILURE;
@@ -79,15 +79,16 @@ class RestoreTestDatabaseCommand extends Command
             }
             $this->line('<info>✅ Step 1/5</info>: Checksum integrity verified (SHA256 OK)');
         } else {
-            $this->warn('<info>⚠️ Step 1/5</info>: No checksum file found. Skipping checksum verification.');
+            $this->error('DR DRILL FAILED: No checksum file found for the backup.');
+
+            return self::FAILURE;
         }
 
         // Step 2: Decryption & Authenticated MAC Verification (if encrypted)
-        $workFile = $backupFile;
+        $payload = File::get($backupFile);
         if (str_ends_with($backupFile, '.enc')) {
             $encKey = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
-            $decryptedFile = storage_path('app/backups/dr_temp_'.basename($backupFile, '.enc'));
-            $rawPayload = File::get($backupFile);
+            $rawPayload = $payload;
 
             if (str_starts_with($rawPayload, 'ENC:v2:')) {
                 // Authenticated Payload: MAGIC (7) + IV (16) + MAC (32) + CIPHERTEXT
@@ -120,15 +121,14 @@ class RestoreTestDatabaseCommand extends Command
 
                 return self::FAILURE;
             }
-            File::put($decryptedFile, $decrypted);
-            $workFile = $decryptedFile;
+            // Keep plaintext in memory; never create a decrypted SQL file.
+            $payload = $decrypted;
             $this->line('<info>✅ Step 2/5</info>: Backup payload authenticated & decrypted successfully');
         } else {
             $this->line('<info>✅ Step 2/5</info>: Backup payload unencrypted');
         }
 
         // Step 3: Parse and validate SQL payload structure
-        $payload = File::get($workFile);
         $payloadLength = strlen($payload);
 
         if ($payloadLength === 0) {
@@ -165,6 +165,24 @@ class RestoreTestDatabaseCommand extends Command
             return self::FAILURE;
         }
 
+        // A restore must be compared to the backup, not the mutable live database.
+        $manifestFile = $backupFile.'.rows.json';
+        $manifest = File::isFile($manifestFile) ? json_decode(File::get($manifestFile), true) : null;
+        $expectedRows = $manifest['tables'] ?? null;
+        if (($manifest['format'] ?? null) !== 'riwaj-grand-row-counts-v1' || ! is_array($expectedRows) || $expectedRows === []) {
+            $this->error('DR DRILL FAILED: A valid backup row-count manifest is required.');
+
+            return self::FAILURE;
+        }
+        foreach ($expectedRows as $table => $count) {
+            if (! preg_match('/^[A-Za-z0-9_]+$/', (string) $table) || ! is_int($count) || $count < 0) {
+                $this->error('DR DRILL FAILED: Invalid row-count manifest.');
+
+                return self::FAILURE;
+            }
+        }
+        $baseline = 'backup snapshot manifest '.basename($manifestFile);
+
         $config = (array) Config::get('database.connections.mysql', []);
         $host = (string) ($config['host'] ?? '127.0.0.1');
         $port = (int) ($config['port'] ?? 3306);
@@ -198,6 +216,13 @@ class RestoreTestDatabaseCommand extends Command
                 [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::MYSQL_ATTR_MULTI_STATEMENTS => true]
             );
 
+            $existingTables = $targetPdo->query('SHOW FULL TABLES')->fetchAll(PDO::FETCH_NUM);
+            if ($existingTables !== []) {
+                $this->error('DR DRILL FAILED: Target database is not empty; use a new disposable schema.');
+
+                return self::FAILURE;
+            }
+
             $targetPdo->exec($payload);
             $this->line("<info>✅ Step 5/5</info>: Backup payload imported into `{$targetDb}`.");
         } catch (Throwable $e) {
@@ -213,39 +238,6 @@ class RestoreTestDatabaseCommand extends Command
         // restore would be reported as a mismatch. The backup command writes a
         // `.rows.json` manifest beside the payload; that is the baseline.
         try {
-            $manifestFile = $backupFile.'.rows.json';
-            $expectedRows = null;
-            $baseline = 'live source database';
-
-            if (File::exists($manifestFile)) {
-                $manifest = json_decode((string) File::get($manifestFile), true);
-
-                if (is_array($manifest) && isset($manifest['tables']) && is_array($manifest['tables']) && $manifest['tables'] !== []) {
-                    $expectedRows = [];
-
-                    foreach ($manifest['tables'] as $table => $count) {
-                        $expectedRows[(string) $table] = (int) $count;
-                    }
-
-                    $baseline = 'backup snapshot manifest '.basename($manifestFile);
-                }
-            }
-
-            if ($expectedRows === null) {
-                $sourcePdo = DB::connection()->getPdo();
-                $sourceTables = $sourcePdo
-                    ->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY TABLE_NAME")
-                    ->fetchAll(PDO::FETCH_COLUMN);
-
-                $expectedRows = [];
-
-                foreach ($sourceTables as $table) {
-                    $expectedRows[$table] = (int) $sourcePdo->query("SELECT COUNT(*) FROM `{$table}`")->fetchColumn();
-                }
-
-                $this->warn('⚠️ No row-count manifest beside this backup; falling back to the live source database. Rows written after the dump will report as mismatches.');
-            }
-
             $targetTables = $targetPdo
                 ->query('SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = '.$targetPdo->quote($targetDb)." AND TABLE_TYPE = 'BASE TABLE'")
                 ->fetchAll(PDO::FETCH_COLUMN);
@@ -273,11 +265,6 @@ class RestoreTestDatabaseCommand extends Command
             $this->error('DR DRILL FAILED while validating row counts: '.$e->getMessage());
 
             return self::FAILURE;
-        }
-
-        // The decrypted working copy is no longer needed once imported.
-        if (str_ends_with($backupFile, '.enc') && File::exists($workFile)) {
-            File::delete($workFile);
         }
 
         $drillPassed = ($missingTables === [] && $extraTables === [] && $mismatches === []);
@@ -331,5 +318,11 @@ class RestoreTestDatabaseCommand extends Command
         $this->info("<info>✅ Disaster Recovery Drill Completed Successfully!</info> {$summary}");
 
         return self::SUCCESS;
+    }
+
+    private function isBackupPayload(string $path): bool
+    {
+        return ! str_starts_with(basename($path), 'dr_temp_')
+            && (str_ends_with($path, '.sql') || str_ends_with($path, '.sql.enc'));
     }
 }

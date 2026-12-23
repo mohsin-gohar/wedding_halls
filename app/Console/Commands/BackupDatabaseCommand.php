@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use PDO;
 use RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 use Throwable;
 
 class BackupDatabaseCommand extends Command
@@ -22,6 +24,8 @@ class BackupDatabaseCommand extends Command
                             {--verify-only : Only verify integrity of existing backup files}';
 
     protected $description = 'Create an automated database backup with checksum, encryption, and retention enforcement';
+
+    private array $dumpRowCounts = [];
 
     public function handle(): int
     {
@@ -55,7 +59,7 @@ class BackupDatabaseCommand extends Command
         $dbConfig = Config::get("database.connections.{$connection}", []);
         $dbName = (string) ($dbConfig['database'] ?? 'riwaj_grand');
         $safeDbName = preg_replace('/[^A-Za-z0-9._-]+/', '_', $dbName) ?: 'database';
-        $timestamp = date('Y-m-d_H-i-s');
+        $timestamp = date('Y-m-d_H-i-s').'_'.bin2hex(random_bytes(4));
         $rawDumpFile = $destDir."/backup_{$safeDbName}_{$timestamp}.sql";
 
         $this->line("Target Database Engine : <info>{$connection}</info>");
@@ -63,55 +67,38 @@ class BackupDatabaseCommand extends Command
         $this->line("Backup Destination     : <info>{$destDir}</info>");
 
         try {
-            $dumpSuccess = false;
-
-            if ($connection === 'sqlite') {
-                $dbPath = (string) ($dbConfig['database'] ?? database_path('database.sqlite'));
-
-                if ($dbPath !== ':memory:' && File::exists($dbPath)) {
-                    // A file-backed SQLite database is backed up as an exact
-                    // copy of the database file.
-                    File::copy($dbPath, $rawDumpFile);
-                    $dumpSuccess = true;
-                } else {
-                    // In-memory (or not yet created) SQLite: export schema and
-                    // rows as SQL. Writing a header-only placeholder here used
-                    // to be reported as a successful backup.
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
+            $this->dumpRowCounts = [];
+            if (! touch($rawDumpFile) || ! chmod($rawDumpFile, 0600)) {
+                throw new RuntimeException('Could not create a private backup file.');
+            }
+            $pdo = DB::connection($connection)->getPdo();
+            $dumpClient = (new ExecutableFinder)->find('mysqldump');
+            if ($connection === 'sqlite' && $dbName !== ':memory:' && ! $pdo->inTransaction()) {
+                // VACUUM INTO includes committed WAL contents and yields a
+                // consistent file snapshot instead of copying a moving file.
+                $pdo->exec('VACUUM INTO '.$pdo->quote($rawDumpFile));
+                $snapshot = new PDO('sqlite:'.$rawDumpFile);
+                foreach ($this->listBackupTables($snapshot, 'sqlite', $dbName) as $table) {
+                    $this->dumpRowCounts[$table] = (int) $snapshot->query(
+                        'SELECT COUNT(*) FROM '.$this->quoteIdentifier('sqlite', $table)
+                    )->fetchColumn();
                 }
+                $snapshot = null;
+                $dumpSuccess = true;
+            } elseif ($connection === 'sqlite' || $pdo->inTransaction() || ! $dumpClient) {
+                // A native child cannot see an outer test transaction's rows.
+                // The in-process exporter counts precisely the rows it writes.
+                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
             } else {
-                // MySQL / MariaDB dump generator
-                $host = escapeshellarg((string) ($dbConfig['host'] ?? '127.0.0.1'));
-                $port = escapeshellarg((string) ($dbConfig['port'] ?? '3306'));
-                $user = escapeshellarg((string) ($dbConfig['username'] ?? 'root'));
-                $pass = (string) ($dbConfig['password'] ?? '');
-                $db = escapeshellarg($dbName);
-
-                $passArg = $pass !== '' ? '-p'.escapeshellarg($pass) : '';
-                $nullRedirect = PHP_OS_FAMILY === 'Windows' ? '2>NUL' : '2>/dev/null';
-                $cmd = "mysqldump -h {$host} -P {$port} -u {$user} {$passArg} {$db} > ".escapeshellarg($rawDumpFile)." {$nullRedirect}";
-
-                $resultCode = 1;
-                $output = [];
-                @exec($cmd, $output, $resultCode);
-
-                if ($resultCode === 0 && File::exists($rawDumpFile) && File::size($rawDumpFile) > 0) {
-                    $dumpSuccess = true;
-                } else {
-                    // Fallback SQL schema/data exporter if mysqldump CLI binary is not in PATH
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName);
-                }
+                $dumpSuccess = $this->generateNativeDump($dumpClient, $rawDumpFile, $dbConfig, $dbName);
             }
 
-            if (! $dumpSuccess || ! File::exists($rawDumpFile)) {
+            if (! $dumpSuccess || ! File::exists($rawDumpFile) || $this->dumpRowCounts === []) {
                 throw new RuntimeException('Database dump generation failed.');
             }
 
-            // Snapshot per-table row counts at the moment the dump is taken.
-            // The DR drill must compare the restored copy against what was
-            // actually dumped, not against a live database that keeps moving
-            // (audit, cache and session rows change between dump and drill).
-            $snapshotRowCounts = $this->captureRowCounts($connection);
+            // The manifest describes exported rows, never a later live COUNT.
+            $snapshotRowCounts = $this->dumpRowCounts;
 
             $finalFile = $rawDumpFile;
 
@@ -126,12 +113,18 @@ class BackupDatabaseCommand extends Command
                 $macKey = hash_hkdf('sha256', $encKey, 32, 'riwaj_backup_mac');
 
                 $cipherText = openssl_encrypt($contents, 'AES-256-CBC', $cipherKey, OPENSSL_RAW_DATA, $iv);
+                if ($cipherText === false) {
+                    throw new RuntimeException('Backup encryption failed.');
+                }
                 $mac = hash_hmac('sha256', $iv.$cipherText, $macKey, true);
 
                 // Authenticated Payload: MAGIC (7) + IV (16) + MAC (32) + CIPHERTEXT
                 $authPayload = 'ENC:v2:'.$iv.$mac.$cipherText;
 
-                File::put($encryptedFile, $authPayload);
+                if (! touch($encryptedFile) || ! chmod($encryptedFile, 0600)) {
+                    throw new RuntimeException('Could not create a private encrypted backup.');
+                }
+                $this->writeBackupBytes($encryptedFile, $authPayload);
                 File::delete($rawDumpFile);
                 $finalFile = $encryptedFile;
                 $this->line('<info>✅</info> Backup payload encrypted with Authenticated AES-256-CBC + HMAC-SHA256');
@@ -140,7 +133,7 @@ class BackupDatabaseCommand extends Command
             // Generate SHA256 Checksum
             $checksum = hash_file('sha256', $finalFile);
             $checksumFile = $finalFile.'.sha256';
-            File::put($checksumFile, $checksum.'  '.basename($finalFile)."\n");
+            $this->writeBackupBytes($checksumFile, $checksum.'  '.basename($finalFile)."\n");
 
             // Row-count manifest: the restore drill validates against this.
             $this->writeRowCountManifest($finalFile, $connection, $snapshotRowCounts);
@@ -169,6 +162,9 @@ class BackupDatabaseCommand extends Command
 
             return self::SUCCESS;
         } catch (Throwable $e) {
+            foreach ([$rawDumpFile, $rawDumpFile.'.enc', $rawDumpFile.'.sha256', $rawDumpFile.'.enc.sha256', $rawDumpFile.'.rows.json', $rawDumpFile.'.enc.rows.json'] as $partial) {
+                File::delete($partial);
+            }
             $this->error('Database backup failed: '.$e->getMessage());
             Log::error('Riwaj Grand database backup failed: '.$e->getMessage(), ['exception' => $e]);
 
@@ -188,6 +184,75 @@ class BackupDatabaseCommand extends Command
         }
     }
 
+    private function generateNativeDump(string $client, string $target, array $config, string $database): bool
+    {
+        $process = new Process([
+            $client,
+            '--host='.(string) ($config['host'] ?? '127.0.0.1'),
+            '--port='.(string) ($config['port'] ?? '3306'),
+            '--user='.(string) ($config['username'] ?? 'root'),
+            '--single-transaction', '--skip-lock-tables', '--skip-extended-insert',
+            '--hex-blob', '--no-tablespaces', '--', $database,
+        ], null, ['MYSQL_PWD' => (string) ($config['password'] ?? '')]);
+        $process->setTimeout(120);
+        $handle = fopen($target, 'wb');
+        if ($handle === false) {
+            throw new RuntimeException('Could not open native backup output.');
+        }
+        try {
+            $process->run(function (string $type, string $buffer) use ($handle, $process): void {
+                if ($type === Process::OUT && fwrite($handle, $buffer) !== strlen($buffer)) {
+                    throw new RuntimeException('Could not write native backup output.');
+                }
+                $process->clearOutput();
+                $process->clearErrorOutput();
+            });
+        } finally {
+            if ($process->isRunning()) {
+                $process->stop(1);
+            }
+            fclose($handle);
+        }
+        if (! $process->isSuccessful()) {
+            throw new RuntimeException('Native database dump failed; check the approved MySQL client and connection.');
+        }
+
+        $this->dumpRowCounts = $this->countNativeDumpRows($target);
+
+        return $this->dumpRowCounts !== [];
+    }
+
+    /** Count single-row INSERT statements emitted by --skip-extended-insert. */
+    protected function countNativeDumpRows(string $file): array
+    {
+        $counts = [];
+        $handle = fopen($file, 'rb');
+        if ($handle === false) {
+            throw new RuntimeException('Could not read completed dump.');
+        }
+        try {
+            while (($line = fgets($handle)) !== false) {
+                if (preg_match('/^CREATE TABLE `([A-Za-z0-9_]+)` \(/', $line, $match)) {
+                    $counts[$match[1]] = 0;
+                } elseif (preg_match('/^INSERT INTO `([A-Za-z0-9_]+)` VALUES \(/', $line, $match)) {
+                    if (! array_key_exists($match[1], $counts)) {
+                        throw new RuntimeException('Native dump contains rows without a recognized table.');
+                    }
+                    $counts[$match[1]]++;
+                } elseif (str_starts_with($line, 'INSERT INTO ')) {
+                    throw new RuntimeException('Native dump uses an unsupported INSERT format.');
+                }
+            }
+            if (! feof($handle)) {
+                throw new RuntimeException('Could not read complete native dump.');
+            }
+        } finally {
+            fclose($handle);
+        }
+
+        return $counts;
+    }
+
     /**
      * Built-in SQL exporter used when the mysqldump CLI binary is not in PATH.
      *
@@ -202,6 +267,14 @@ class BackupDatabaseCommand extends Command
         $connection = DB::connection();
         $driver = $connection->getDriverName();
         $pdo = $connection->getPdo();
+        if (! $pdo->inTransaction()) {
+            if ($driver === 'mysql') {
+                $pdo->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+            }
+
+            return $connection->transaction(fn () => $this->generateSqlFallback($targetFile, $dbName));
+        }
+        $this->dumpRowCounts = [];
 
         // Always dump the schema the connection is actually attached to.
         // Trusting a caller-supplied name meant a mismatched name produced a
@@ -225,19 +298,19 @@ class BackupDatabaseCommand extends Command
             $header .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
         }
 
-        File::put($targetFile, $header);
+        $this->writeBackupBytes($targetFile, $header);
 
         $tables = $this->listBackupTables($pdo, $driver, $schemaName);
 
         foreach ($tables as $table) {
             $createSql = $this->createTableSql($pdo, $driver, $table);
 
-            File::append($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n");
-            $this->appendTableRows($targetFile, $pdo, $driver, $table);
+            $this->writeBackupBytes($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n", true);
+            $this->dumpRowCounts[$table] = $this->appendTableRows($targetFile, $pdo, $driver, $table);
         }
 
         if ($driver === 'mysql') {
-            File::append($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n");
+            $this->writeBackupBytes($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n", true);
         }
 
         if ($tables === []) {
@@ -252,44 +325,6 @@ class BackupDatabaseCommand extends Command
     }
 
     /**
-     * Per-table row counts captured at the moment the dump is written.
-     *
-     * @return array<string, int>
-     */
-    protected function captureRowCounts(string $connection): array
-    {
-        $conn = DB::connection($connection);
-        $pdo = $conn->getPdo();
-        $driver = $conn->getDriverName();
-
-        if ($driver === 'mysql') {
-            $tables = $pdo->query(
-                "SELECT TABLE_NAME FROM information_schema.TABLES
-                 WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
-                 ORDER BY TABLE_NAME"
-            )->fetchAll(PDO::FETCH_COLUMN);
-        } elseif ($driver === 'sqlite') {
-            $tables = $pdo->query(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
-            )->fetchAll(PDO::FETCH_COLUMN);
-        } else {
-            $tables = [];
-        }
-
-        $counts = [];
-
-        foreach ($tables as $table) {
-            $statement = $pdo->query('SELECT COUNT(*) FROM '.$this->quoteIdentifier($driver, $table));
-
-            if ($statement !== false) {
-                $counts[$table] = (int) $statement->fetchColumn();
-            }
-        }
-
-        return $counts;
-    }
-
-    /**
      * Persist the snapshot row counts next to the backup so the disaster
      * recovery drill has a stable baseline.
      *
@@ -297,23 +332,16 @@ class BackupDatabaseCommand extends Command
      */
     protected function writeRowCountManifest(string $finalFile, string $connection, array $rowCounts): void
     {
-        try {
-            $manifest = [
-                'format' => 'riwaj-grand-row-counts-v1',
-                'connection' => $connection,
-                'generated_at' => date('c'),
-                'table_count' => count($rowCounts),
-                'total_rows' => array_sum($rowCounts),
-                'tables' => $rowCounts,
-            ];
-
-            File::put(
-                $finalFile.'.rows.json',
-                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-        } catch (Throwable) {
-            // A missing manifest must not fail the backup itself; the drill
-            // falls back to comparing against the live source database.
+        $manifest = [
+            'format' => 'riwaj-grand-row-counts-v1',
+            'connection' => $connection,
+            'generated_at' => date('c'),
+            'table_count' => count($rowCounts),
+            'total_rows' => array_sum($rowCounts),
+            'tables' => $rowCounts,
+        ];
+        if (File::put($finalFile.'.rows.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) === false) {
+            throw new RuntimeException('Could not write backup row-count manifest.');
         }
     }
 
@@ -361,7 +389,7 @@ class BackupDatabaseCommand extends Command
         return $driver === 'mysql' ? "`{$identifier}`" : '"'.$identifier.'"';
     }
 
-    protected function appendTableRows(string $targetFile, PDO $pdo, string $driver, string $table): void
+    protected function appendTableRows(string $targetFile, PDO $pdo, string $driver, string $table): int
     {
         $statement = $pdo->query('SELECT * FROM '.$this->quoteIdentifier($driver, $table));
 
@@ -371,8 +399,10 @@ class BackupDatabaseCommand extends Command
 
         $insertHeader = null;
         $batch = [];
+        $count = 0;
 
         while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            $count++;
             if ($insertHeader === null) {
                 $columns = array_map(
                     fn ($column) => $this->quoteIdentifier($driver, $column),
@@ -389,17 +419,27 @@ class BackupDatabaseCommand extends Command
             )).')';
 
             if (count($batch) >= 200) {
-                File::append($targetFile, $insertHeader.implode(",\n", $batch).";\n");
+                $this->writeBackupBytes($targetFile, $insertHeader.implode(",\n", $batch).";\n", true);
                 $batch = [];
             }
         }
 
         if ($batch !== [] && $insertHeader !== null) {
-            File::append($targetFile, $insertHeader.implode(",\n", $batch).";\n");
+            $this->writeBackupBytes($targetFile, $insertHeader.implode(",\n", $batch).";\n", true);
         }
 
         if ($insertHeader !== null) {
-            File::append($targetFile, "\n");
+            $this->writeBackupBytes($targetFile, "\n", true);
+        }
+
+        return $count;
+    }
+
+    private function writeBackupBytes(string $file, string $contents, bool $append = false): void
+    {
+        $written = $append ? File::append($file, $contents) : File::put($file, $contents);
+        if ($written !== strlen($contents)) {
+            throw new RuntimeException('Could not write complete database backup.');
         }
     }
 
