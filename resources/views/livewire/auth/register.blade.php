@@ -136,18 +136,19 @@
 
                         <div class="sm:col-span-2">
                             <label for="base-rent" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">
-                                Standard Base Shift Rental (PKR) *
+                                Standard Base Shift Rental ({{ $this->registrationCurrency() }}) *
                             </label>
                             <input id="base-rent" 
                                    name="baseRent" 
                                    type="number" 
                                    wire:model="baseRent" 
                                    required 
-                                   min="10000" 
-                                   step="5000" 
-                                   placeholder="150000"
+                                   min="{{ $this->registrationCurrency() === 'PKR' ? '10000' : '0.01' }}"
+                                   max="9999999999.99"
+                                   step="0.01"
+                                   placeholder="Enter shift rent"
                                    class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm font-semibold w-full">
-                            <span class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 block font-sans">Starting shift rental fee (Afternoon or Evening)</span>
+                            <span class="text-[11px] text-stone-400 dark:text-stone-500 mt-1 block font-sans">Enter your starting shift rental in {{ $this->registrationCurrency() }}. No currency conversion is applied.</span>
                             @error('baseRent') <span class="text-rose-500 text-xs mt-1 block font-sans">{{ $message }}</span> @enderror
                         </div>
                     @endif

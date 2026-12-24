@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 /**
@@ -42,7 +43,7 @@ class Register extends Component
 
     public int $capacity = 500;
 
-    public float $baseRent = 150000;
+    public ?float $baseRent = 150000;
 
     public string $password = '';
 
@@ -111,9 +112,23 @@ class Register extends Component
             ->mapWithKeys(fn ($code) => [$code => Localization::countryName($code)])
             ->toArray();
 
-        if ($this->country === '' || ! array_key_exists($this->country, $this->countries)) {
-            $this->country = (string) config('localization.default_country', 'PK');
+        $defaultCountry = Localization::country();
+        $this->country = array_key_exists($defaultCountry, $this->countries) ? $defaultCountry : 'PK';
+        if ($this->registrationCurrency() !== 'PKR') {
+            $this->baseRent = null;
         }
+    }
+
+    /** Currency for the current registration, not the platform subscription. */
+    public function registrationCurrency(): string
+    {
+        return Localization::currency(Localization::countryProfile($this->country)['currency'] ?? null);
+    }
+
+    public function updatedCountry(): void
+    {
+        // Changing denomination must not silently re-use the previous amount.
+        $this->baseRent = null;
     }
 
     /**
@@ -159,12 +174,16 @@ class Register extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $rules = $this->rules;
+        $rules['country'] = ['required', 'string', Rule::in(Localization::supportedCountries())];
 
         // Venue-specific fields are only demanded for venue onboarding —
         // a photographer or caterer never sees or validates hall capacity.
         if ($this->isVenueSelection()) {
             $rules['capacity'] = 'required|integer|min:50|max:5000';
-            $rules['baseRent'] = 'required|numeric|min:10000';
+            // Retain the existing PKR minimum; do not treat it as a minimum
+            // in every other currency or perform an undocumented conversion.
+            $minimum = $this->registrationCurrency() === 'PKR' ? '10000' : '0.01';
+            $rules['baseRent'] = 'required|numeric|decimal:0,2|min:'.$minimum.'|max:9999999999.99';
         }
 
         $this->validate($rules);
@@ -249,7 +268,7 @@ class Register extends Component
                 'subscription_expires_at' => $trialEndsAt,
                 'trial_ends_at' => $trialEndsAt,
                 'verification_status' => 'PENDING',
-                'currency' => Localization::currency(null),
+                'currency' => $this->registrationCurrency(),
                 'is_active' => true,
             ]);
 
@@ -274,13 +293,13 @@ class Register extends Component
                     'min_capacity' => (int) ($this->capacity * 0.4),
                     'max_capacity' => $this->capacity,
                     'base_rent' => $this->baseRent,
-                    'description' => 'Luxury banqueting hall space with central climate control, power backup, and VIP bridal room.',
+                    'description' => null,
                     'cover_image' => null,
                     'images' => [],
                     'videos' => [],
-                    'has_air_conditioning' => true,
-                    'has_generator_backup' => true,
-                    'has_bridal_room' => true,
+                    'has_air_conditioning' => false,
+                    'has_generator_backup' => false,
+                    'has_bridal_room' => false,
                     'is_active' => true,
                 ]);
             }
