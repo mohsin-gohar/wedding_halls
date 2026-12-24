@@ -23,19 +23,10 @@ use Livewire\Component;
 #[Layout('components.layouts.public')]
 class PublicHallDetails extends Component
 {
-    /**
-     * Curated showcase photos used when a hall has not uploaded its own gallery yet.
-     */
-    private const FALLBACK_IMAGES = [
-        'https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1200&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?q=80&w=1200&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?q=80&w=1200&auto=format&fit=crop',
-        'https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=1200&auto=format&fit=crop',
-    ];
-
     #[Locked]
     public Hall $hall;
 
+    #[Locked]
     public string $activePhoto = '';
 
     public bool $isWishlisted = false;
@@ -76,7 +67,7 @@ class PublicHallDetails extends Component
 
         $this->activePhoto = ! empty($this->hall->cover_image)
             ? $this->hall->cover_image
-            : $this->displayImages()[0];
+            : ($this->displayImages()[0] ?? '');
 
         // Track page visit
         PageVisit::record(
@@ -313,28 +304,22 @@ class PublicHallDetails extends Component
     }
 
     /**
-     * Photos actually shown in the public gallery: the hall's uploaded
-     * gallery when present, otherwise the curated showcase fallbacks.
-     * Used by both the view and setPhoto() so every visible thumbnail is
-     * selectable (and no arbitrary URL can be injected).
+     * Only display media that belongs to the hall's configured gallery.
      */
     public function displayImages(): array
     {
-        $images = is_array($this->hall->images)
-            ? array_values(array_filter($this->hall->images, fn ($img) => is_string($img) && $img !== ''))
-            : [];
+        $images = is_array($this->hall->images) ? $this->hall->images : [];
 
-        if (! empty($images)) {
-            return $images;
-        }
-
-        return self::FALLBACK_IMAGES;
+        return array_values(array_unique(array_filter(
+            [$this->hall->cover_image, ...$images],
+            fn ($img) => is_string($img) && trim($img) !== ''
+        )));
     }
 
     public function setPhoto(string $url)
     {
         // Validate that the requested photo is actually part of this hall's gallery,
-        // its cover image, or the curated fallback set the visitor can see.
+        // including its cover image.
         $allowed = $this->displayImages();
         if (! empty($this->hall->cover_image)) {
             $allowed[] = $this->hall->cover_image;
@@ -542,9 +527,9 @@ class PublicHallDetails extends Component
             'selectedYear' => $this->selectedYear,
             'selectedMonthNumber' => $this->selectedMonthNumber,
         ])->layout('components.layouts.public', [
-            'title' => $this->hall->name.' — Riwaj Grand Pakistan',
+            'title' => $this->hall->name.' — Riwaj Grand',
             'metaDescription' => Str::limit(strip_tags($this->hall->description ?? ''), 155, '...'),
-            'ogImage' => $this->activePhoto,
+            'ogImage' => $this->activePhoto ?: null,
         ]);
     }
 }

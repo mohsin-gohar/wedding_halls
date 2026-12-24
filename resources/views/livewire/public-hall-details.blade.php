@@ -14,22 +14,31 @@
 
     @php
         $settings = is_array($hall->website_settings) ? $hall->website_settings : [];
-        $venueJsonLd = [
+        $currency = \App\Support\Localization::currency($hall->tenant?->currency);
+        $money = fn ($amount) => \App\Support\Localization::formatMoney((float) $amount, $currency);
+        $venue = $hall->venue;
+        $country = $hall->tenant?->country;
+        $location = collect([$venue?->address, $venue?->area, $venue?->city, $country])
+            ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+            ->unique()->implode(', ');
+        $venueJsonLd = array_filter([
             '@context' => 'https://schema.org',
             '@type' => 'EventVenue',
             'name' => $hall->name,
-            'description' => $hall->description ?? 'Luxury wedding banquet ballroom and marquee on Riwaj Grand Pakistan.',
+            'description' => $hall->description,
             'url' => route('hall.showcase', $hall->slug),
             'image' => $activePhoto,
             'maximumAttendeeCapacity' => (int) $hall->max_capacity,
-            'priceRange' => 'PKR ' . number_format((float) $hall->base_rent),
-            'address' => [
-                '@type' => 'PostalAddress',
-                'streetAddress' => $hall->venue->address ?? ($hall->venue->area ?? 'Main Boulevard'),
-                'addressLocality' => $hall->venue->city ?? 'Lahore',
-                'addressCountry' => 'PK',
-            ],
-        ];
+            'priceRange' => $money($hall->base_rent),
+        ], fn ($value) => $value !== null && $value !== '');
+        $address = array_filter([
+            'streetAddress' => $venue?->address,
+            'addressLocality' => $venue?->city,
+            'addressCountry' => $country,
+        ], fn ($value) => $value !== null && trim($value) !== '');
+        if ($address !== []) {
+            $venueJsonLd['address'] = ['@type' => 'PostalAddress', ...$address];
+        }
     @endphp
 
     <script type="application/ld+json">{!! json_encode($venueJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
@@ -46,7 +55,7 @@
     <section class="relative bg-[#171513] text-white min-h-[580px] flex items-center justify-center overflow-hidden border-b border-[#C6A15B]/25">
         <!-- Parallax Cover Image -->
         <div class="absolute inset-0 bg-cover bg-center bg-fixed opacity-75 scale-100"
-             style="background-image: url('{{ $activePhoto }}');">
+             @if($activePhoto) style="background-image: url('{{ $activePhoto }}');" @endif>
         </div>
         <!-- Gradient Overlays: Subtle radial and vertical vignette for clear visibility + readability -->
         <div class="absolute inset-0 bg-gradient-to-t from-[#171513] via-[#171513]/40 to-[#171513]/60"></div>
@@ -71,7 +80,7 @@
                     @if(!empty($videos) && count($videos) > 0)
                         <span class="px-3.5 py-1 rounded-full bg-[#171513]/90 text-[#F8F5EF] text-[11px] font-sans tracking-wide border border-[#C6A15B]/45 flex items-center gap-1.5">
                             <span class="w-2 h-2 rounded-full bg-[#C6A15B] animate-pulse"></span>
-                            4K Virtual Tour Available
+                            Video Tour Available
                         </span>
                     @endif
                 </div>
@@ -87,7 +96,7 @@
                 @endif
 
                 <p class="text-xs sm:text-sm text-stone-300 font-light max-w-3xl leading-relaxed">
-                    {{ $hall->description ?? 'Spectacular wedding banquet ballroom featuring Austrian crystal chandeliers, high-ceiling acoustics, climate control, VIP bridal suites, and standby CAT generators.' }}
+                    {{ $hall->description ?: 'No venue description has been provided.' }}
                 </p>
             </div>
 
@@ -96,7 +105,7 @@
                 <div class="flex items-baseline gap-3">
                     <span class="text-xs font-sans uppercase tracking-wider text-stone-400">Base Shift Rental:</span>
                     <strong class="font-cinzel text-3xl sm:text-4xl text-[#C6A15B] font-bold">
-                        PKR {{ number_format($hall->base_rent) }}
+                        {{ $money($hall->base_rent) }}
                     </strong>
                     <span class="text-xs text-stone-400 font-sans">/ Event Shift</span>
                 </div>
@@ -140,12 +149,12 @@
                     @if($inquiryFeedback)
                         <p class="text-sm text-emerald-300">{{ $inquiryFeedback }}</p>
                     @endif
-                    <input wire:model="inquiryName" placeholder="Your name" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
+                    <input aria-label="Your name" wire:model="inquiryName" placeholder="Your name" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
                     @error('inquiryName') <span class="text-rose-300 text-xs">{{ $message }}</span> @enderror
-                    <input wire:model="inquiryPhone" placeholder="Phone" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
+                    <input aria-label="Phone" wire:model="inquiryPhone" placeholder="Phone" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
                     @error('inquiryPhone') <span class="text-rose-300 text-xs">{{ $message }}</span> @enderror
-                    <input wire:model="inquiryEmail" type="email" placeholder="Email (optional)" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
-                    <textarea wire:model="inquiryMessage" rows="3" placeholder="Tell the hall about your event date, shift, and guest count" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm"></textarea>
+                    <input aria-label="Email (optional)" wire:model="inquiryEmail" type="email" placeholder="Email (optional)" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm">
+                    <textarea aria-label="Event details" wire:model="inquiryMessage" rows="3" placeholder="Tell the hall about your event date, shift, and guest count" class="w-full bg-transparent border border-white/20 px-3 py-2 text-sm"></textarea>
                     @error('inquiryMessage') <span class="text-rose-300 text-xs">{{ $message }}</span> @enderror
                     <button type="submit" class="btn-gold !h-10 !px-4 text-xs">Send inquiry</button>
                 </form>
@@ -181,9 +190,9 @@
                         <span class="text-xs">❄️</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_air_conditioning ? 'Central Chiller' : 'Natural Ventilation' }}
+                        {{ $hall->has_air_conditioning ? 'Available' : 'Not listed' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Zero Thermal Drift Guaranteed</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Air conditioning</span>
                 </div>
 
                 <!-- Metric 3: Generator -->
@@ -193,9 +202,9 @@
                         <span class="text-xs">⚡</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_generator_backup ? '100% Cat Power' : 'Standard Grid' }}
+                        {{ $hall->has_generator_backup ? 'Available' : 'Not listed' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Zero-Flicker Automatic Synchronization</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Generator backup</span>
                 </div>
 
                 <!-- Metric 4: VIP Suites -->
@@ -205,9 +214,9 @@
                         <span class="text-xs">👑</span>
                     </div>
                     <strong class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white block">
-                        {{ $hall->has_bridal_room ? 'Bridal Suite' : 'Standard Lounge' }}
+                        {{ $hall->has_bridal_room ? 'Available' : 'Not listed' }}
                     </strong>
-                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Private Dressing Vault &amp; Vanity</span>
+                    <span class="text-[11px] text-stone-500 dark:text-stone-400 font-sans block">Bridal room</span>
                 </div>
 
             </div>
@@ -223,7 +232,7 @@
             <div>
                 <span class="text-[11px] font-sans uppercase tracking-[0.16em] text-[#8F7239] dark:text-[#C6A15B] block font-semibold">Visual Splendor</span>
                 <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
-                    Interactive Photography &amp; 4K Tour
+                    Venue Photography &amp; Video Tour
                 </h2>
             </div>
             <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
@@ -235,7 +244,11 @@
             <!-- Active Spotlight Image (7 cols) -->
             <div class="lg:col-span-7 space-y-4">
                 <div class="aspect-[16/10] overflow-hidden relative border border-[#E7E5E4] dark:border-white/10 bg-stone-950 shadow-lg">
-                    <img src="{{ $activePhoto }}" alt="{{ $hall->name }}" class="w-full h-full object-cover transition-all duration-500" onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=1200&auto=format&fit=crop'">
+                    @if($activePhoto)
+                        <img src="{{ $activePhoto }}" alt="{{ $hall->name }}" class="w-full h-full object-cover transition-all duration-500">
+                    @else
+                        <span class="absolute inset-0 flex items-center justify-center text-white">No venue photos published.</span>
+                    @endif
                     <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
                     <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between text-white text-xs font-mono">
                         <span>{{ $hall->name }} Spotlight Gallery</span>
@@ -245,7 +258,7 @@
 
                 <!-- Thumbnails Strip -->
                 @php
-                    // $images already resolves to the hall's uploaded gallery or the curated fallback set.
+                    // Only the configured cover and gallery photos are displayed.
                     $displayImages = $images;
                 @endphp
                 <div class="grid grid-cols-4 sm:grid-cols-6 gap-3">
@@ -253,7 +266,7 @@
                         <button type="button" wire:click="setPhoto('{{ $photo }}')" 
                                 aria-label="View hall photo: {{ $hall->name }}"
                                 class="aspect-[4/3] overflow-hidden border transition cursor-pointer {{ $activePhoto === $photo ? 'border-[#171513] dark:border-white ring-2 ring-[#C6A15B]' : 'border-[#E7E5E4] dark:border-white/10 opacity-75 hover:opacity-100' }}">
-                            <img src="{{ $photo }}" alt="Thumbnail" class="w-full h-full object-cover" onerror="this.src='https://images.unsplash.com/photo-1519167758481-83f550bb49b3?q=80&w=400&auto=format&fit=crop'">
+                            <img src="{{ $photo }}" alt="Thumbnail" class="w-full h-full object-cover">
                         </button>
                     @endforeach
                 </div>
@@ -265,7 +278,7 @@
                     <div class="flex items-center gap-2 border-b border-[#E7E5E4] dark:border-white/10 pb-3">
                         <span class="w-2.5 h-2.5 bg-[#171513] rounded-full animate-pulse"></span>
                         <h3 class="font-cinzel text-sm font-bold uppercase text-[#171513] dark:text-white tracking-wider">
-                            4K Cinematic Video Tour
+                            Venue Video Tour
                         </h3>
                     </div>
 
@@ -284,20 +297,10 @@
                     @else
                         <div class="aspect-video bg-stone-900 border border-[#E7E5E4] dark:border-white/10 flex flex-col items-center justify-center p-6 text-center text-stone-400 space-y-2">
                             <span class="text-3xl">🎥</span>
-                            <span class="text-xs font-mono">Video walkthrough being updated by Rent Admin.</span>
+                            <span class="text-xs font-mono">No video walkthrough has been published.</span>
                         </div>
                     @endif
 
-                    <div class="space-y-2 pt-2 text-xs text-stone-600 dark:text-stone-300">
-                        <div class="flex items-center gap-2">
-                            <span class="text-[#8F7239] dark:text-[#C6A15B] font-bold">✓</span>
-                            <span>Recorded on-site with cinematic 4K resolution</span>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-[#8F7239] dark:text-[#C6A15B] font-bold">✓</span>
-                            <span>True lighting acoustics &amp; ceiling heights</span>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -323,69 +326,27 @@
             </div>
 
             @php
-                $catalogServices = is_array($hall->services) && count($hall->services) > 0 ? $hall->services : [
-                    [
-                        'title' => 'VIP Bridal Luxury Dressing Suite',
-                        'price' => 25000,
-                        'is_complimentary' => true,
-                        'category' => 'VIP Hospitality',
-                        'description' => 'Private air-conditioned suite with illuminated Hollywood makeup mirror and dedicated dressing concierge.',
-                        'image' => 'https://images.unsplash.com/photo-1522337360788-8b13dee7a37e?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'sparkles'
-                    ],
-                    [
-                        'title' => '500 kVA Caterpillar Standby Power Generator',
-                        'price' => 35000,
-                        'is_complimentary' => true,
-                        'category' => 'Infrastructure',
-                        'description' => 'Zero-flicker automatic changeover with diesel backup covering 100% chiller AC load.',
-                        'image' => 'https://images.unsplash.com/photo-1581092160607-ee22621dd758?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'bolt'
-                    ],
-                    [
-                        'title' => 'Bespoke Fresh Rose Stage Decor & Walkway',
-                        'price' => 85000,
-                        'is_complimentary' => false,
-                        'category' => 'Decor & Ambience',
-                        'description' => 'Fresh imported gladiolus, red roses, golden filigree stage sofa, and floral aisle runners.',
-                        'image' => 'https://images.unsplash.com/photo-1519741497674-611481863552?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'star'
-                    ],
-                    [
-                        'title' => 'Executive Chauffeur Valet Parking Service',
-                        'price' => 20000,
-                        'is_complimentary' => false,
-                        'category' => 'Guest Logistics',
-                        'description' => 'Dedicated 8-member uniformed valet team with electronic key logging and 250+ paved parking.',
-                        'image' => 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'truck'
-                    ],
-                    [
-                        'title' => '4K Drone Aerial Cinematography & LED P3 Wall',
-                        'price' => 60000,
-                        'is_complimentary' => false,
-                        'category' => 'Multimedia & Video',
-                        'description' => 'Dual 16x10 ft P3 ultra-HD stage display screens with live dual-camera vision mixer for program broadcast.',
-                        'image' => 'https://images.unsplash.com/photo-1508614589041-895b88991e3e?q=80&w=800&auto=format&fit=crop',
-                        'icon' => 'camera'
-                    ]
-                ];
+                $catalogServices = is_array($hall->services) ? $hall->services : [];
             @endphp
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-                @foreach($catalogServices as $srv)
+                @forelse($catalogServices as $srv)
                     @php
-                        $srvImage = \App\Models\Hall::resolveServiceImage($srv);
+                        $srvImage = $srv['image'] ?? null;
                         $isComplimentary = !empty($srv['is_complimentary']);
                         $srvPrice = (float)($srv['price'] ?? 0);
                     @endphp
                     <div class="group relative rounded-2xl overflow-hidden bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-[#C6A15B]/25 hover:border-[#C6A15B] transition-all duration-300 shadow-sm hover:shadow-2xl hover:-translate-y-1.5 flex flex-col">
                         <!-- Luxury Card Photo Header with Smooth Zoom & Badges -->
                         <div class="relative aspect-[16/10] overflow-hidden bg-stone-900">
+                            @if($srvImage)
                             <img src="{{ $srvImage }}" 
                                  alt="{{ $srv['title'] ?? 'Venue Service' }}" 
                                  class="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out" 
                                  loading="lazy">
+                            @else
+                                <span class="absolute inset-0 flex items-center justify-center text-stone-400">No photo published</span>
+                            @endif
                             <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/10"></div>
                             
                             <!-- Category Badge (Top Left) -->
@@ -420,7 +381,7 @@
                                     {{ $srv['title'] ?? 'Custom Service' }}
                                 </h3>
                                 <p class="text-xs sm:text-[13px] text-stone-600 dark:text-stone-300 font-normal leading-relaxed line-clamp-3">
-                                    {{ $srv['description'] ?? 'Premium wedding amenity customized by banquet management.' }}
+                                    {{ $srv['description'] ?? '' }}
                                 </p>
                             </div>
 
@@ -439,7 +400,7 @@
                                         </div>
                                     @else
                                         <strong class="font-cinzel text-lg sm:text-xl text-[#171513] dark:text-[#C6A15B] tracking-wide block">
-                                            PKR {{ number_format($srvPrice) }}
+                                            {{ $money($srvPrice) }}
                                         </strong>
                                     @endif
                                 </div>
@@ -452,7 +413,9 @@
                             </div>
                         </div>
                     </div>
-                @endforeach
+                @empty
+                    <p class="text-sm text-stone-500 dark:text-stone-400 col-span-full">No venue services have been published.</p>
+                @endforelse
             </div>
 
         </div>
@@ -465,13 +428,13 @@
     <section class="py-16 border-b border-[#E7E5E4] dark:border-white/10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
         <div class="border-b border-[#E7E5E4] dark:border-white/10 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
-                <span class="text-[11px] font-sans uppercase tracking-[0.16em] text-[#8F7239] dark:text-[#C6A15B] block font-semibold">Pakistani Bawarchi Feasts</span>
+                <span class="text-[11px] font-sans uppercase tracking-[0.16em] text-[#8F7239] dark:text-[#C6A15B] block font-semibold">Catering Options</span>
                 <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
                     Banquet Catering &amp; Per-Head Menus
                 </h2>
             </div>
             <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
-                Five-star Mughlai recipes with standardized KOT kitchen ingredient ratios
+                Catering options published for this venue
             </p>
         </div>
 
@@ -481,14 +444,14 @@
                 <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-5 flex flex-col justify-between">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between pb-2 border-b border-[#E7E5E4] dark:border-white/10">
-                            <span class="text-[10px] font-mono uppercase font-bold text-[#8F7239]">Pakistani Feast</span>
+                            <span class="text-[10px] font-mono uppercase font-bold text-[#8F7239]">Menu Package</span>
                             <span class="text-[11px] font-mono text-stone-500 dark:text-stone-400">Min {{ $pkg->min_guests }} Heads</span>
                         </div>
 
                         <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">{{ $pkg->name }}</h3>
                         
                         <div class="flex items-baseline gap-2">
-                            <span class="font-cinzel text-2xl font-bold text-[#171513] dark:text-white">PKR {{ number_format($pkg->per_head_price) }}</span>
+                            <span class="font-cinzel text-2xl font-bold text-[#171513] dark:text-white">{{ $money($pkg->per_head_price) }}</span>
                             <span class="text-xs text-stone-500 dark:text-stone-400 font-mono">/ Guest</span>
                         </div>
 
@@ -537,7 +500,7 @@
         $latitude = $venue->latitude ?? null;
         $longitude = $venue->longitude ?? null;
         $googleMapsUrl = $venue->google_maps_url ?? null;
-        $hasLocation = !empty($latitude) && !empty($longitude);
+        $hasLocation = $latitude !== null && $longitude !== null;
     @endphp
 
     @if($venue)
@@ -555,10 +518,12 @@
             <div class="aspect-[16/9] rounded-2xl overflow-hidden border border-[#E7E5E4] dark:border-white/10 shadow-xl bg-[#171513]">
                 @if(!empty($googleMapsUrl))
                     <iframe class="w-full h-full" src="{{ $googleMapsUrl }}" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                @elseif(!empty($latitude) && !empty($longitude))
+                @elseif($hasLocation)
                     <iframe class="w-full h-full" src="https://www.google.com/maps?q={{ $latitude }},{{ $longitude }}&z=15&output=embed" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                @elseif(filled($venue->address) && filled($venue->city))
+                    <iframe title="Venue location" class="w-full h-full" src="https://www.google.com/maps?q={{ urlencode($location) }}&output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                 @else
-                    <iframe class="w-full h-full" src="https://www.google.com/maps?q={{ urlencode($venue->city ?? 'Lahore') }},+{{ urlencode($venue->address ?? 'Pakistan') }}&output=embed" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <p class="h-full flex items-center justify-center text-white">Map unavailable</p>
                 @endif
             </div>
 
@@ -572,13 +537,13 @@
                             <h4 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-medium">Venue Location</h4>
                             <p class="text-xs text-stone-600 dark:text-stone-400 font-mono">
                                 {{ $hall->venue->name ?? $hall->name }}<br>
-                                {{ $venue->city ?? 'Lahore' }}, {{ $venue->address ?? 'Pakistan' }}
+                                {{ $location ?: 'Location not provided' }}
                             </p>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
-                        @if($latitude && $longitude)
+                        @if($hasLocation)
                             <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                                 <span class="text-[9px] font-mono uppercase text-[#8F7239] block">Latitude</span>
                                 <span class="text-xs font-mono text-white dark:text-stone-300">{{ number_format((float)$latitude, 6) }}</span>
@@ -590,7 +555,7 @@
                         @endif
                         <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                             <span class="text-[9px] font-mono uppercase text-[#8F7239] block">City</span>
-                            <span class="text-xs font-mono text-white dark:text-stone-300">{{ $venue->city ?? 'Lahore' }}</span>
+                            <span class="text-xs font-mono text-white dark:text-stone-300">{{ $venue->city ?: 'Not provided' }}</span>
                         </div>
                         <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                             <span class="text-[9px] font-mono uppercase text-[#8F7239] block">Capacity</span>
@@ -783,15 +748,15 @@
                             <div class="p-3 space-y-1.5 text-[11px] font-sans text-stone-300">
                                 <div class="flex items-center gap-2">
                                     <span class="text-xs">☀️</span>
-                                    <span>Afternoon (11 AM - 3 PM)</span>
+                                    <span>Afternoon ({{ $selectedDayDetails['afternoon']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span class="text-xs">🌄</span>
-                                    <span>Evening (4 PM - 8 PM)</span>
+                                    <span>Evening ({{ $selectedDayDetails['evening']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <span class="text-xs">🌙</span>
-                                    <span>Night (9 PM - 1 AM)</span>
+                                    <span>Night ({{ $selectedDayDetails['night']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-4 pt-2 border-t border-[#C6A15B]/20 font-mono text-[10px]">
                                     <div class="flex items-center gap-2">
@@ -833,7 +798,7 @@
                                             <h5 class="font-serif-luxury text-base font-bold text-white tracking-wider">AFTERNOON</h5>
                                             <span class="text-base">☀️</span>
                                         </div>
-                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">11 AM - 3 PM</span>
+                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">{{ $selectedDayDetails['afternoon']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['afternoon']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
@@ -869,7 +834,7 @@
                                             <h5 class="font-serif-luxury text-base font-bold text-white tracking-wider">EVENING</h5>
                                             <span class="text-base">🌄</span>
                                         </div>
-                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">4 PM - 8 PM</span>
+                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">{{ $selectedDayDetails['evening']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['evening']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
@@ -905,7 +870,7 @@
                                             <h5 class="font-serif-luxury text-base font-bold text-white tracking-wider">NIGHT</h5>
                                             <span class="text-base">🌙</span>
                                         </div>
-                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">9 PM - 1 AM</span>
+                                        <span class="text-[11px] font-mono text-stone-400 block mt-0.5">{{ $selectedDayDetails['night']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['night']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded text-[10px] font-mono font-bold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
@@ -951,13 +916,13 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
             <div class="text-center space-y-2 max-w-2xl mx-auto">
                 <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#8F7239] font-bold block">
-                    Verified Couple Experiences
+                    Venue-Provided Reviews
                 </span>
                 <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
                     Treasured Memories &amp; Reviews
                 </h2>
                 <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">
-                    Read genuine reviews from families who celebrated their Barat, Valima, and Mehndi nights at this banquet hall.
+                    Read testimonials provided by this venue.
                 </p>
             </div>
 
@@ -977,68 +942,13 @@
                                     <span class="text-[10px] text-stone-400 font-mono">{{ $rev['event'] }}</span>
                                 </div>
                                 <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                    Verified Host
+                                    Venue-provided
                                 </span>
                             </div>
                         </div>
                     @endforeach
                 @else
-                    <!-- Review 1 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "The crystal ballroom atmosphere for our Barat event was breathtaking. The air conditioning was freezing despite 600 guests, and the Mutton Qorma was praised by all our elder relatives."
-                        </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Chaudhry Bilal &amp; Ayesha</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Barat Function (550 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Review 2 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "What impressed us most was the atomic booking lock. We received our official A4 contract and WhatsApp receipt within seconds. Valet parking handled 200 cars without any congestion."
-                        </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Mian Salman Tariq</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Valima Reception (400 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
-
-                    <!-- Review 3 -->
-                    <div class="editorial-card p-6 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-4">
-                        <div class="flex items-center gap-1 text-[#C6A15B] text-sm">
-                            ★★★★★
-                        </div>
-                        <p class="text-xs text-stone-600 dark:text-stone-300 italic font-serif leading-relaxed">
-                            "Our Mehndi night dholak setup and fairy light walkway looked straight out of a royal fairy tale. Standby generator switched over instantly during a brief power outage. Highly recommended!"
-                        </p>
-                        <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex items-center justify-between text-xs">
-                            <div>
-                                <strong class="text-[#171513] dark:text-white block font-sans">Dr. Naveed &amp; Fatima</strong>
-                                <span class="text-[10px] text-stone-400 font-mono">Festive Mehndi Night (300 Guests)</span>
-                            </div>
-                            <span class="text-[9px] font-mono uppercase px-2 py-0.5 bg-[#C6A15B]/15 text-[#8F7239] border border-[#C6A15B]/60 font-bold">
-                                Verified Host
-                            </span>
-                        </div>
-                    </div>
+                    <p class="text-sm text-stone-500 dark:text-stone-400 col-span-full">No venue reviews have been published.</p>
                 @endif
             </div>
         </div>
@@ -1066,7 +976,7 @@
                         <div class="p-4 bg-[#171513] border border-white/10 space-y-1">
                             <span class="text-[#C6A15B] text-[10px] uppercase font-bold block">Operating Timings</span>
                             <p class="text-white">
-                                {{ $hall->operating_hours ?: 'Afternoon Shift: 11:30 AM - 3:30 PM | Evening Dinner: 7:00 PM - 12:00 AM' }}
+                                {{ $hall->operating_hours ?: 'Contact the venue for operating hours.' }}
                             </p>
                         </div>
 
@@ -1074,7 +984,7 @@
                         <div class="p-4 bg-[#171513] border border-white/10 space-y-1">
                             <span class="text-[#C6A15B] text-[10px] uppercase font-bold block">Booking &amp; Payment Rules</span>
                             <p class="text-stone-300 font-sans leading-relaxed text-xs">
-                                {{ $hall->policies ?: '50% Token advance required to lock event shift atomically. Sound and music permissible till 10:00 PM per city bylaws. Outside catering subject to kitchen NOC.' }}
+                                {{ $hall->policies ?: 'Contact the venue for its booking and payment rules.' }}
                             </p>
                         </div>
 
@@ -1095,7 +1005,7 @@
                     </div>
 
                     <div class="flex items-center gap-4 text-xs font-mono text-stone-400 pt-2">
-                        <span>📍 {{ $hall->venue->address ?? 'Main Commercial Boulevard, Lahore' }}</span>
+                        <span>📍 {{ $location ?: 'Location not provided' }}</span>
                         <span>•</span>
                         @if($hallPhone = $hall->getWhatsappNumber())<span>📞 {{ $hallPhone }}</span>@endif
                     </div>

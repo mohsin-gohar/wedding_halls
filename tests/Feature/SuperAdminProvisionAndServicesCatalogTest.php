@@ -148,6 +148,6 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
             ->assertSee('Signature Drone Aerial Filming')
             ->assertSee('PKR 75,000')
             ->assertSee('Upcoming 3-Month Shift Availability')
-            ->assertSee('Verified Couple Experiences');
+            ->assertSee('Venue-Provided Reviews');
     }
 }
