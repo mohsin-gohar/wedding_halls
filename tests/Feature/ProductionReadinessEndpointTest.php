@@ -27,6 +27,8 @@ class ProductionReadinessEndpointTest extends TestCase
 
         $this->assertIsString($template);
         $this->assertStringContainsString('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK=local', $template);
+        $this->assertSame('local', config('livewire.temporary_file_upload.disk'));
+        $this->assertSame(storage_path('app/private'), config('filesystems.disks.local.root'));
     }
 
     public function test_livewire_temporary_upload_limit_matches_the_50_mb_media_contract(): void

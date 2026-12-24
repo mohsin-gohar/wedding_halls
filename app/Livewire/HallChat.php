@@ -6,6 +6,7 @@ use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\Package;
 use App\Rules\ClamAvClean;
+use App\Services\HallChatVoice;
 use App\Support\ShiftWindows;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,12 +33,16 @@ class HallChat extends Component
     #[Locked]
     public string $visitorSession = '';
 
+    #[Locked]
     public ?string $selectedCustomerIp = null;
 
+    #[Locked]
     public ?string $selectedCustomerSession = null;
 
+    #[Locked]
     public array $chatParticipants = [];
 
+    #[Locked]
     public array $messages = [];
 
     public function mount(?string $slug = null, ?string $id = null)
@@ -69,7 +74,7 @@ class HallChat extends Component
         $this->visitorSession = session()->getId();
 
         $user = Auth::user();
-        if ($user && ($user->isSuperAdmin() || $user->tenant_id === $this->hall->tenant_id)) {
+        if (HallChatVoice::staffMay($this->hall, $user)) {
             $this->chatParticipants = HallChatMessage::getChatParticipants($this->hall->id);
         } else {
             $this->messages = HallChatMessage::getConversation(
@@ -77,6 +82,22 @@ class HallChat extends Component
                 $this->visitorIp,
                 $this->visitorSession
             );
+        }
+    }
+
+    public function hydrate(): void
+    {
+        abort_unless(Hall::publicVisible()->whereKey($this->hall->id)->exists(), 404);
+        $this->visitorIp = request()->ip() ?? '127.0.0.1';
+        $this->visitorSession = session()->getId();
+
+        // A permission or identity can change between Livewire requests.
+        // Never keep a previously authorized guest thread in the public view.
+        if (! HallChatVoice::staffMay($this->hall, Auth::user())) {
+            $this->selectedCustomerIp = null;
+            $this->selectedCustomerSession = null;
+            $this->chatParticipants = [];
+            $this->messages = HallChatMessage::getConversation($this->hall->id, $this->visitorIp, $this->visitorSession);
         }
     }
 
@@ -116,8 +137,14 @@ class HallChat extends Component
         ]);
 
         $user = Auth::user();
-        $isHallOwner = $user && ($user->isSuperAdmin() || $user->tenant_id === $this->hall->tenant_id);
+        $isHallOwner = HallChatVoice::staffMay($this->hall, $user);
         $userText = trim($this->newMessage);
+
+        if ($isHallOwner && ! HallChatVoice::staffMay($this->hall, $user, 'messages.send')) {
+            $this->addError('newMessage', 'Only authorized venue staff can send replies.');
+
+            return;
+        }
 
         // A staff reply must be addressed to an explicitly selected guest
         // thread. Never fall back to the staff member's own visitor identity.
@@ -178,7 +205,28 @@ class HallChat extends Component
         $this->dispatch('messageSent');
     }
 
-    public function uploadVoice()
+    public function uploadVoice(): void
+    {
+        try {
+            $this->persistVoiceRecording();
+        } finally {
+            $this->discardVoiceRecording();
+        }
+    }
+
+    public function cancelVoiceRecording(): void
+    {
+        $this->discardVoiceRecording();
+        $this->resetErrorBag('voiceRecording');
+    }
+
+    protected function discardVoiceRecording(): void
+    {
+        HallChatVoice::discardTemporaryUpload($this->voiceRecording);
+        $this->voiceRecording = null;
+    }
+
+    protected function persistVoiceRecording(): void
     {
         if ($this->hitChatRateLimit('voice', 5, 600)) {
             $this->addError('voiceRecording', 'Too many voice messages. Please wait before sending another.');
@@ -191,7 +239,13 @@ class HallChat extends Component
         ]);
 
         $user = Auth::user();
-        $isHallOwner = $user && ($user->isSuperAdmin() || $user->tenant_id === $this->hall->tenant_id);
+        $isHallOwner = HallChatVoice::staffMay($this->hall, $user);
+
+        if ($isHallOwner && ! HallChatVoice::staffMay($this->hall, $user, 'messages.send')) {
+            $this->addError('voiceRecording', 'Only authorized venue staff can send voice replies.');
+
+            return;
+        }
 
         if ($isHallOwner && (! $this->selectedCustomerIp || ! $this->selectedCustomerSession)) {
             $this->addError('voiceRecording', 'Select a guest conversation before sending a voice reply.');
@@ -202,21 +256,20 @@ class HallChat extends Component
         $targetIp = $isHallOwner ? $this->selectedCustomerIp : $this->visitorIp;
         $targetSession = $isHallOwner ? $this->selectedCustomerSession : $this->visitorSession;
 
-        $path = $this->voiceRecording->store('hall-voice-messages/'.$this->hall->id, 'public');
-
-        HallChatMessage::create([
-            'hall_id' => $this->hall->id,
+        $voice = app(HallChatVoice::class)->create($this->hall, $this->voiceRecording, [
             'user_id' => $user?->id,
             'ip_address' => $targetIp,
             'session_id' => $targetSession,
             'sender_type' => $isHallOwner ? 'hall_owner' : 'customer',
-            'message_type' => 'voice',
             'message' => 'Voice message',
-            'voice_file' => $path,
             'is_read' => false,
         ]);
 
-        $this->voiceRecording = null;
+        if (! $voice) {
+            $this->addError('voiceRecording', 'Voice storage is temporarily unavailable. Please send text or try again.');
+
+            return;
+        }
 
         if (! $isHallOwner) {
             $botReply = "🎙️ Thank you for your voice note! Our wedding concierge desk at {$this->hall->name} has received it. A venue manager will listen to your recording and get back to you shortly.";
@@ -343,8 +396,10 @@ class HallChat extends Component
     public function setSelectedCustomer(string $ip, string $session)
     {
         $user = Auth::user();
-        $isHallOwner = $user && ($user->isSuperAdmin() || $user->tenant_id === $this->hall->tenant_id);
+        $isHallOwner = HallChatVoice::staffMay($this->hall, $user);
         abort_unless($isHallOwner, 403, 'Only authorized venue staff can open guest chat threads.');
+        abort_unless(HallChatMessage::query()->where('hall_id', $this->hall->id)
+            ->where('sender_type', 'customer')->where('ip_address', $ip)->where('session_id', $session)->exists(), 404);
 
         $this->selectedCustomerIp = $ip;
         $this->selectedCustomerSession = $session;
@@ -363,7 +418,7 @@ class HallChat extends Component
     public function render()
     {
         $user = Auth::user();
-        $isHallOwner = $user && ($user->isSuperAdmin() || $user->tenant_id === $this->hall->tenant_id);
+        $isHallOwner = HallChatVoice::staffMay($this->hall, $user);
 
         return view('livewire.hall-chat', [
             'hall' => $this->hall,

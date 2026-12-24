@@ -2,11 +2,13 @@
      x-data="{ 
          open: @js($isOpen),
          isRecording: false,
+         isStarting: false,
+         recordingId: 0,
+         sendRecordingId: null,
          isUploading: false,
          timer: '00:00',
          seconds: 0,
          mediaRecorder: null,
-         audioChunks: [],
          interval: null,
          pollInterval: null,
 
@@ -20,9 +22,12 @@
                              }
                          }, 8000);
                      }
-                 } else if (this.pollInterval) {
-                     clearInterval(this.pollInterval);
-                     this.pollInterval = null;
+                 } else {
+                     if (this.isStarting || this.isRecording) this.cancelRecording();
+                     if (this.pollInterval) {
+                         clearInterval(this.pollInterval);
+                         this.pollInterval = null;
+                     }
                  }
              });
 
@@ -46,49 +51,96 @@
              });
          },
 
+         destroy() {
+             if (this.isStarting || this.isRecording) this.cancelRecording();
+             if (this.pollInterval) clearInterval(this.pollInterval);
+         },
+
          async startRecording() {
-             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+             if (this.isStarting || this.isRecording || this.isUploading) return;
+
+             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
+                 typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
                  alert('Microphone recording is not supported on this browser or connection.');
                  return;
              }
 
-             try {
-                 const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                 this.audioChunks = [];
-                 this.mediaRecorder = new MediaRecorder(stream);
+             const formats = ['audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm;codecs=opus'];
+             const mime = formats.find((type) => MediaRecorder.isTypeSupported(type));
+             if (!mime) {
+                 alert('Your browser cannot record a supported voice format. You can still send text.');
+                 return;
+             }
 
-                 this.mediaRecorder.ondataavailable = (event) => {
-                     if (event.data && event.data.size > 0) {
-                         this.audioChunks.push(event.data);
+             const id = ++this.recordingId;
+             this.sendRecordingId = null;
+             this.isStarting = true;
+             let stream;
+             try {
+                 stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                 if (id !== this.recordingId) {
+                     stream.getTracks().forEach(track => track.stop());
+                     return;
+                 }
+
+                 const recorder = new MediaRecorder(stream, { mimeType: mime });
+                 const chunks = [];
+                 this.mediaRecorder = recorder;
+
+                 recorder.ondataavailable = (event) => {
+                     if (id === this.recordingId && event.data && event.data.size > 0) {
+                         chunks.push(event.data);
                      }
                  };
 
-                 this.mediaRecorder.onstop = () => {
-                     stream.getTracks().forEach(track => track.stop());
+                 recorder.onerror = () => {
+                     if (id !== this.recordingId) return;
+                     this.cancelRecording();
+                     alert('Voice recording failed. Please try again or send text.');
+                 };
 
-                     if (this.audioChunks.length === 0) {
-                         this.isRecording = false;
+                 recorder.onstop = () => {
+                     stream.getTracks().forEach(track => track.stop());
+                     if (id !== this.recordingId) return;
+
+                     clearInterval(this.interval);
+                     this.interval = null;
+                     this.mediaRecorder = null;
+                     this.isRecording = false;
+                     this.isStarting = false;
+                     const send = this.sendRecordingId === id;
+                     this.sendRecordingId = null;
+                     if (!send || chunks.length === 0) {
+                         this.isUploading = false;
                          return;
                      }
 
-                     this.isUploading = true;
-                     const audioBlob = new Blob(this.audioChunks, { type: 'audio/webm' });
-                     const audioFile = new File([audioBlob], 'voice-note-' + Date.now() + '.webm', { type: 'audio/webm' });
-
-                     this.$wire.upload('voiceRecording', audioFile, () => {
-                         this.$wire.uploadVoice();
-                         this.isRecording = false;
+                     const actualType = (recorder.mimeType || '').split(';')[0].toLowerCase();
+                     const extension = { 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/webm': 'webm' }[actualType];
+                     if (!extension) {
                          this.isUploading = false;
-                         setTimeout(scrollVenueChat, 120);
-                     }, (error) => {
+                         alert('The recorded voice format is not supported. Please send text instead.');
+                         return;
+                     }
+
+                     const audioFile = new File(chunks, 'voice-note-' + Date.now() + '.' + extension, { type: actualType });
+                     this.isUploading = true;
+                     this.$wire.upload('voiceRecording', audioFile, async () => {
+                         try {
+                             await this.$wire.uploadVoice();
+                             setTimeout(scrollVenueChat, 120);
+                         } finally {
+                             this.isUploading = false;
+                         }
+                     }, () => {
                          alert('Voice upload failed. Please try again.');
-                         this.isRecording = false;
                          this.isUploading = false;
                      });
                  };
 
-                 this.mediaRecorder.start();
+                 recorder.start();
                  this.isRecording = true;
+                 this.isStarting = false;
                  this.seconds = 0;
                  this.timer = '00:00';
                  this.interval = setInterval(() => {
@@ -99,25 +151,52 @@
                  }, 1000);
 
              } catch (err) {
-                 alert('Microphone access denied. Please allow microphone permission in your browser.');
+                 if (stream) stream.getTracks().forEach(track => track.stop());
+                 if (id !== this.recordingId) return;
+                 this.mediaRecorder = null;
+                 this.isStarting = false;
+                 this.isRecording = false;
+                 this.sendRecordingId = null;
+                 alert('Voice recording could not start. Please check microphone access or send text.');
              }
          },
 
          stopRecording() {
-             if (this.mediaRecorder && this.isRecording) {
-                 clearInterval(this.interval);
+             if (!this.isRecording || !this.mediaRecorder || this.mediaRecorder.state !== 'recording') return;
+
+             this.sendRecordingId = this.recordingId;
+             this.isRecording = false;
+             this.isUploading = true;
+             clearInterval(this.interval);
+             this.interval = null;
+             try {
                  this.mediaRecorder.stop();
+             } catch (err) {
+                 this.cancelRecording();
+                 alert('Voice recording could not finish. Please try again.');
              }
          },
 
          cancelRecording() {
-             if (this.mediaRecorder && this.isRecording) {
-                 clearInterval(this.interval);
-                 this.audioChunks = [];
-                 if (this.mediaRecorder.stream) {
-                     this.mediaRecorder.stream.getTracks().forEach(track => track.stop());
+             // Discard before stopping: browsers can deliver one final data event.
+             ++this.recordingId;
+             this.sendRecordingId = null;
+             clearInterval(this.interval);
+             this.interval = null;
+             const recorder = this.mediaRecorder;
+             this.mediaRecorder = null;
+             this.isRecording = false;
+             this.isStarting = false;
+             this.isUploading = false;
+
+             if (recorder) {
+                 try {
+                     if (recorder.state !== 'inactive') recorder.stop();
+                 } catch (err) {
+                     // A track may already have ended; the recording is discarded.
+                 } finally {
+                     recorder.stream.getTracks().forEach(track => track.stop());
                  }
-                 this.isRecording = false;
              }
          }
      }"
@@ -242,11 +321,7 @@
 
                         @if($msg['message_type'] === 'voice')
                             <div class="pt-1">
-                                <audio controls class="w-full h-8" style="max-width: 240px;">
-                                    <source src="{{ Storage::url($msg['voice_file']) }}" type="audio/webm">
-                                    <source src="{{ Storage::url($msg['voice_file']) }}" type="audio/mpeg">
-                                    Your browser does not support audio playback.
-                                </audio>
+                                <x-hall-chat-voice :message-id="$msg['id']" :available="$msg['voice_available'] ?? false" width="240px" />
                             </div>
                         @else
                             <div class="leading-relaxed whitespace-pre-line text-[11px] sm:text-xs">
@@ -288,6 +363,10 @@
                 🎙️ Uploading your voice note to concierge desk...
             </div>
 
+            @error('voiceRecording')
+                <p role="alert" class="mb-2 text-xs font-semibold text-red-700 dark:text-red-300">{{ $message }}</p>
+            @enderror
+
             <!-- Standard Message Form (Shown When Not Recording) -->
             <form x-show="!isRecording && !isUploading" wire:submit.prevent="sendMessage" class="flex items-center gap-2">
                 <input type="text"
@@ -298,6 +377,8 @@
                 <!-- Direct Microphone Record Button (Real In-Browser MediaRecorder) -->
                 <button type="button"
                         @click="startRecording()"
+                        :disabled="isStarting || isUploading"
+                        aria-label="Record voice note"
                         class="p-2.5 rounded-xl border border-stone-200 dark:border-white/15 bg-stone-50 dark:bg-[#171513] text-stone-600 dark:text-stone-300 hover:text-[#C6A15B] hover:border-[#C6A15B] transition shrink-0 cursor-pointer"
                         title="Record live voice note from microphone">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

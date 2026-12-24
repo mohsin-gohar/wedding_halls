@@ -95,6 +95,34 @@ class ChatTenantIsolationSecurityTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_same_tenant_staff_without_chat_permission_and_platform_admin_cannot_read_guest_threads(): void
+    {
+        $hall = Hall::publicVisible()->firstOrFail();
+        $ip = '198.51.100.22';
+        $session = 'synthetic-private-thread';
+        $message = HallChatMessage::create([
+            'hall_id' => $hall->id, 'ip_address' => $ip, 'session_id' => $session,
+            'sender_type' => 'customer', 'message_type' => 'text',
+            'message' => 'Synthetic confidential venue inquiry', 'is_read' => false,
+        ]);
+        $users = [
+            User::factory()->create(['tenant_id' => $hall->tenant_id, 'role' => 'ROLE_INVENTORY_MANAGER', 'status' => 'ACTIVE']),
+            User::factory()->create(['tenant_id' => null, 'role' => 'ROLE_SUPER_ADMIN', 'status' => 'ACTIVE']),
+        ];
+        foreach ($users as $user) {
+            Livewire::actingAs($user)->test(HallChat::class, ['slug' => $hall->slug])
+                ->assertSet('chatParticipants', [])->assertDontSee($message->message)
+                ->call('setSelectedCustomer', $ip, $session)->assertForbidden();
+        }
+        $this->assertFalse($message->fresh()->is_read);
+
+        $owner = User::factory()->create(['tenant_id' => $hall->tenant_id, 'role' => 'ROLE_TENANT_OWNER', 'status' => 'ACTIVE']);
+        Livewire::actingAs($owner)->test(HallChat::class, ['slug' => $hall->slug])
+            ->call('setSelectedCustomer', $ip, $session)->assertSee($message->message);
+        Livewire::actingAs($owner)->test(HallChat::class, ['slug' => $hall->slug])
+            ->call('setSelectedCustomer', $ip, 'unknown-synthetic-thread')->assertNotFound();
+    }
+
     public function test_unapproved_tenant_hall_chat_is_hidden_from_public(): void
     {
         $pending = Tenant::where('verification_status', 'PENDING')->first();

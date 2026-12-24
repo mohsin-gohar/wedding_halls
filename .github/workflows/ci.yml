@@ -54,6 +54,9 @@ jobs:
       - name: NPM security audit
         run: npm audit --audit-level=high
 
+      - name: Voice recorder consent checks
+        run: node --test tests/Operations/venue-voice-consent.test.cjs
+
       - name: Production asset build
         run: npm run build
 
@@ -85,6 +88,8 @@ jobs:
           docker run --rm riwaj-grand-web:ci test -s /var/www/public/build/manifest.json
           mkdir -p "$RUNNER_TEMP/riwaj-public-media"
           printf 'public-media-ok' > "$RUNNER_TEMP/riwaj-public-media/smoke.txt"
+          mkdir -p "$RUNNER_TEMP/riwaj-public-media/hall-voice-messages/synthetic"
+          printf 'legacy-private-probe' > "$RUNNER_TEMP/riwaj-public-media/hall-voice-messages/synthetic/voice.mp3"
           docker run -d --name riwaj-web-smoke --add-host app:127.0.0.1 \
             -p 127.0.0.1:8080:80 \
             -v "$RUNNER_TEMP/riwaj-public-media:/var/www/storage/app/public:ro" \
@@ -107,6 +112,7 @@ jobs:
             exit 1
           fi
           test "$media_response" = "public-media-ok"
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/storage/hall-voice-messages/synthetic/voice.mp3)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/storage/app/private/secret.txt)" = "404"
 
   test:

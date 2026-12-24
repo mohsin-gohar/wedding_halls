@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\HallChatVoice;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -104,7 +105,7 @@ class HallChatMessage extends Model
                 'sender_type' => $msg->sender_type,
                 'message_type' => $msg->message_type,
                 'message' => $msg->message,
-                'voice_file' => $msg->voice_file,
+                'voice_available' => HallChatVoice::isPrivateMessage($msg),
                 'is_read' => (bool) $msg->is_read,
                 'created_at' => $msg->created_at->format('Y-m-d H:i:s'),
                 'user_name' => $msg->user?->name ?? ($msg->sender_type === 'hall_owner' ? 'Venue Owner' : 'You'),

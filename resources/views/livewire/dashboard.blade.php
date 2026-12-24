@@ -2125,7 +2125,8 @@
                             $msgSender = is_array($msg) ? ($msg['sender_type'] ?? '') : $msg->sender_type;
                             $msgType = is_array($msg) ? ($msg['message_type'] ?? 'text') : $msg->message_type;
                             $msgText = is_array($msg) ? ($msg['message'] ?? '') : $msg->message;
-                            $msgVoice = is_array($msg) ? ($msg['voice_file'] ?? null) : $msg->voice_file;
+                            $msgVoice = is_array($msg) ? ($msg['voice_available'] ?? false) : \App\Services\HallChatVoice::isPrivateMessage($msg);
+                            $msgId = is_array($msg) ? $msg['id'] : $msg->id;
                             $msgTime = is_array($msg) 
                                 ? (isset($msg['created_at']) ? \Carbon\Carbon::parse($msg['created_at'])->format('h:i A') : '') 
                                 : ($msg->created_at ? $msg->created_at->format('h:i A') : '');
@@ -2145,12 +2146,9 @@
                             </div>
 
                             <div class="max-w-[85%] rounded-2xl p-3 text-xs font-sans {{ $msgSender === 'hall_owner' ? 'bg-[#C6A15B] text-[#171513] font-medium' : (($msgSender === 'bot' || $msgSender === 'ai_concierge') ? 'bg-amber-100/70 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-stone-800 dark:text-stone-200' : 'bg-white dark:bg-[#1f1c18] border border-stone-200 dark:border-white/10 text-[#171513] dark:text-stone-200 shadow-sm') }}">
-                                @if($msgType === 'voice' && $msgVoice)
+                                @if($msgType === 'voice')
                                     <div class="space-y-1">
-                                        <audio controls class="w-full max-w-xs h-8">
-                                            <source src="{{ asset('storage/' . $msgVoice) }}" type="audio/webm">
-                                            Your browser does not support the audio element.
-                                        </audio>
+                                        <x-hall-chat-voice :message-id="$msgId" :available="$msgVoice" />
                                         @if($msgText)
                                             <p class="text-[11px] italic mt-1">{{ $msgText }}</p>
                                         @endif

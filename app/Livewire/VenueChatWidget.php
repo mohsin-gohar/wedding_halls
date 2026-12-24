@@ -6,6 +6,7 @@ use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\Package;
 use App\Rules\ClamAvClean;
+use App\Services\HallChatVoice;
 use App\Support\ShiftWindows;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,6 +34,7 @@ class VenueChatWidget extends Component
     #[Locked]
     public string $visitorSession = '';
 
+    #[Locked]
     public array $messages = [];
 
     /**
@@ -49,6 +51,18 @@ class VenueChatWidget extends Component
         $this->visitorIp = request()->ip() ?? '127.0.0.1';
         $this->visitorSession = session()->getId();
         $this->loadConversation();
+    }
+
+    public function hydrate(): void
+    {
+        abort_unless(Hall::publicVisible()->whereKey($this->hall->id)->exists(), 404);
+        $visitorIp = request()->ip() ?? '127.0.0.1';
+        $visitorSession = session()->getId();
+        if ($this->visitorIp !== $visitorIp || $this->visitorSession !== $visitorSession) {
+            $this->visitorIp = $visitorIp;
+            $this->visitorSession = $visitorSession;
+            $this->loadConversation();
+        }
     }
 
     #[On('toggleChat')]
@@ -173,6 +187,27 @@ class VenueChatWidget extends Component
 
     public function uploadVoice(): void
     {
+        try {
+            $this->persistVoiceRecording();
+        } finally {
+            $this->discardVoiceRecording();
+        }
+    }
+
+    public function cancelVoiceRecording(): void
+    {
+        $this->discardVoiceRecording();
+        $this->resetErrorBag('voiceRecording');
+    }
+
+    protected function discardVoiceRecording(): void
+    {
+        HallChatVoice::discardTemporaryUpload($this->voiceRecording);
+        $this->voiceRecording = null;
+    }
+
+    protected function persistVoiceRecording(): void
+    {
         if ($this->hitChatRateLimit('voice', 5, 600)) {
             $this->addError('voiceRecording', 'Too many voice messages. Please wait before sending another.');
 
@@ -184,21 +219,20 @@ class VenueChatWidget extends Component
         ]);
 
         $user = Auth::user();
-        $path = $this->voiceRecording->store('hall-voice-messages/'.$this->hall->id, 'public');
-
-        HallChatMessage::create([
-            'hall_id' => $this->hall->id,
+        $voice = app(HallChatVoice::class)->create($this->hall, $this->voiceRecording, [
             'user_id' => $user?->id,
             'ip_address' => $this->visitorIp,
             'session_id' => $this->visitorSession,
             'sender_type' => 'customer',
-            'message_type' => 'voice',
             'message' => 'Voice message',
-            'voice_file' => $path,
             'is_read' => false,
         ]);
 
-        $this->voiceRecording = null;
+        if (! $voice) {
+            $this->addError('voiceRecording', 'Voice storage is temporarily unavailable. Please send text or try again.');
+
+            return;
+        }
 
         if (! $this->humanOnlyMode) {
             $botReply = "🎙️ Shukriya! Aap ka voice message {$this->hall->name} ke concierge desk ko receive ho gaya hai. Hamara venue manager live sun kar foran yahan reply karega.";

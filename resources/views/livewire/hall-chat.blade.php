@@ -136,10 +136,7 @@
 
                                     @if($msg['message_type'] === 'voice')
                                         <div class="pt-1">
-                                            <audio controls class="w-full h-8" style="max-width: 260px;">
-                                                <source src="{{ Storage::url($msg['voice_file']) }}" type="audio/mpeg">
-                                                Your browser does not support audio playback.
-                                            </audio>
+                                            <x-hall-chat-voice :message-id="$msg['id']" :available="$msg['voice_available'] ?? false" width="260px" />
                                         </div>
                                     @else
                                         <div class="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
@@ -257,10 +254,7 @@
 
                             @if($msg['message_type'] === 'voice')
                                 <div class="pt-1.5">
-                                    <audio controls class="w-full h-8" style="max-width: 260px;">
-                                        <source src="{{ Storage::url($msg['voice_file']) }}" type="audio/mpeg">
-                                        Your browser does not support audio playback.
-                                    </audio>
+                                    <x-hall-chat-voice :message-id="$msg['id']" :available="$msg['voice_available'] ?? false" width="260px" />
                                 </div>
                             @else
                                 <div class="text-xs sm:text-sm leading-relaxed whitespace-pre-line">
@@ -307,6 +301,16 @@
 
             <!-- Message Input Console -->
             <div class="p-3.5 sm:p-4 border-t border-[#E7E5E4] dark:border-white/10 bg-white dark:bg-[#1a1714]">
+                @error('voiceRecording')
+                    <p role="alert" class="mb-2 text-xs font-semibold text-red-700 dark:text-red-300">{{ $message }}</p>
+                @enderror
+                @if($voiceRecording)
+                    <div class="mb-2 flex items-center gap-2 text-xs">
+                        <span>Voice file selected.</span>
+                        <button type="button" wire:click="uploadVoice" wire:loading.attr="disabled" wire:target="voiceRecording,uploadVoice" class="btn-gold !h-8 !px-3">Send voice</button>
+                        <button type="button" wire:click="cancelVoiceRecording" wire:loading.attr="disabled" wire:target="uploadVoice" class="px-3 py-1">Cancel voice</button>
+                    </div>
+                @endif
                 <form wire:submit.prevent="sendMessage" class="flex items-center gap-2.5">
                     <div class="relative flex-1">
                         <input type="text"
@@ -318,7 +322,7 @@
                     <!-- Voice Note Upload -->
                     <label class="cursor-pointer p-2.5 sm:p-3 rounded-xl border border-[#E7E5E4] dark:border-white/15 bg-[#F8F5EF] dark:bg-[#171513] text-stone-500 hover:text-[#C6A15B] hover:border-[#C6A15B] transition shrink-0"
                            title="Upload Voice Message">
-                        <input type="file" wire:model="voiceRecording" accept="audio/*" class="hidden">
+                        <input type="file" wire:model="voiceRecording" accept="audio/*" aria-label="Select a voice file" class="sr-only">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path>
                         </svg>

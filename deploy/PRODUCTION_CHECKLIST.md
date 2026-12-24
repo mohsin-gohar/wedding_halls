@@ -62,6 +62,16 @@ short enough to copy into a release ticket.
 - [ ] Seed/reference data (subscription plans, platform settings) exists.
 - [ ] Object storage bucket exists, has the expected region, and lifecycle/
       versioning rules are intentional.
+- [ ] Livewire temporary upload storage is the private local disk, independent
+      of the public gallery disk. On isolated staging, test voice Cancel (no
+      upload), scanner rejection (visible error, no retained voice or row;
+      temporary media and metadata removed), and verified Send (private file,
+      scoped playback, denied unrelated viewer). Never test with real recordings.
+- [ ] Webserver config denies direct legacy `/storage/hall-voice-messages/`
+      URLs, while legitimate public gallery assets remain accessible. Verify
+      Apache/LiteSpeed or Nginx and any CDN using a disposable synthetic file;
+      do not request existing recordings. Hold historical media unavailable
+      until an authorized inventory, scan, and restore/migration review.
 - [ ] Restore drill: a recent backup has been restored to a staging database.
 
 ## 5. Cache, queue, and scheduler

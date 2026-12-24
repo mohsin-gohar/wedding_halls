@@ -5,6 +5,9 @@
 
     RewriteEngine On
 
+    # Legacy chat audio was stored publicly. Never serve it directly.
+    RewriteRule ^storage/hall-voice-messages(?:/|$) - [F,L,NC]
+
     # 1. Force HTTPS on Production (Compatible with Hostinger SSL & Cloudflare)
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !https

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\HallChatVoiceController;
 use App\Http\Controllers\PrintProofDownloadController;
 use App\Http\Controllers\PublicAgentController;
 use App\Http\Controllers\PublicLegalDocumentController;
@@ -336,6 +337,8 @@ Route::get('/hall/{slug}', PublicHallDetails::class)->middleware('throttle:publi
 Route::get('/venues/{slug}/chat', HallChat::class)->middleware('throttle:public-pages')->name('public.venue.chat');
 Route::get('/hall/{slug}/chat', HallChat::class)->middleware('throttle:public-pages')->name('hall.chat');
 Route::get('/concierge', HallChat::class)->middleware('throttle:public-pages')->name('public.concierge');
+Route::get('/hall-chat/voice/{message}', HallChatVoiceController::class)
+    ->whereUuid('message')->middleware('throttle:public-pages')->name('hall-chat.voice');
 
 /*
 |--------------------------------------------------------------------------

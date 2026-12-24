@@ -129,7 +129,7 @@ return [
     */
 
     'temporary_file_upload' => [
-        'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
+        'disk' => 'local', // Temporary uploads must stay on the private local disk, independent of public media storage.
         'rules' => ['required', 'file', 'max:51200'],       // Match the largest validated vendor media upload (50MB).
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => 'throttle:10,1',                        // Rate-limit temporary uploads to prevent abuse.

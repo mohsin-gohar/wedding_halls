@@ -23,6 +23,7 @@ class ConciergeChatbotTest extends TestCase
         parent::setUp();
         $this->seed();
         Storage::fake('public');
+        Storage::fake('local');
     }
 
     public function test_concierge_routes_render_cleanly(): void
