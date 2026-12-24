@@ -29,7 +29,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
 
       - name: Install Composer dependencies
@@ -125,6 +125,7 @@ jobs:
         env:
           MYSQL_ROOT_PASSWORD: rootpassword
           MYSQL_DATABASE: riwaj_grand_test
+          MYSQL_ROOT_HOST: "%" # disposable CI service only
           MYSQL_USER: riwaj
           MYSQL_PASSWORD: rootpassword
         ports:
@@ -159,7 +160,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
 
       - name: Install Composer dependencies
@@ -218,6 +219,11 @@ jobs:
       - name: Run tests
         run: php artisan test
 
+      - name: Verify encrypted MySQL restore with exec disabled
+        env:
+          CI_MYSQL_ROOT_PASSWORD: rootpassword
+        run: bash tests/Operations/mysql-dr-restore.sh
+
   browser:
     name: Playwright browser QA
     runs-on: ubuntu-latest
@@ -252,7 +258,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: npm
 
       - name: Install Composer dependencies
@@ -307,6 +313,18 @@ jobs:
 
       - name: Run Playwright suite
         run: npx playwright test
+
+      - name: Verify production-shaped voice scanner rejection
+        run: |
+          APP_ENV=production FORCE_HTTPS=false SESSION_SECURE_COOKIE=false APP_URL=http://127.0.0.1:8001 php artisan serve --host=127.0.0.1 --port=8001 > storage/logs/voice-rejection-serve.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8001/up >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8001/up >/dev/null
+          RIWAJ_QA_BASE_URL=http://127.0.0.1:8001 RIWAJ_QA_EXPECT_SCAN_REJECTION=1 npx playwright test tests/browser/voice-consent.spec.ts
 
       - name: Upload Playwright artifacts
         if: always()

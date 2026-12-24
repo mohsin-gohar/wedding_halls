@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: 'test-results/playwright-report' }]],
   outputDir: 'test-results/playwright-artifacts',
   use: {
-    baseURL: 'http://127.0.0.1:8000',
+    baseURL: process.env.RIWAJ_QA_BASE_URL || 'http://127.0.0.1:8000',
     headless: true,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

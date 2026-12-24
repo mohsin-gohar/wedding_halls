@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Console\Commands\BackupDatabaseCommand;
+use App\Console\Commands\RestoreTestDatabaseCommand;
 use App\Models\PlatformSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -63,6 +64,54 @@ class BackupAndDisasterRecoveryTest extends TestCase
             '--destination' => $this->testBackupDir, '--verify-only' => true,
         ]));
         $this->assertStringContainsString('Empty backup archive', Artisan::output());
+    }
+
+    public function test_restore_archive_discovery_excludes_metadata_and_plaintext_work_files(): void
+    {
+        $archive = $this->testBackupDir.'/backup_probe_2026.sql.enc';
+        File::put($archive, 'synthetic encrypted fixture');
+        File::put($archive.'.rows.json', '{}');
+        File::put($archive.'.sha256', 'checksum');
+        File::put($this->testBackupDir.'/dr_temp_backup_probe_2026.sql', 'synthetic temporary fixture');
+        touch($archive, time() - 100);
+        $lookup = new ReflectionMethod(RestoreTestDatabaseCommand::class, 'latestArchive');
+        $this->assertSame($archive, $lookup->invoke(new RestoreTestDatabaseCommand, $this->testBackupDir));
+        File::delete($archive);
+        $this->assertNull($lookup->invoke(new RestoreTestDatabaseCommand, $this->testBackupDir));
+    }
+
+    public function test_restore_and_verify_reject_snapshot_without_integrity_metadata(): void
+    {
+        $file = $this->testBackupDir.'/backup_probe.sql';
+        File::put($file, 'CREATE TABLE example (id INT);');
+        File::put($file.'.sha256', hash_file('sha256', $file).'  backup_probe.sql');
+        $this->assertSame(1, Artisan::call('backup:restore-test', ['--file' => $file, '--force-dr-test-db' => true]));
+        $this->assertStringContainsString('Checksum and row-count manifest are required', Artisan::output());
+        $this->assertSame(1, Artisan::call('backup:database', ['--destination' => $this->testBackupDir, '--verify-only' => true]));
+        $this->assertStringContainsString('Missing or invalid row-count manifest', Artisan::output());
+        File::put($file.'.rows.json', json_encode(['format' => 'riwaj-grand-row-counts-v1', 'table_count' => 1, 'total_rows' => 99, 'tables' => ['example' => 0]]));
+        $this->assertSame(1, Artisan::call('backup:restore-test', ['--file' => $file, '--force-dr-test-db' => true]));
+        $this->assertStringContainsString('invalid or inconsistent', Artisan::output());
+    }
+
+    public function test_restore_grants_must_be_exact_and_not_global_or_wildcard(): void
+    {
+        $method = new ReflectionMethod(RestoreTestDatabaseCommand::class, 'grantsAreScoped');
+        $command = new RestoreTestDatabaseCommand;
+        $usage = 'GRANT USAGE ON *.* TO `ci`@`%`';
+        $exact = 'GRANT ALL PRIVILEGES ON `riwaj\_grand\_dr\_test`.* TO `ci`@`%`';
+        $wildcard = 'GRANT ALL PRIVILEGES ON `riwaj_grand_dr_test`.* TO `ci`@`%`';
+        $this->assertTrue($method->invoke($command, [$usage, $exact], 'riwaj_grand_dr_test', false));
+        $this->assertFalse($method->invoke($command, [$usage, $wildcard], 'riwaj_grand_dr_test', false));
+        $this->assertTrue($method->invoke($command, [$usage, $wildcard], 'riwaj_grand_dr_test', true));
+        $this->assertFalse($method->invoke($command, [$usage, $exact, 'GRANT SELECT ON *.* TO `ci`@`%`'], 'riwaj_grand_dr_test', false));
+        $this->assertFalse($method->invoke($command, [$usage, $exact.' WITH GRANT OPTION'], 'riwaj_grand_dr_test', false));
+    }
+
+    public function test_restore_refuses_arbitrary_database_before_reading_backup(): void
+    {
+        $this->assertSame(1, Artisan::call('backup:restore-test', ['--target-db' => 'another_production_database', '--force-dr-test-db' => true]));
+        $this->assertStringContainsString('distinct, explicitly designated DR test database', Artisan::output());
     }
 
     public function test_backup_database_command_creates_backup_and_checksum_file(): void

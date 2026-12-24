@@ -72,7 +72,19 @@ short enough to copy into a release ticket.
       Apache/LiteSpeed or Nginx and any CDN using a disposable synthetic file;
       do not request existing recordings. Hold historical media unavailable
       until an authorized inventory, scan, and restore/migration review.
-- [ ] Restore drill: a recent backup has been restored to a staging database.
+- [ ] Verify an authenticated database archive with its checksum and row-count
+      manifest. For `backup:restore-test`, provision a **fresh empty** MySQL 8
+      database and a dedicated account with grants only on that database.
+      On the isolated operator runner supply `RIWAJ_DR_DB_HOST`,
+      `RIWAJ_DR_DB_PORT`, `RIWAJ_DR_DB_DATABASE` (name ending `_dr_test`),
+      `RIWAJ_DR_DB_USERNAME`, and `RIWAJ_DR_DB_PASSWORD` securely. Never reuse
+      the source application's account or grant rights on other databases.
+      Escape underscores in MySQL database-level grants unless the server
+      treats them literally. Run `php artisan backup:restore-test --file=/secure/path/backup.sql.enc --force-dr-test-db`.
+      Confirm `RESTORE VERIFIED`; never rerun on a populated target. Legacy
+      unauthenticated encrypted archives need a separately reviewed recovery.
+      The CI probe uses a committed synthetic row with PHP `exec` disabled;
+      this does not prove a production or uploaded-file restore.
 
 ## 5. Cache, queue, and scheduler
 

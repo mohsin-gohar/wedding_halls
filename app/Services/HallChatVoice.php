@@ -6,6 +6,7 @@ use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\User;
 use App\Support\PermissionMatrix;
+use App\Support\VoiceAudioFormat;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -20,12 +21,13 @@ class HallChatVoice
     {
         $disk = Storage::disk('local');
         $directory = 'hall-chat-voice/'.$hall->id;
-        $extension = strtolower((string) $file->guessExtension());
-        if (preg_match('/^[a-z0-9]+$/D', $extension) !== 1) {
+        $source = $file->getRealPath();
+        $format = is_string($source) ? VoiceAudioFormat::inspect($source) : null;
+        if ($format === null) {
             return null;
         }
 
-        $filename = Str::random(40).'.'.$extension;
+        $filename = Str::random(40).'.'.$format['extension'];
         $path = $directory.'/'.$filename;
         // Livewire's TemporaryUploadedFile::storeAs can report the path even
         // if the underlying disk returned false. Verify the actual write.

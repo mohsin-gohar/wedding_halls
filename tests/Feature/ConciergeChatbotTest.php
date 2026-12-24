@@ -9,9 +9,9 @@ use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Tests\Support\HallVoiceFixture;
 use Tests\TestCase;
 
 class ConciergeChatbotTest extends TestCase
@@ -103,7 +103,7 @@ class ConciergeChatbotTest extends TestCase
         $this->assertStringContainsString('floral stage setup', $customerMsg->message);
 
         // 4. Voice note upload
-        $fakeAudio = UploadedFile::fake()->create('note.mp3', 100, 'audio/mpeg');
+        $fakeAudio = HallVoiceFixture::upload();
         $widget->set('voiceRecording', $fakeAudio)
             ->call('uploadVoice')
             ->assertHasNoErrors();
@@ -208,7 +208,7 @@ class ConciergeChatbotTest extends TestCase
         $this->assertStringContainsString('Power Backup', $botFacilityReply->message);
 
         // 4. Voice message upload
-        $fakeAudio = UploadedFile::fake()->create('inquiry.mp3', 250, 'audio/mpeg');
+        $fakeAudio = HallVoiceFixture::upload();
 
         Livewire::test(HallChat::class, ['slug' => $hall->slug])
             ->set('voiceRecording', $fakeAudio)

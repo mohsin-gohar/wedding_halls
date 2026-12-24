@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\AuditLog;
+use App\Support\BackupSnapshotManifest;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -61,13 +62,14 @@ class BackupDatabaseCommand extends Command
         $dbConfig = Config::get("database.connections.{$connection}", []);
         $dbName = (string) ($dbConfig['database'] ?? 'riwaj_grand');
         $safeDbName = preg_replace('/[^A-Za-z0-9._-]+/', '_', $dbName) ?: 'database';
-        $timestamp = date('Y-m-d_H-i-s');
+        $timestamp = date('Y-m-d_H-i-s').'_'.bin2hex(random_bytes(4));
         $rawDumpFile = $destDir."/backup_{$safeDbName}_{$timestamp}.sql";
 
         $this->line("Target Database Engine : <info>{$connection}</info>");
         $this->line("Database Name          : <info>{$dbName}</info>");
         $this->line("Backup Destination     : <info>{$destDir}</info>");
 
+        $shouldEncrypt = $this->option('encrypt') || env('BACKUP_ENCRYPTION_ENABLED', false);
         try {
             $dumpSuccess = false;
             $exportedRowCounts = null;
@@ -78,43 +80,21 @@ class BackupDatabaseCommand extends Command
                 if ($dbPath !== ':memory:' && File::exists($dbPath)) {
                     // A file-backed SQLite database is backed up as an exact
                     // copy of the database file.
-                    File::copy($dbPath, $rawDumpFile);
-                    $dumpSuccess = true;
+                    $dumpSuccess = File::copy($dbPath, $rawDumpFile);
                 } else {
                     // In-memory (or not yet created) SQLite: export schema and
                     // rows as SQL. Writing a header-only placeholder here used
                     // to be reported as a successful backup.
                     $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
                 }
-            } elseif (! function_exists('exec') || DB::connection($connection)->getPdo()->inTransaction()) {
-                // Shared hosts can disable exec. An external dump also cannot
-                // see this connection's uncommitted rows.
-                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
             } else {
-                // MySQL / MariaDB dump generator
-                $host = escapeshellarg((string) ($dbConfig['host'] ?? '127.0.0.1'));
-                $port = escapeshellarg((string) ($dbConfig['port'] ?? '3306'));
-                $user = escapeshellarg((string) ($dbConfig['username'] ?? 'root'));
-                $pass = (string) ($dbConfig['password'] ?? '');
-                $db = escapeshellarg($dbName);
-
-                $passArg = $pass !== '' ? '-p'.escapeshellarg($pass) : '';
-                $nullRedirect = PHP_OS_FAMILY === 'Windows' ? '2>NUL' : '2>/dev/null';
-                $cmd = "mysqldump -h {$host} -P {$port} -u {$user} {$passArg} {$db} > ".escapeshellarg($rawDumpFile)." {$nullRedirect}";
-
-                $resultCode = 1;
-                $output = [];
-                @exec($cmd, $output, $resultCode);
-
-                if ($resultCode === 0 && File::exists($rawDumpFile) && File::size($rawDumpFile) > 0) {
-                    $dumpSuccess = true;
-                } else {
-                    // Fallback SQL schema/data exporter if mysqldump CLI binary is not in PATH
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
-                }
+                // One in-process, repeatable-read snapshot keeps data and
+                // manifest in sync and never exposes a password to shell argv.
+                // It also works when shared hosting disables exec().
+                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
             }
 
-            if (! $dumpSuccess || ! File::exists($rawDumpFile)) {
+            if (! $dumpSuccess || ! File::exists($rawDumpFile) || File::size($rawDumpFile) === 0) {
                 throw new RuntimeException('Database dump generation failed.');
             }
 
@@ -127,9 +107,11 @@ class BackupDatabaseCommand extends Command
             $finalFile = $rawDumpFile;
 
             // Handle Authenticated Encryption (Encrypt-then-MAC AES-256-CBC + HMAC-SHA256)
-            $shouldEncrypt = $this->option('encrypt') || env('BACKUP_ENCRYPTION_ENABLED', false);
             if ($shouldEncrypt) {
                 $encKey = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
+                if ($encKey === '') {
+                    throw new RuntimeException('Backup encryption key is unavailable.');
+                }
                 $encryptedFile = $rawDumpFile.'.enc';
                 $contents = File::get($rawDumpFile);
                 $iv = random_bytes(16);
@@ -137,13 +119,18 @@ class BackupDatabaseCommand extends Command
                 $macKey = hash_hkdf('sha256', $encKey, 32, 'riwaj_backup_mac');
 
                 $cipherText = openssl_encrypt($contents, 'AES-256-CBC', $cipherKey, OPENSSL_RAW_DATA, $iv);
+                if ($cipherText === false) {
+                    throw new RuntimeException('Backup encryption failed.');
+                }
                 $mac = hash_hmac('sha256', $iv.$cipherText, $macKey, true);
 
                 // Authenticated Payload: MAGIC (7) + IV (16) + MAC (32) + CIPHERTEXT
                 $authPayload = 'ENC:v2:'.$iv.$mac.$cipherText;
 
-                File::put($encryptedFile, $authPayload);
-                File::delete($rawDumpFile);
+                $this->writeExact($encryptedFile, $authPayload);
+                if (! File::delete($rawDumpFile)) {
+                    throw new RuntimeException('Could not remove the temporary plaintext dump.');
+                }
                 $finalFile = $encryptedFile;
                 $this->line('<info>✅</info> Backup payload encrypted with Authenticated AES-256-CBC + HMAC-SHA256');
             }
@@ -151,7 +138,7 @@ class BackupDatabaseCommand extends Command
             // Generate SHA256 Checksum
             $checksum = hash_file('sha256', $finalFile);
             $checksumFile = $finalFile.'.sha256';
-            File::put($checksumFile, $checksum.'  '.basename($finalFile)."\n");
+            $this->writeExact($checksumFile, $checksum.'  '.basename($finalFile)."\n");
 
             // Row-count manifest: the restore drill validates against this.
             $this->writeRowCountManifest($finalFile, $connection, $snapshotRowCounts);
@@ -180,6 +167,9 @@ class BackupDatabaseCommand extends Command
 
             return self::SUCCESS;
         } catch (Throwable $e) {
+            if ($shouldEncrypt && File::exists($rawDumpFile)) {
+                File::delete($rawDumpFile);
+            }
             $this->error('Database backup failed: '.$e->getMessage());
             Log::error('Riwaj Grand database backup failed: '.$e->getMessage(), ['exception' => $e]);
 
@@ -245,7 +235,7 @@ class BackupDatabaseCommand extends Command
                 $header .= "SET FOREIGN_KEY_CHECKS=0;\n\n";
             }
 
-            File::put($targetFile, $header);
+            $this->writeExact($targetFile, $header);
 
             $tables = $this->listBackupTables($pdo, $driver, $schemaName);
 
@@ -253,12 +243,12 @@ class BackupDatabaseCommand extends Command
             foreach ($tables as $table) {
                 $createSql = $this->createTableSql($pdo, $driver, $table);
 
-                File::append($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n");
+                $this->appendExact($targetFile, 'DROP TABLE IF EXISTS '.$this->quoteIdentifier($driver, $table).";\n{$createSql};\n\n");
                 $rowCounts[$table] = $this->appendTableRows($targetFile, $pdo, $driver, $table);
             }
 
             if ($driver === 'mysql') {
-                File::append($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n");
+                $this->appendExact($targetFile, "SET FOREIGN_KEY_CHECKS=1;\n");
             }
 
             if ($tables === []) {
@@ -325,23 +315,31 @@ class BackupDatabaseCommand extends Command
      */
     protected function writeRowCountManifest(string $finalFile, string $connection, array $rowCounts): void
     {
-        try {
-            $manifest = [
-                'format' => 'riwaj-grand-row-counts-v1',
-                'connection' => $connection,
-                'generated_at' => date('c'),
-                'table_count' => count($rowCounts),
-                'total_rows' => array_sum($rowCounts),
-                'tables' => $rowCounts,
-            ];
+        if ($rowCounts === []) {
+            throw new RuntimeException('Backup has no snapshot row counts.');
+        }
+        $manifest = [
+            'format' => 'riwaj-grand-row-counts-v1',
+            'connection' => $connection,
+            'generated_at' => date('c'),
+            'table_count' => count($rowCounts),
+            'total_rows' => array_sum($rowCounts),
+            'tables' => $rowCounts,
+        ];
+        $this->writeExact($finalFile.'.rows.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
 
-            File::put(
-                $finalFile.'.rows.json',
-                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)
-            );
-        } catch (Throwable) {
-            // A missing manifest must not fail the backup itself; the drill
-            // falls back to comparing against the live source database.
+    protected function writeExact(string $path, string $contents): void
+    {
+        if (File::put($path, $contents) !== strlen($contents)) {
+            throw new RuntimeException('Backup file write was incomplete.');
+        }
+    }
+
+    protected function appendExact(string $path, string $contents): void
+    {
+        if (File::append($path, $contents) !== strlen($contents)) {
+            throw new RuntimeException('Backup file append was incomplete.');
         }
     }
 
@@ -419,17 +417,17 @@ class BackupDatabaseCommand extends Command
             )).')';
 
             if (count($batch) >= 200) {
-                File::append($targetFile, $insertHeader.implode(",\n", $batch).";\n");
+                $this->appendExact($targetFile, $insertHeader.implode(",\n", $batch).";\n");
                 $batch = [];
             }
         }
 
         if ($batch !== [] && $insertHeader !== null) {
-            File::append($targetFile, $insertHeader.implode(",\n", $batch).";\n");
+            $this->appendExact($targetFile, $insertHeader.implode(",\n", $batch).";\n");
         }
 
         if ($insertHeader !== null) {
-            File::append($targetFile, "\n");
+            $this->appendExact($targetFile, "\n");
         }
 
         return $rowCount;
@@ -517,6 +515,13 @@ class BackupDatabaseCommand extends Command
             $checksumFile = $path.'.sha256';
             if (! File::exists($checksumFile)) {
                 $this->warn('Missing checksum for: '.basename($path));
+                $failed++;
+
+                continue;
+            }
+
+            if (BackupSnapshotManifest::read($path.'.rows.json') === null) {
+                $this->error('Missing or invalid row-count manifest for: '.basename($path));
                 $failed++;
 
                 continue;

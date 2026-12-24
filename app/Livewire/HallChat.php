@@ -6,6 +6,7 @@ use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\Package;
 use App\Rules\ClamAvClean;
+use App\Rules\VoiceAudio;
 use App\Services\HallChatVoice;
 use App\Support\ShiftWindows;
 use Illuminate\Support\Facades\Auth;
@@ -235,7 +236,7 @@ class HallChat extends Component
         }
 
         $this->validate([
-            'voiceRecording' => ['bail', 'required', 'file', 'mimetypes:audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/m4a,audio/webm', 'mimes:mp3,wav,ogg,m4a,webm', 'max:5120', new ClamAvClean], // 5MB
+            'voiceRecording' => ['bail', 'required', 'file', 'max:5120', new VoiceAudio, new ClamAvClean], // 5MB
         ]);
 
         $user = Auth::user();
