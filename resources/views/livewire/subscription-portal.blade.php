@@ -1,8 +1,14 @@
 <div class="max-w-6xl mx-auto px-4 sm:px-8 py-8 space-y-6 font-sans">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E7E5E4] dark:border-white/10">
         <div>
-            <h1 class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal">Subscription &amp; Billing</h1>
-            <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">Review your plan, request a <strong>CASH</strong> renewal, or cancel at period end. Prices are shown in PKR.</p>
+            <h1 class="font-serif-luxury text-2xl sm:text-3xl text-[#171513] dark:text-white font-normal">{{ $billingEnabled ? 'Subscription & Billing' : 'Complimentary Access' }}</h1>
+            <p class="text-xs text-stone-500 dark:text-stone-400 mt-1">
+                @if($billingEnabled)
+                    Review your plan, request a <strong>CASH</strong> renewal, or cancel at period end. Prices are shown in PKR.
+                @else
+                    Review your complimentary access window and preserved account history. Paid billing is disabled during free launch.
+                @endif
+            </p>
         </div>
         <a href="{{ route('help', ['search' => 'subscription']) }}" class="btn-outline-gold !h-9 !px-4 text-xs">Help</a>
         <span class="self-start px-3 py-1 text-[10px] font-mono font-bold uppercase tracking-wider rounded-full
@@ -25,23 +31,23 @@
             <span class="block font-cinzel text-lg font-bold text-[#171513] dark:text-white mt-1">{{ $tenant->subscriptionPlan?->name ?? $tenant->subscription_plan ?? 'Complimentary' }}</span>
         </div>
         <div class="p-5 border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-white/5">
-            <span class="block text-[10px] font-mono uppercase text-stone-500">Billing cycle</span>
-            <span class="block font-cinzel text-lg font-bold text-[#171513] dark:text-white mt-1">{{ $tenant->billing_cycle ?? 'MONTHLY' }}</span>
+            <span class="block text-[10px] font-mono uppercase text-stone-500">{{ $billingEnabled ? 'Billing cycle' : 'Access type' }}</span>
+            <span class="block font-cinzel text-lg font-bold text-[#171513] dark:text-white mt-1">{{ $billingEnabled ? ($tenant->billing_cycle ?? 'MONTHLY') : 'Complimentary' }}</span>
         </div>
         <div class="p-5 border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-white/5">
             <span class="block text-[10px] font-mono uppercase text-stone-500">Expires</span>
-            <span class="block font-cinzel text-lg font-bold text-[#171513] dark:text-white mt-1">{{ $tenant->subscription_expires_at?->format('d M Y') ?? 'No paid expiry' }}</span>
+            <span class="block font-cinzel text-lg font-bold text-[#171513] dark:text-white mt-1">{{ $tenant->subscription_expires_at?->format('d M Y') ?? 'No expiry recorded' }}</span>
             @if($daysRemaining !== null)
                 <span class="block text-[10px] text-stone-500 mt-1">{{ $daysRemaining }} day(s) remaining</span>
             @endif
         </div>
         <div class="p-5 border border-[#E7E5E4] dark:border-white/10 bg-[#F8F5EF] dark:bg-white/5">
-            <span class="block text-[10px] font-mono uppercase text-stone-500">Renewal status</span>
+            <span class="block text-[10px] font-mono uppercase text-stone-500">{{ $billingEnabled ? 'Renewal status' : 'Access status' }}</span>
             @if($tenant->cancel_at_period_end)
                 <span class="block font-cinzel text-lg font-bold text-red-600 mt-1">Cancels at period end</span>
                 <button type="button" wire:click="resumeSubscription" class="mt-2 tbtn tbtn-green text-[10px]">Resume subscription</button>
             @else
-                <span class="block font-cinzel text-lg font-bold text-emerald-600 mt-1">Active renewal</span>
+                <span class="block font-cinzel text-lg font-bold text-emerald-600 mt-1">{{ $billingEnabled ? 'Active renewal' : 'No cancellation requested' }}</span>
                 <button type="button" wire:click="requestCancellation"
                         wire:confirm="Cancel at the end of the current period? Access continues until expiry and your data is preserved."
                         class="mt-2 tbtn tbtn-red text-[10px]">Cancel at period end</button>
@@ -53,14 +59,18 @@
     <div class="border border-[#E7E5E4] dark:border-white/10 p-5 space-y-4">
         <div class="flex items-start justify-between gap-3">
             <div>
-                <h2 class="font-mono text-xs uppercase tracking-wider text-stone-500">Request a renewal (CASH)</h2>
-                <p class="text-[11px] text-stone-500 mt-1">A request stays <strong>PENDING</strong> until authorized platform finance staff verify the physical cash. No online payment is accepted and nothing is auto-charged.</p>
+                @if($billingEnabled)
+                    <h2 class="font-mono text-xs uppercase tracking-wider text-stone-500">Request a renewal (CASH)</h2>
+                    <p class="text-[11px] text-stone-500 mt-1">A request stays <strong>PENDING</strong> until authorized platform finance staff verify the physical cash. No online payment is accepted and nothing is auto-charged.</p>
+                @else
+                    <h2 class="font-mono text-xs uppercase tracking-wider text-stone-500">Complimentary access extension</h2>
+                @endif
             </div>
         </div>
 
         @if(! $billingEnabled)
             <div class="p-3 border border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 text-xs">
-                SaaS billing is currently disabled (free launch). Renewal requests are unavailable until the platform enables billing.
+                Paid renewal is disabled during free launch. If your access window has ended and you are eligible, contact the platform administrator to request a no-charge extension. Do not submit a payment.
             </div>
         @else
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">

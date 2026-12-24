@@ -666,6 +666,7 @@ class SubscriptionService
                 ->pluck('id');
 
             $notification = app(NotificationService::class);
+            $billingEnabled = $this->billingEnabled();
 
             foreach ($recipients as $userId) {
                 if ($transition['action'] === 'EXPIRED') {
@@ -673,7 +674,9 @@ class SubscriptionService
                         (string) $userId,
                         'SUBSCRIPTION_EXPIRED',
                         'Subscription expired',
-                        'Your subscription has expired. Historical hall, booking and financial data is preserved. Renew from your subscription portal to restore full access.',
+                        $billingEnabled
+                            ? 'Your subscription has expired. Historical hall, booking and financial data is preserved. Renew from your subscription portal to restore full access.'
+                            : 'Your complimentary access window has ended. Historical hall, booking and financial data is preserved. Contact the platform administrator to request a no-charge extension if eligible; paid renewal is disabled.',
                         $tenantId
                     );
                 } else {
@@ -681,7 +684,9 @@ class SubscriptionService
                         (string) $userId,
                         'SUBSCRIPTION_GRACE_PERIOD',
                         'Subscription grace period',
-                        'Your subscription has expired and entered the 3-day grace period. Please renew to avoid losing access to paid features.',
+                        $billingEnabled
+                            ? 'Your subscription has expired and entered the 3-day grace period. Please renew to avoid losing access to paid features.'
+                            : 'Your complimentary access window has ended and entered the 3-day grace period. Contact the platform administrator to request a no-charge extension if eligible before operations lock; paid renewal is disabled.',
                         $tenantId
                     );
                 }

@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Livewire\SubscriptionPortal;
+use App\Models\Notification;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -43,6 +45,50 @@ class SubscriptionPortalTest extends TestCase
             'role' => 'ROLE_TENANT_OWNER',
             'status' => 'ACTIVE',
         ]);
+    }
+
+    public function test_free_launch_expiry_and_grace_messages_show_no_charge_extension(): void
+    {
+        config(['platform.billing_enabled' => false, 'mail.default' => 'array', 'services.sms.driver' => 'null']);
+        foreach ([1 => 'SUBSCRIPTION_GRACE_PERIOD', 4 => 'SUBSCRIPTION_EXPIRED'] as $days => $type) {
+            $tenant = $this->tenant();
+            $tenant->update(['subscription_expires_at' => now()->subDays($days)]);
+            $owner = $this->owner($tenant);
+            $owner->update(['email_notifications_enabled' => false, 'sms_notifications_enabled' => false]);
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+            $notice = Notification::query()->where('user_id', $owner->id)->where('type', $type)->sole();
+            $this->assertStringContainsString('platform administrator', $notice->message);
+            $this->assertStringContainsString('no-charge extension if eligible', $notice->message);
+            $this->assertStringNotContainsString('paid features', $notice->message);
+            $this->assertNull($notice->email_sent_at);
+            $this->assertNull($notice->sms_sent_at);
+
+            Livewire::actingAs($owner)->test(SubscriptionPortal::class)
+                ->assertSee('Complimentary Access')
+                ->assertSee('request a no-charge extension')
+                ->assertDontSee('Request a renewal (CASH)')
+                ->assertDontSee('Submit CASH Renewal Request');
+        }
+        $this->assertSame(0, SubscriptionPayment::query()->where('status', 'PENDING')->count());
+    }
+
+    public function test_paid_mode_preserves_cash_renewal_messages_and_portal(): void
+    {
+        config(['platform.billing_enabled' => true, 'mail.default' => 'array', 'services.sms.driver' => 'null']);
+        foreach ([1 => 'SUBSCRIPTION_GRACE_PERIOD', 4 => 'SUBSCRIPTION_EXPIRED'] as $days => $type) {
+            $tenant = $this->tenant();
+            $tenant->update(['subscription_expires_at' => now()->subDays($days)]);
+            $owner = $this->owner($tenant);
+            $owner->update(['email_notifications_enabled' => false, 'sms_notifications_enabled' => false]);
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+            $notice = Notification::query()->where('user_id', $owner->id)->where('type', $type)->sole();
+            $this->assertStringContainsString('renew', strtolower($notice->message));
+            $this->assertStringNotContainsString('no-charge extension', $notice->message);
+            Livewire::actingAs($owner)->test(SubscriptionPortal::class)
+                ->assertSee('Request a renewal (CASH)')
+                ->assertSee('Submit CASH Renewal Request')
+                ->assertDontSee('request a no-charge extension');
+        }
     }
 
     public function test_renewal_is_blocked_when_billing_disabled(): void
