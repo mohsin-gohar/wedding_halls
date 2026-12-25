@@ -69,7 +69,7 @@ class BackupDatabaseCommand extends Command
         $this->line("Database Name          : <info>{$dbName}</info>");
         $this->line("Backup Destination     : <info>{$destDir}</info>");
 
-        $shouldEncrypt = $this->option('encrypt') || env('BACKUP_ENCRYPTION_ENABLED', false);
+        $shouldEncrypt = $this->option('encrypt') || config('backup.encryption_enabled', false);
         try {
             $dumpSuccess = false;
             $exportedRowCounts = null;
@@ -108,7 +108,7 @@ class BackupDatabaseCommand extends Command
 
             // Handle Authenticated Encryption (Encrypt-then-MAC AES-256-CBC + HMAC-SHA256)
             if ($shouldEncrypt) {
-                $encKey = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
+                $encKey = (string) ($this->option('key') ?: (config('backup.encryption_key') ?? config('app.key')));
                 if ($encKey === '') {
                     throw new RuntimeException('Backup encryption key is unavailable.');
                 }

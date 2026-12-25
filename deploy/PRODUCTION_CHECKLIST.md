@@ -83,8 +83,15 @@ short enough to copy into a release ticket.
       treats them literally. Run `php artisan backup:restore-test --file=/secure/path/backup.sql.enc --force-dr-test-db`.
       Confirm `RESTORE VERIFIED`; never rerun on a populated target. Legacy
       unauthenticated encrypted archives need a separately reviewed recovery.
-      The CI probe uses a committed synthetic row with PHP `exec` disabled;
-      this does not prove a production or uploaded-file restore.
+      Set and escrow a separate stable `BACKUP_ENCRYPTION_KEY` outside the
+      hosting account; configure that same key on the isolated restore runner.
+      Rebuild Laravel's configuration cache after changing backup settings.
+      Existing archives encrypted using the application key still require that
+      original key; retain it securely until those archives expire.
+      The CI probe uses a committed synthetic row, cached configuration with
+      a dedicated environment-file-only key, independent application keys
+      and PHP `exec` disabled; it also rejects a wrong backup key.
+      This does not prove a production or uploaded-file restore.
 
 ## 5. Cache, queue, and scheduler
 

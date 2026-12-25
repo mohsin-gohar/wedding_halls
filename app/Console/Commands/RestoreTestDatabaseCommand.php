@@ -153,7 +153,7 @@ class RestoreTestDatabaseCommand extends Command
 
     protected function decrypt(string $payload): string
     {
-        $key = (string) ($this->option('key') ?: env('BACKUP_ENCRYPTION_KEY', config('app.key')));
+        $key = (string) ($this->option('key') ?: (config('backup.encryption_key') ?? config('app.key')));
         if ($key === '' || ! str_starts_with($payload, 'ENC:v2:') || strlen($payload) < 71) {
             throw new RuntimeException('Invalid authenticated backup format or missing key.');
         }
