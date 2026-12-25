@@ -10,7 +10,7 @@
                 Password Reset ✓
             </h2>
             <p class="mt-2 text-center text-stone-600 dark:text-stone-400 text-sm">
-                Your password has been changed successfully. Redirecting you to your dashboard...
+                Your password has been changed successfully. Redirecting you...
             </p>
         @else
             <h2 class="mt-6 text-center text-3xl font-extrabold text-[#171513] tracking-tight sm:text-4xl">

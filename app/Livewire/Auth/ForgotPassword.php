@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Auth;
 
+use App\Support\MailDeliveryPath;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Throwable;
 
 #[Layout('components.layouts.auth', ['title' => 'Forgot Password — Riwaj Grand'])]
 class ForgotPassword extends Component
@@ -37,18 +40,33 @@ class ForgotPassword extends Component
 
         RateLimiter::hit($throttleKey, 60);
 
-        // Livewire update payloads carry component state, not top-level
-        // request fields. Pass the validated component state explicitly.
-        $status = Password::sendResetLink(['email' => $this->email]);
+        $this->errorMessage = null;
+        $this->feedbackMessage = null;
+        $this->resetLinkSent = false;
 
-        if ($status === Password::RESET_LINK_SENT || $status === Password::INVALID_USER) {
-            // Never reveal whether the address exists (account enumeration).
-            $this->resetLinkSent = true;
-            $this->feedbackMessage = 'If an account exists for that email address, we have sent a password reset link. Please check your inbox.';
-            $this->email = '';
-        } else {
-            $this->errorMessage = __($status);
+        $mailer = (string) (config('mail.driver') ?? config('mail.default'));
+        // Permit only the isolated test array transport, never log or a
+        // mixed delivery/log fallback. Do this before minting any token.
+        $testArray = app()->environment('testing') && $mailer === 'array'
+            && config('mail.mailers.array.transport') === 'array'
+            && blank(config('mail.mailers.array.url'));
+        if (! $testArray && ! MailDeliveryPath::isDeliveryOnly($mailer)) {
+            $this->errorMessage = 'Password recovery email is temporarily unavailable. Please try again later or contact support.';
+
+            return;
         }
+
+        // Do not expose user existence, broker throttling, transport errors,
+        // reset tokens or email bodies to the caller or application logs.
+        try {
+            Password::sendResetLink(['email' => $this->email]);
+        } catch (Throwable) {
+            Log::warning('Password recovery delivery attempt failed.');
+        }
+
+        $this->resetLinkSent = true;
+        $this->feedbackMessage = 'If an account exists and email delivery is available, you will receive a password reset link. Please check your inbox.';
+        $this->email = '';
     }
 
     public function render()

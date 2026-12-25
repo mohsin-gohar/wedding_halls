@@ -9,15 +9,24 @@ use Illuminate\Support\Facades\RateLimiter;
 /** Apply the same account and tenant eligibility before any web portal session is created. */
 class PortalLogin
 {
+    public static function rejectionMessage(User $user): ?string
+    {
+        if ($user->status !== 'ACTIVE') {
+            return 'Your account is not active. Please contact the platform administrator.';
+        }
+
+        if (! $user->isSuperAdmin() && TenantAccess::isLocked($user->tenant)) {
+            return TenantAccess::lockMessage();
+        }
+
+        return null;
+    }
+
     public static function attempt(array $credentials, bool $remember, string $throttleKey): ?string
     {
         $rejection = null;
         $authenticated = Auth::attemptWhen($credentials, function (User $user) use (&$rejection): bool {
-            if ($user->status !== 'ACTIVE') {
-                $rejection = 'Your account is not active. Please contact the platform administrator.';
-            } elseif (! $user->isSuperAdmin() && TenantAccess::isLocked($user->tenant)) {
-                $rejection = TenantAccess::lockMessage();
-            }
+            $rejection = self::rejectionMessage($user);
 
             return $rejection === null;
         }, $remember);

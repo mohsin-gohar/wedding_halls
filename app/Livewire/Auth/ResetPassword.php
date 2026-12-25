@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Support\PortalLogin;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -28,19 +29,20 @@ class ResetPassword extends Component
     public bool $resetComplete = false;
 
     protected $rules = [
-        'email' => 'required|email|exists:users,email',
+        'email' => 'required|email',
         'password' => 'required|string|min:8|confirmed',
         'token' => 'required|string',
     ];
 
     public function mount(?string $token = null, ?string $email = null): void
     {
-        if ($token) {
-            $this->token = $token;
-        }
-        if ($email) {
-            $this->email = $email;
-        }
+        // Laravel's reset notification creates a query-string URL because
+        // the named route has no path parameters. Livewire mount arguments
+        // alone do not receive those query values.
+        $token = $token ?? request()->query('token');
+        $email = $email ?? request()->query('email');
+        $this->token = is_string($token) ? $token : '';
+        $this->email = is_string($email) ? $email : '';
 
         if (empty($this->token) || empty($this->email)) {
             $this->errorMessage = 'Invalid or expired password reset link. Please request a new one.';
@@ -50,6 +52,9 @@ class ResetPassword extends Component
     public function resetPassword(): void
     {
         $this->validate();
+
+        $route = 'login';
+        $authenticated = false;
 
         // Livewire update payloads carry component state, not top-level
         // request fields. Pass validated component state explicitly so the
@@ -61,43 +66,36 @@ class ResetPassword extends Component
                 'password_confirmation' => $this->password_confirmation,
                 'token' => $this->token,
             ],
-            function (User $user, string $password) {
+            function (User $user, string $password) use (&$route, &$authenticated) {
                 $user->forceFill([
                     'password' => Hash::make($password),
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                if ($user->status === 'ACTIVE') {
+                if (PortalLogin::rejectionMessage($user) === null) {
                     Auth::login($user);
+                    session()->regenerate();
+                    session()->forget('2fa_verified');
+                    $route = $user->portalHomeRoute();
+                    $authenticated = true;
+                } else {
+                    Auth::logout();
+                    session()->invalidate();
+                    session()->regenerateToken();
                 }
             }
         );
 
         if ($status === Password::PASSWORD_RESET) {
             $this->resetComplete = true;
-            $this->feedbackMessage = 'Your password has been reset successfully. You are now logged in.';
+            $this->feedbackMessage = $authenticated
+                ? 'Your password has been reset successfully. Continue to your portal.'
+                : 'Your password has been reset successfully. Please sign in when your account is active.';
 
-            $route = $this->portalHomeRouteAfterReset();
-
-            $this->redirect($route, navigate: true);
+            $this->redirect(route($route), navigate: true);
         } else {
-            $this->errorMessage = __($status);
+            $this->errorMessage = 'Invalid or expired password reset link. Please request a new one.';
         }
-    }
-
-    private function portalHomeRouteAfterReset(): string
-    {
-        $user = Auth::user();
-
-        if ($user->isSuperAdmin()) {
-            return 'admin.dashboard';
-        }
-
-        if ($user->isCustomer()) {
-            return 'customer.dashboard';
-        }
-
-        return 'dashboard';
     }
 
     public function render()
