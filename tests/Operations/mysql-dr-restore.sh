@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-# Invoke ONLY from the GitHub Actions disposable MySQL service job. The PHP
+# Invoke ONLY from the GitHub Actions disposable database service jobs. The PHP
 # probe refuses any other source, and the restore command checks target grants.
 test "${GITHUB_ACTIONS:-}" = true
 php tests/Operations/mysql-dr-probe.php
@@ -49,6 +49,26 @@ grep -F 'Restore or validation failed' "$dest/wrong-key.txt"
 test "$(MYSQL_PWD="$RIWAJ_DR_DB_PASSWORD" mysql -h127.0.0.1 -u"$RIWAJ_DR_DB_USERNAME" "$RIWAJ_DR_DB_DATABASE" --batch --skip-column-names --execute 'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')" = 0
 
 cache_config "$restore_app_key" "$backup_key"
+# All account changes below affect the disposable CI database only.
+reject_scoped_restore() {
+  if php -d disable_functions=exec artisan backup:restore-test --file="${archives[0]}" --force-dr-test-db > "$dest/grant-refusal.txt" 2>&1; then
+    echo 'Restore accepted excessive privileges' >&2
+    exit 1
+  fi
+  grep -F 'privileges must be restricted' "$dest/grant-refusal.txt"
+  test "$(MYSQL_PWD="$RIWAJ_DR_DB_PASSWORD" mysql -h127.0.0.1 -u"$RIWAJ_DR_DB_USERNAME" "$RIWAJ_DR_DB_DATABASE" --batch --skip-column-names --execute 'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()')" = 0
+}
+
+MYSQL_PWD="$CI_MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot --execute "GRANT SELECT ON *.* TO 'riwaj_dr_ci'@'%';"
+reject_scoped_restore
+MYSQL_PWD="$CI_MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot --execute "REVOKE SELECT ON *.* FROM 'riwaj_dr_ci'@'%';"
+if [ "${CI_DR_ENGINE:-mysql}" = mariadb ]; then
+  # Verify an inherited PUBLIC grant is rejected even without a role selected.
+  MYSQL_PWD="$CI_MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot --execute "GRANT SELECT ON *.* TO PUBLIC;"
+  reject_scoped_restore
+  MYSQL_PWD="$CI_MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot --execute "REVOKE SELECT ON *.* FROM PUBLIC;"
+  echo 'Inherited MariaDB PUBLIC privilege refused.'
+fi
 php -d disable_functions=exec artisan backup:restore-test --file="${archives[0]}" --force-dr-test-db
 value="$(MYSQL_PWD="$RIWAJ_DR_DB_PASSWORD" mysql -h127.0.0.1 -u"$RIWAJ_DR_DB_USERNAME" "$RIWAJ_DR_DB_DATABASE" --batch --skip-column-names --execute "SELECT JSON_UNQUOTE(value) FROM platform_settings WHERE \`key\`='dr.ci.committed.probe'")"
 test "$value" = synthetic-ci-restore-verified

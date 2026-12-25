@@ -7,6 +7,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use PDO;
+use PDOException;
 use RuntimeException;
 use Throwable;
 
@@ -18,7 +19,7 @@ class RestoreTestDatabaseCommand extends Command
                             {--key= : Decryption key if payload is encrypted}
                             {--force-dr-test-db : Confirm restoration into isolated test DB}';
 
-    protected $description = 'Restore and verify a backup only in a dedicated, empty MySQL drill database';
+    protected $description = 'Restore and verify a backup only in a dedicated, empty MySQL or MariaDB drill database';
 
     public function handle(): int
     {
@@ -174,12 +175,50 @@ class RestoreTestDatabaseCommand extends Command
 
     protected function hasOnlyTargetGrants(PDO $pdo, string $targetDb): bool
     {
-        // With partial_revokes OFF, underscore is a MySQL grant wildcard.
-        // Require escaped underscores unless the server treats them literally.
-        $setting = $pdo->query('SELECT @@GLOBAL.partial_revokes')->fetchColumn();
-        $literalGrants = (int) $setting === 1 || strtoupper((string) $setting) === 'ON';
+        // MySQL 8 and MariaDB 12.3 have different grant semantics. Do
+        // not infer literal wildcard handling from a missing variable.
+        $version = (string) $pdo->query('SELECT VERSION()')->fetchColumn();
+        if (preg_match('/^(?:5\.5\.5-)?12\.3\.[0-9]+-MariaDB(?:[-+.]|$)/i', $version)) {
+            $literalGrants = false;
+            // PUBLIC privileges are inherited even when no user role is
+            // active. If the server will not reveal them, refuse the drill.
+            try {
+                $public = $pdo->query('SHOW GRANTS FOR PUBLIC')->fetchAll(PDO::FETCH_COLUMN);
+            } catch (PDOException $exception) {
+                // MariaDB returns 1141 when the implicit PUBLIC principal
+                // does not have any grant defined. Permission errors (and
+                // any other unexpected error) must never permit import.
+                if ((int) ($exception->errorInfo[1] ?? 0) !== 1141) {
+                    return false;
+                }
+                $public = [];
+            }
+            if (! $this->publicGrantsAreEmpty($public)) {
+                return false;
+            }
+        } elseif (preg_match('/^8\.[0-9]+\.[0-9]+(?:[-+.]|$)/D', $version) && stripos($version, 'MariaDB') === false) {
+            $setting = strtoupper((string) $pdo->query('SELECT @@GLOBAL.partial_revokes')->fetchColumn());
+            if (! in_array($setting, ['0', '1', 'OFF', 'ON'], true)
+                || (string) $pdo->query('SELECT @@GLOBAL.mandatory_roles')->fetchColumn() !== '') {
+                return false;
+            }
+            $literalGrants = in_array($setting, ['1', 'ON'], true);
+        } else {
+            return false;
+        }
 
         return $this->grantsAreScoped($pdo->query('SHOW GRANTS FOR CURRENT_USER()')->fetchAll(PDO::FETCH_COLUMN), $targetDb, $literalGrants);
+    }
+
+    protected function publicGrantsAreEmpty(array $grants): bool
+    {
+        foreach ($grants as $grant) {
+            if (! preg_match('/^GRANT USAGE ON \*\.\* TO [`\x27]?PUBLIC[`\x27]?$/Di', $grant)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     protected function grantsAreScoped(array $grants, string $targetDb, bool $literalGrants): bool

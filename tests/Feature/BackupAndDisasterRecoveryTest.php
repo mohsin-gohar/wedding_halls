@@ -108,6 +108,19 @@ class BackupAndDisasterRecoveryTest extends TestCase
         $this->assertFalse($method->invoke($command, [$usage, $exact.' WITH GRANT OPTION'], 'riwaj_grand_dr_test', false));
     }
 
+    public function test_restore_rejects_public_privileges_and_inherited_roles(): void
+    {
+        $command = new RestoreTestDatabaseCommand;
+        $method = new ReflectionMethod(RestoreTestDatabaseCommand::class, 'publicGrantsAreEmpty');
+        $this->assertTrue($method->invoke($command, []));
+        $this->assertTrue($method->invoke($command, ['GRANT USAGE ON *.* TO `PUBLIC`']));
+        $this->assertFalse($method->invoke($command, ['GRANT SELECT ON *.* TO `PUBLIC`']));
+        $this->assertFalse($method->invoke($command, ['GRANT `another_role` TO `PUBLIC`']));
+        $this->assertFalse($method->invoke($command, ['GRANT USAGE ON *.* TO `PUBLIC` WITH GRANT OPTION']));
+        $scoped = new ReflectionMethod(RestoreTestDatabaseCommand::class, 'grantsAreScoped');
+        $this->assertFalse($scoped->invoke($command, ['GRANT ALL PRIVILEGES ON `riwaj\_grand\_dr\_test`.* TO `ci`@`%`', 'GRANT `reader` TO `ci`@`%`'], 'riwaj_grand_dr_test', false));
+    }
+
     public function test_restore_refuses_arbitrary_database_before_reading_backup(): void
     {
         $this->assertSame(1, Artisan::call('backup:restore-test', ['--target-db' => 'another_production_database', '--force-dr-test-db' => true]));

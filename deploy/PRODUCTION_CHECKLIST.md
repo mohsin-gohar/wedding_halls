@@ -74,7 +74,11 @@ short enough to copy into a release ticket.
       until an authorized inventory, scan, and restore/migration review.
 - [ ] Verify an authenticated database archive with its checksum and row-count
       manifest. For `backup:restore-test`, provision a **fresh empty** MySQL 8
-      database and a dedicated account with grants only on that database.
+      or MariaDB 12.3 (Hostinger 12.3.4) database and a dedicated account with
+      grants only on that database. Match the source engine/version. Do not
+      infer cross-engine recovery capability from a same-engine drill.
+      The guard refuses privileges inherited from mandatory MySQL roles or
+      MariaDB PUBLIC, unknown engine capabilities and broad or wildcard grants.
       On the isolated operator runner supply `RIWAJ_DR_DB_HOST`,
       `RIWAJ_DR_DB_PORT`, `RIWAJ_DR_DB_DATABASE` (name ending `_dr_test`),
       `RIWAJ_DR_DB_USERNAME`, and `RIWAJ_DR_DB_PASSWORD` securely. Never reuse

@@ -224,6 +224,61 @@ jobs:
           CI_MYSQL_ROOT_PASSWORD: rootpassword
         run: bash tests/Operations/mysql-dr-restore.sh
 
+  mariadb_restore:
+    name: Hostinger MariaDB 12.3.4 recovery
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:12.3.4
+        env:
+          MARIADB_ROOT_PASSWORD: rootpassword
+          MARIADB_ROOT_HOST: "%"
+          MARIADB_DATABASE: riwaj_grand_test
+          MARIADB_USER: riwaj
+          MARIADB_PASSWORD: rootpassword
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, pdo_mysql, redis
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - name: Prepare disposable MariaDB source
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          {
+            echo "APP_ENV=testing"
+            echo "DB_CONNECTION=mysql"
+            echo "DB_HOST=127.0.0.1"
+            echo "DB_PORT=3306"
+            echo "DB_DATABASE=riwaj_grand_test"
+            echo "DB_USERNAME=riwaj"
+            echo "DB_PASSWORD=rootpassword"
+            echo "BROADCAST_CONNECTION=log"
+            echo "CACHE_STORE=array"
+            echo "BOOKING_LOCK_STORE=array"
+            echo "SESSION_DRIVER=array"
+            echo "QUEUE_CONNECTION=sync"
+            echo "MAIL_MAILER=array"
+          } >> .env
+          version="$(MYSQL_PWD=rootpassword mysql -h127.0.0.1 -uriwaj --batch --skip-column-names --execute 'SELECT VERSION()')"
+          case "$version" in 12.3.4-MariaDB*) printf '%s\n' "$version";; *) echo "Unexpected database engine"; exit 1;; esac
+          php artisan migrate --force
+      - name: Verify restricted MariaDB encrypted restore
+        env:
+          CI_MYSQL_ROOT_PASSWORD: rootpassword
+          CI_DR_ENGINE: mariadb
+        run: bash tests/Operations/mysql-dr-restore.sh
+
   browser:
     name: Playwright browser QA
     runs-on: ubuntu-latest
@@ -337,7 +392,7 @@ jobs:
 
   deploy:
     name: deploy (disabled - manual only)
-    needs: [quality, test, browser]
+    needs: [quality, test, mariadb_restore, browser]
     runs-on: ubuntu-latest
     # Production/staging deployment is intentionally disabled: no verified
     # credentials or infrastructure are configured in this repo. Never deploy
