@@ -97,6 +97,7 @@ use App\Models\VendorPayout;
 use App\Services\ServiceBookingService;
 use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
+use App\Support\PortalLogin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -504,22 +505,10 @@ $authenticatePortalRequest = function (Request $request) {
         ])->withInput($request->only('email'));
     }
 
-    if (Auth::attempt($credentials, $request->boolean('remember'))) {
-        RateLimiter::clear($throttleKey);
-        $request->session()->regenerate();
+    $error = PortalLogin::attempt($credentials, $request->boolean('remember'), $throttleKey);
 
+    if ($error === null) {
         $user = Auth::user();
-
-        if (! in_array($user->status, ['ACTIVE'], true)) {
-            Auth::logout();
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
-            return back()->withErrors([
-                'email' => 'Your account is not active. Contact the platform administrator.',
-            ])->withInput($request->only('email'));
-        }
-
         $user->recordLogin();
 
         // Honor the stored intended URL (e.g. a marketplace page the guest
@@ -527,10 +516,8 @@ $authenticatePortalRequest = function (Request $request) {
         return redirect()->intended(route($user->portalHomeRoute()))->with('message', "Welcome back, {$user->name}!");
     }
 
-    RateLimiter::hit($throttleKey, 60);
-
     return back()->withErrors([
-        'email' => 'These credentials do not match our registered records.',
+        'email' => $error,
     ])->withInput($request->only('email'));
 };
 

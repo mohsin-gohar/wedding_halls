@@ -2,7 +2,7 @@
 
 namespace App\Livewire\Auth;
 
-use App\Support\TenantAccess;
+use App\Support\PortalLogin;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -41,27 +41,10 @@ class Login extends Component
             ]);
         }
 
-        if (Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
-            RateLimiter::clear($throttleKey);
-            session()->regenerate();
+        $error = PortalLogin::attempt(['email' => $this->email, 'password' => $this->password], $this->remember, $throttleKey);
+
+        if ($error === null) {
             $user = Auth::user();
-
-            if (! in_array($user->status, ['ACTIVE'], true)) {
-                Auth::logout();
-                $this->addError('email', 'Your account is not active. Please contact the platform administrator.');
-
-                return;
-            }
-
-            if (! $user->isSuperAdmin() && TenantAccess::isLocked($user->tenant)) {
-                Auth::logout();
-                session()->invalidate();
-                session()->regenerateToken();
-                $this->addError('email', TenantAccess::lockMessage());
-
-                return;
-            }
-
             $user->recordLogin();
 
             session()->flash('message', "Welcome back, {$user->name}!");
@@ -71,9 +54,7 @@ class Login extends Component
             return redirect()->intended(route($user->portalHomeRoute()));
         }
 
-        RateLimiter::hit($throttleKey, 60);
-
-        $this->addError('email', 'These credentials do not match our registered records.');
+        $this->addError('email', $error);
     }
 
     public function setLoginRetryAfter(int $seconds)

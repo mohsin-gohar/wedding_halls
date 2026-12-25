@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Support\PortalLogin;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -12,9 +13,6 @@ use Livewire\Component;
 #[Layout('components.layouts.auth', ['title' => 'Sign In — Riwaj Grand'])]
 class CustomerLogin extends Component
 {
-    /** Account states that must never be allowed to start a session. */
-    private const BLOCKED_STATUSES = ['SUSPENDED', 'INACTIVE', 'BLOCKED'];
-
     public string $email = '';
 
     public string $password = '';
@@ -45,18 +43,10 @@ class CustomerLogin extends Component
             ]);
         }
 
-        if (Auth::attempt(['email' => $this->email, 'password' => $this->password], $this->remember)) {
-            RateLimiter::clear($throttleKey);
-            session()->regenerate();
+        $error = PortalLogin::attempt(['email' => $this->email, 'password' => $this->password], $this->remember, $throttleKey);
+
+        if ($error === null) {
             $user = Auth::user();
-
-            if (in_array(strtoupper((string) $user->status), self::BLOCKED_STATUSES, true)) {
-                Auth::logout();
-                $this->addError('email', 'Your account is not active. Please contact the platform administrator.');
-
-                return;
-            }
-
             $user->recordLogin();
             session()->forget('url.intended');
             session()->flash('message', 'Welcome back! Signed in to your portal.');
@@ -64,9 +54,7 @@ class CustomerLogin extends Component
             return redirect()->to(route($user->portalHomeRoute()));
         }
 
-        RateLimiter::hit($throttleKey, 60);
-
-        $this->addError('email', 'These credentials do not match our registered records.');
+        $this->addError('email', $error);
     }
 
     public function setLoginRetryAfter(int $seconds)
