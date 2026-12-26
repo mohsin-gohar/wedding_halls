@@ -17,9 +17,20 @@ return [
     ],
     // Comma-separated official social or directory profile URLs.
     // Keep empty until the owner supplies verified profiles; never guess.
-    'same_as' => array_values(array_filter(array_map(
-        'trim',
-        explode(',', (string) env('PUBLIC_BUSINESS_SAME_AS', ''))
+    'same_as' => array_values(array_unique(array_filter(
+        array_map('trim', explode(',', (string) env('PUBLIC_BUSINESS_SAME_AS', ''))),
+        static function (string $url): bool {
+            if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+                return false;
+            }
+            $parts = parse_url($url);
+
+            return is_array($parts)
+                && ($parts['scheme'] ?? null) === 'https'
+                && ! empty($parts['host'])
+                && ! isset($parts['user'])
+                && ! isset($parts['pass']);
+        }
     ))),
     'mcp_allowed_origins' => array_values(array_filter(array_map(
         static fn (string $origin): string => rtrim(trim($origin), '/'),

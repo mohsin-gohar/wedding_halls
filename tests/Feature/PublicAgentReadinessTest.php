@@ -36,6 +36,32 @@ class PublicAgentReadinessTest extends TestCase
             ->assertDontSee('/customer/dashboard', false);
     }
 
+    public function test_sitemap_has_stable_parseable_lastmod_for_each_url(): void
+    {
+        $first = $this->get('/sitemap.xml')->assertOk()->getContent();
+        $xml = simplexml_load_string($first);
+        $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $urls = $xml->xpath('//s:url');
+        $this->assertNotEmpty($urls);
+        foreach ($urls as $entry) {
+            $this->assertNotEmpty((string) $entry->lastmod, (string) $entry->loc);
+            $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/', (string) $entry->lastmod);
+        }
+        $this->travel(3)->days();
+        $this->assertSame($first, $this->get('/sitemap.xml')->assertOk()->getContent());
+        $this->travelBack();
+    }
+
+    public function test_organization_emits_only_configured_same_as_profiles(): void
+    {
+        $profiles = ['https://social.example.test/riwaj', 'https://directory.example.test/riwaj'];
+        config(['agent.same_as' => $profiles]);
+        $html = $this->get('/')->assertOk()->getContent();
+        preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $html, $matches);
+        $schema = json_decode($matches[1], true, 512, JSON_THROW_ON_ERROR);
+        $this->assertSame($profiles, collect($schema['@graph'])->firstWhere('@type', 'Organization')['sameAs']);
+    }
+
     public function test_llms_txt_and_markdown_homepage_are_available(): void
     {
         $this->get('/llms.txt')

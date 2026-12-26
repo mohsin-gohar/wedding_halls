@@ -98,6 +98,7 @@ use App\Services\ServiceBookingService;
 use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
 use App\Support\PortalLogin;
+use App\Support\PublicSitemapMetadata;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -164,8 +165,9 @@ Route::get('/robots.txt', function () {
         'Disallow: /vendor/settings',
         'Disallow: /customer/dashboard',
         'Disallow: /documents/',
+        'Disallow: /.riwaj-redeploy-inbox/',
         '',
-        'Sitemap: '.url('/sitemap.xml'),
+        'Sitemap: '.PublicSitemapMetadata::url('sitemap'),
     ];
 
     return response(implode("\n", $lines), 200, [
@@ -176,127 +178,126 @@ Route::get('/robots.txt', function () {
 
 // Dynamic XML Sitemap for Search Engines
 Route::get('/sitemap.xml', function () {
-    $staticUrls = [
-        route('home'),
-        route('public.venues'),
-        route('marketplace'),
-        route('public.vendors'),
-        route('public.gallery'),
-        route('public.packages'),
-        route('public.menus'),
-        route('public.services'),
-        route('public.about'),
-        route('public.contact'),
-        route('public.faqs'),
-        route('public.availability'),
-        route('public.policies.terms'),
-        route('public.policies.privacy'),
-        route('public.policies.cancellation'),
-        route('public.policies.vendor-agreement'),
-        route('public.policies.commission-policy'),
-        route('public.policies.subscription-terms'),
-        route('public.policies.customer-booking-terms'),
+    $staticPages = [
+        'home' => ['resources/views/welcome.blade.php'],
+        'public.venues' => ['resources/views/livewire/public-venues.blade.php', 'app/Livewire/PublicVenues.php'],
+        'marketplace' => ['resources/views/livewire/public-marketplace.blade.php', 'app/Livewire/PublicMarketplace.php'],
+        'public.vendors' => ['resources/views/livewire/public-vendors.blade.php', 'app/Livewire/PublicVendors.php'],
+        'public.gallery' => ['resources/views/livewire/public-gallery.blade.php', 'app/Livewire/PublicGallery.php'],
+        'public.packages' => ['resources/views/livewire/public-menus.blade.php', 'app/Livewire/PublicMenus.php'],
+        'public.menus' => ['resources/views/livewire/public-menus.blade.php', 'app/Livewire/PublicMenus.php'],
+        'public.services' => ['resources/views/livewire/public-services.blade.php', 'app/Livewire/PublicServices.php'],
+        'public.about' => ['resources/views/livewire/public-about.blade.php', 'app/Livewire/PublicAbout.php'],
+        'public.contact' => ['resources/views/livewire/public-contact.blade.php', 'app/Livewire/PublicContact.php'],
+        'public.faqs' => ['resources/views/livewire/public-faqs.blade.php', 'app/Livewire/PublicFaqs.php'],
+        'public.availability' => ['resources/views/livewire/public-availability-checker.blade.php', 'app/Livewire/PublicAvailabilityChecker.php'],
     ];
+    foreach (['terms', 'privacy', 'cancellation'] as $policy) {
+        $staticPages['public.policies.'.$policy] = ['resources/views/livewire/public-policies.blade.php', 'app/Livewire/PublicPolicies.php'];
+    }
+    foreach (['vendor-agreement', 'commission-policy', 'subscription-terms', 'customer-booking-terms'] as $policy) {
+        $staticPages['public.policies.'.$policy] = ['resources/views/policies/legal-document.blade.php', 'app/Http/Controllers/PublicLegalDocumentController.php'];
+    }
 
+    // Only public, eligible data is used to estimate content changes.
+    // Private bookings, messages, customers and ERP records are never queried.
     $halls = Hall::publicVisible()
         ->whereHas('tenant', fn ($q) => $q->where('tenants.marketplace_visible', true))
         ->whereNotNull('slug')
-        ->select(['slug', 'updated_at'])
-        ->get();
+        ->get(['slug', 'updated_at', 'created_at']);
 
-    // Only approved, marketplace-visible businesses and active top-level
-    // categories belong in the index. Private ERP routes stay disallowed in
-    // robots.txt and are never emitted here.
-    $categories = VendorCategory::query()
-        ->active()
-        ->topLevel()
-        ->get(['slug', 'updated_at']);
-
-    $vendors = Tenant::query()
-        ->marketplaceVisible()
-        ->whereNotNull('slug')
-        ->get(['slug', 'updated_at']);
+    $categories = VendorCategory::query()->active()->get(['id', 'parent_id', 'slug', 'updated_at', 'created_at']);
+    $vendors = Tenant::query()->marketplaceVisible()->whereNotNull('slug')
+        ->get(['slug', 'city', 'vendor_category_id', 'updated_at', 'created_at']);
+    $packageDate = Package::query()->where('is_active', true)
+        ->where(fn ($query) => $query->whereNull('tenant_id')->orWhereHas('tenant', fn ($q) => $q->marketplaceVisible()))
+        ->max('updated_at');
+    $recordDates = static fn ($records) => $records->map(fn ($record) => $record->updated_at ?? $record->created_at);
+    $hallDates = $recordDates($halls);
+    $vendorDates = $recordDates($vendors);
+    $categoryDates = $recordDates($categories);
 
     $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n";
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";
 
-    foreach ($staticUrls as $loc) {
-        $xml .= '  <url>'."\n";
-        $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
-        $xml .= '    <changefreq>daily</changefreq>'."\n";
-        $xml .= '    <priority>0.8</priority>'."\n";
-        $xml .= '  </url>'."\n";
+    foreach ($staticPages as $name => $files) {
+        $dates = match ($name) {
+            'home' => $hallDates->concat([$packageDate]),
+            'public.venues', 'marketplace', 'public.gallery', 'public.availability' => $hallDates,
+            'public.vendors' => $vendorDates->concat($categoryDates),
+            'public.packages', 'public.menus' => [$packageDate],
+            default => [],
+        };
+        $xml .= PublicSitemapMetadata::entry(
+            PublicSitemapMetadata::url($name),
+            PublicSitemapMetadata::lastModified($files, $dates),
+            'daily',
+            '0.8',
+        );
     }
 
-    foreach ($categories as $category) {
-        $loc = route('public.vendors', ['category' => $category->slug]);
-        $lastmod = optional($category->updated_at)->toAtomString() ?? now()->toAtomString();
-        $xml .= '  <url>'."\n";
-        $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
-        $xml .= '    <lastmod>'.$lastmod.'</lastmod>'."\n";
-        $xml .= '    <changefreq>weekly</changefreq>'."\n";
-        $xml .= '    <priority>0.7</priority>'."\n";
-        $xml .= '  </url>'."\n";
+    foreach ($categories->whereNull('parent_id') as $category) {
+        $categoryIds = $categories->where('parent_id', $category->id)->pluck('id')->push($category->id);
+        $dates = $recordDates($vendors->whereIn('vendor_category_id', $categoryIds))
+            ->concat($recordDates($categories->whereIn('id', $categoryIds)));
+        $xml .= PublicSitemapMetadata::entry(
+            PublicSitemapMetadata::url('public.vendors', ['category' => $category->slug]),
+            PublicSitemapMetadata::lastModified($staticPages['public.vendors'], $dates),
+            'weekly',
+            '0.7',
+        );
     }
 
     foreach ($halls as $hall) {
-        $loc = route('hall.showcase', $hall->slug);
-        $lastmod = optional($hall->updated_at)->toAtomString() ?? now()->toAtomString();
-        $xml .= '  <url>'."\n";
-        $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
-        $xml .= '    <lastmod>'.$lastmod.'</lastmod>'."\n";
-        $xml .= '    <changefreq>weekly</changefreq>'."\n";
-        $xml .= '    <priority>0.9</priority>'."\n";
-        $xml .= '  </url>'."\n";
+        $xml .= PublicSitemapMetadata::entry(
+            PublicSitemapMetadata::url('hall.showcase', ['slug' => $hall->slug]),
+            PublicSitemapMetadata::lastModified(['app/Livewire/PublicHallDetails.php', 'resources/views/livewire/public-hall-details.blade.php'], [$hall->updated_at ?? $hall->created_at]),
+            'weekly',
+            '0.9',
+        );
     }
 
     foreach ($vendors as $vendor) {
-        $loc = route('public.vendor-profile', $vendor->slug);
-        $lastmod = optional($vendor->updated_at)->toAtomString() ?? now()->toAtomString();
-        $xml .= '  <url>'."\n";
-        $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
-        $xml .= '    <lastmod>'.$lastmod.'</lastmod>'."\n";
-        $xml .= '    <changefreq>weekly</changefreq>'."\n";
-        $xml .= '    <priority>0.8</priority>'."\n";
-        $xml .= '  </url>'."\n";
+        $xml .= PublicSitemapMetadata::entry(
+            PublicSitemapMetadata::url('public.vendor-profile', ['slug' => $vendor->slug]),
+            PublicSitemapMetadata::lastModified(['app/Livewire/PublicVendorProfile.php', 'resources/views/livewire/public-vendor-profile.blade.php'], [$vendor->updated_at ?? $vendor->created_at]),
+            'weekly',
+            '0.8',
+        );
     }
 
-    // Real city and city+category landing pages only: a city is emitted when
-    // at least one marketplace-visible vendor exists there, and a pair only
-    // when that category has a vendor in the city. No invented pages.
-    $vendorCities = Tenant::query()
-        ->marketplaceVisible()
-        ->whereNotNull('city')
-        ->get(['city', 'vendor_category_id'])
-        ->groupBy(fn ($tenant) => Str::slug((string) $tenant->city));
-
-    $categorySlugsById = VendorCategory::query()->pluck('slug', 'id');
+    // Real city and city/category combinations only. Each lastmod tracks
+    // records visible on that page rather than the time of the XML request.
+    $vendorCities = $vendors->filter(fn ($vendor) => filled($vendor->city))
+        ->groupBy(fn ($vendor) => Str::slug((string) $vendor->city));
+    $activeCategories = $categories->keyBy('id');
+    $cityFiles = ['app/Livewire/PublicVendorCityCategory.php', 'resources/views/livewire/public-vendor-city-category.blade.php'];
 
     foreach ($vendorCities as $citySlug => $tenants) {
         if ($citySlug === '') {
             continue;
         }
+        $xml .= PublicSitemapMetadata::entry(
+            PublicSitemapMetadata::url('public.vendors.city', ['city' => $citySlug]),
+            PublicSitemapMetadata::lastModified($cityFiles, $recordDates($tenants)),
+            'weekly',
+            '0.7',
+        );
 
-        foreach (['city', 'city-category'] as $kind) {
-            if ($kind === 'city') {
-                $pairs = [['city' => $citySlug]];
-            } else {
-                $pairs = $tenants->map(fn ($tenant) => $categorySlugsById[$tenant->vendor_category_id] ?? null)
-                    ->filter()->unique()
-                    ->map(fn ($category) => ['city' => $citySlug, 'category' => $category])
-                    ->all();
+        foreach ($tenants->groupBy('vendor_category_id') as $categoryId => $matching) {
+            $category = $activeCategories->get($categoryId);
+            if (! $category || empty($category->slug)) {
+                continue;
             }
-
-            foreach ($pairs as $params) {
-                $loc = $kind === 'city'
-                    ? route('public.vendors.city', $params)
-                    : route('public.vendors.city-category', $params);
-                $xml .= '  <url>'."\n";
-                $xml .= '    <loc>'.htmlspecialchars($loc, ENT_XML1, 'UTF-8').'</loc>'."\n";
-                $xml .= '    <changefreq>weekly</changefreq>'."\n";
-                $xml .= '    <priority>0.7</priority>'."\n";
-                $xml .= '  </url>'."\n";
-            }
+            $categoryIds = $categories->where('parent_id', $category->id)->pluck('id')->push($category->id);
+            $dates = $recordDates($tenants->whereIn('vendor_category_id', $categoryIds))
+                ->concat($recordDates($categories->whereIn('id', $categoryIds)));
+            $xml .= PublicSitemapMetadata::entry(
+                PublicSitemapMetadata::url('public.vendors.city-category', ['city' => $citySlug, 'category' => $category->slug]),
+                PublicSitemapMetadata::lastModified($cityFiles, $dates),
+                'weekly',
+                '0.7',
+            );
         }
     }
 

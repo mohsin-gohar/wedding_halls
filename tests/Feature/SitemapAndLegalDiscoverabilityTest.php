@@ -65,6 +65,37 @@ class SitemapAndLegalDiscoverabilityTest extends TestCase
         $this->assertStringNotContainsString('/vendors/quetta', $xml);
     }
 
+    public function test_public_vendor_and_city_lastmod_follow_record_updates(): void
+    {
+        $category = VendorCategory::query()->where('slug', 'catering')->firstOrFail();
+        $this->travelTo(now()->addYear());
+        $vendor = Tenant::create([
+            'name' => 'Synthetic Sitemap Vendor',
+            'slug' => 'synthetic-sitemap-vendor',
+            'email' => 'synthetic-sitemap@example.test',
+            'city' => 'Testville',
+            'currency' => 'PKR',
+            'vendor_category_id' => $category->id,
+            'verification_status' => 'APPROVED',
+            'subscription_status' => 'ACTIVE',
+            'subscription_expires_at' => now()->addYear(),
+            'is_active' => true,
+            'marketplace_visible' => true,
+        ]);
+        $expected = $vendor->fresh()->updated_at->utc()->format('Y-m-d\TH:i:s\Z');
+        $xml = simplexml_load_string($this->get('/sitemap.xml')->assertOk()->getContent());
+        $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
+        $lastMods = [];
+        foreach ($xml->xpath('//s:url') as $entry) {
+            $this->assertNotEmpty((string) $entry->lastmod, (string) $entry->loc);
+            $lastMods[(string) $entry->loc] = (string) $entry->lastmod;
+        }
+        $this->assertSame($expected, $lastMods[route('public.vendor-profile', $vendor->slug)]);
+        $this->assertSame($expected, $lastMods[route('public.vendors.city', ['city' => 'testville'])]);
+        $this->assertSame($expected, $lastMods[route('public.vendors.city-category', ['city' => 'testville', 'category' => 'catering'])]);
+        $this->travelBack();
+    }
+
     public function test_global_footer_links_every_legal_document(): void
     {
         $response = $this->get('/')->assertOk();

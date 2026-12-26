@@ -8,6 +8,12 @@
     RewriteRule ^(\.env|\.git|composer\.(json|lock)|package(-lock)?\.json|phpunit\.xml|vite\.config\.js) - [F,L,NC]
     RewriteRule ^(app|bootstrap|config|database|resources|routes|storage|tests)/ - [F,L,NC]
 
+    # Hostinger may require a physical robots.txt at the document root.
+    # Serve only that exact file when present; otherwise Laravel generates
+    # an origin-aware crawler policy through public/index.php.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^robots\.txt$ - [L]
+
     # 2. Redirect all web requests to the public/ folder seamlessly
     RewriteCond %{REQUEST_URI} !^/public/
     RewriteRule ^(.*)$ public/$1 [L]
