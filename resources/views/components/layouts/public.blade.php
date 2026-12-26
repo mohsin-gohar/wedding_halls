@@ -211,7 +211,7 @@
                     $primaryNavLinks = [
                         ['label' => 'Venues', 'route' => 'public.venues', 'patterns' => ['public.venues*', 'public.venue.details*', 'hall.showcase', 'marketplace']],
                         ['label' => 'Marketplace', 'route' => 'public.vendors', 'patterns' => ['public.vendors*', 'public.vendor-profile*', 'public.vendor-quote*']],
-                        ['label' => 'Services', 'route' => 'public.services', 'patterns' => ['public.services*']],
+                        ['label' => 'For Venue Owners', 'route' => 'public.services', 'patterns' => ['public.services*']],
                         ['label' => 'About', 'route' => 'public.about', 'patterns' => ['public.about*']],
                         ['label' => 'Contact', 'route' => 'public.contact', 'patterns' => ['public.contact*']],
                     ];
@@ -366,7 +366,7 @@
                         <li><a href="{{ route('public.packages') }}" wire:navigate.hover class="hover:text-white transition">Catering & Bawarchi</a></li>
                         <li><a href="{{ route('public.gallery') }}" wire:navigate.hover class="hover:text-white transition">Photo & Video Gallery</a></li>
                         <li><a href="{{ route('public.availability') }}" wire:navigate.hover class="hover:text-white transition">Live Shift Availability</a></li>
-                        <li><a href="{{ route('public.services') }}" wire:navigate.hover class="hover:text-white transition">Event Services</a></li>
+                        <li><a href="{{ route('public.services') }}" wire:navigate.hover class="hover:text-white transition">Venue Owner Services</a></li>
                     </ul>
                 </div>
 
@@ -449,6 +449,9 @@
     <x-luxury-alert-dialog />
 
     @livewireScripts
+    @if(\App\Support\Turnstile::enabled() && \App\Support\Turnstile::ready())
+        <script src="{{ asset('js/turnstile.js') }}" defer></script>
+    @endif
     <script>
         // WebMCP is progressive enhancement: browsers without the experimental
         // API continue to use the normal public website and links.

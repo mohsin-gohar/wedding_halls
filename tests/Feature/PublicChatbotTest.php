@@ -63,11 +63,18 @@ class PublicChatbotTest extends TestCase
         // Test booking process
         $component->set('newMessage', 'Booking process aur advance kitna hai?')
             ->call('sendMessage')
-            ->assertSee('25% Advance');
+            ->assertSee('Advance aur balance')
+            ->assertDontSee('25% Advance');
 
         // Test venue listing
         $component->set('newMessage', 'Apna hall kaise register karein?')
             ->call('sendMessage')
-            ->assertSee('List Your Wedding Hall');
+            ->assertSee('List Your Wedding Hall')
+            ->assertDontSee('30 Days Complimentary');
+
+        $component->set('newMessage', 'Catering menu prices?')
+            ->call('sendMessage')
+            ->assertSee('published options')
+            ->assertDontSee('1,450/head');
     }
 }

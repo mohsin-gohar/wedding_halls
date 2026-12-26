@@ -287,7 +287,11 @@ class PublicVenues extends Component
             ->where('city', '!=', '')
             ->orderBy('city')
             ->distinct()
-            ->pluck('city');
+            ->pluck('city')
+            ->merge(['Lahore', 'Karachi', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan'])
+            ->unique(fn ($city) => mb_strtolower(trim($city)))
+            ->sort()
+            ->values();
 
         $query = clone $publicHalls;
         $this->applyDiscoveryFilters($query);

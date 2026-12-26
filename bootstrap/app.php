@@ -53,15 +53,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'mcp', // Public read-only Streamable HTTP endpoint; origin-checked in its controller.
         ]);
 
-        // Enforce HTTPS redirects early (production only via FORCE_HTTPS).
+        // Wrap redirects and access-denied responses in the same security
+        // headers as ordinary pages; enforce HTTPS before other web work.
         $middleware->web(prepend: [
+            SecurityHeaders::class,
             ForceHttps::class,
             CaptureAttribution::class,
         ]);
 
-        // Append baseline security headers to every web response.
         $middleware->web(append: [
-            SecurityHeaders::class,
             EnsureActiveAccount::class,
             EnsureSubscriptionActive::class,
             TwoFactorAuth::class,

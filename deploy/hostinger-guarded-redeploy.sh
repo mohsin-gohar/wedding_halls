@@ -83,6 +83,7 @@ paths=()
 for f in "${changed[@]}"; do
     [[ "$f" != *$'\n'* && "$f" != *$'\r'* && "$f" != /* && "$f" != *../* ]]
     case "$f" in
+        .env.example|.env.production.example) ;; # examples are not runtime credentials
         database/migrations/*|storage/*|.env|.env.*|public/storage|public/storage/*|public/uploads/*|public/build/*|public/hot)
             echo "BLOCKED: schema, storage or environment change requires reviewed deployment" | tee -a "$log"; exit 1 ;;
         app/*|config/*|resources/*|routes/*|bootstrap/app.php|bootstrap/providers.php|public/*|lang/*|composer.json|composer.lock|package.json|package-lock.json|artisan|vite.config.js|.htaccess|database/factories/*|database/seeders/*)

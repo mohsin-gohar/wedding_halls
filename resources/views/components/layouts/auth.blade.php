@@ -92,5 +92,8 @@
     <x-luxury-alert-dialog />
 
     @livewireScripts
+    @if(\App\Support\Turnstile::enabled() && \App\Support\Turnstile::ready())
+        <script src="{{ asset('js/turnstile.js') }}" defer></script>
+    @endif
 </body>
 </html>

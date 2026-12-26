@@ -765,19 +765,19 @@
                 <form wire:submit="addTask" class="p-4 bg-[#F8F5EF] dark:bg-white/5 border border-[#E7E5E4] dark:border-white/10 space-y-4">
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
                         <div class="sm:col-span-5">
-                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
+                            <label for="admin-task-title" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
                                 Task Title / Action Item *
                             </label>
-                            <input type="text" wire:model="newTaskTitle" required placeholder="e.g. Call new hall owner for KYC, Reply to Lahore concierge inquiry..."
+                            <input type="text" id="admin-task-title" wire:model="newTaskTitle" required placeholder="e.g. Call new hall owner for KYC, Reply to Lahore concierge inquiry..."
                                    class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
                             @error('newTaskTitle') <span class="text-rose-500 text-xs font-mono">{{ $message }}</span> @enderror
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
+                            <label for="admin-task-category" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
                                 Category
                             </label>
-                            <select wire:model="newTaskCategory" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
+                            <select id="admin-task-category" wire:model="newTaskCategory" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
                                 <option value="GENERAL">General Platform</option>
                                 <option value="VENDOR_ONBOARDING">Vendor Onboarding</option>
                                 <option value="CUSTOMER_INQUIRY">Customer Inquiry</option>
@@ -789,10 +789,10 @@
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
+                            <label for="admin-task-priority" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
                                 Priority
                             </label>
-                            <select wire:model="newTaskPriority" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
+                            <select id="admin-task-priority" wire:model="newTaskPriority" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
                                 <option value="HIGH">🔥 High</option>
                                 <option value="MEDIUM">⚡ Medium</option>
                                 <option value="LOW">🌱 Low</option>
@@ -800,10 +800,10 @@
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
+                            <label for="admin-task-due" class="block text-[11px] font-mono font-bold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1">
                                 Due Date
                             </label>
-                            <input type="date" wire:model="newTaskDueDate" 
+                            <input type="date" id="admin-task-due" wire:model="newTaskDueDate"
                                    class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-xs w-full">
                         </div>
 
@@ -821,7 +821,8 @@
                     @forelse($platformTasks as $task)
                         <div class="p-3.5 border {{ $task->is_completed ? 'bg-stone-50 dark:bg-white/[0.02] border-stone-200 dark:border-white/5 opacity-60' : 'bg-white dark:bg-[#171513] border-[#E7E5E4] dark:border-white/10 hover:border-[#C6A15B]' }} transition flex items-center justify-between gap-4 font-mono text-xs">
                             <div class="flex items-center gap-3 flex-1 min-w-0">
-                                <button type="button" wire:click="toggleTask('{{ $task->id }}')" 
+                                <button type="button" wire:click="toggleTask('{{ $task->id }}')"
+                                        aria-label="{{ $task->is_completed ? 'Mark incomplete' : 'Mark complete' }}: {{ $task->title }}" aria-pressed="{{ $task->is_completed ? 'true' : 'false' }}"
                                         class="w-5 h-5 rounded border flex items-center justify-center transition shrink-0 {{ $task->is_completed ? 'bg-[#C6A15B] border-[#C6A15B] text-[#171513] font-bold' : 'border-stone-400 dark:border-white/30 hover:border-[#C6A15B]' }}">
                                     @if($task->is_completed)
                                         ✓
@@ -859,7 +860,8 @@
                                     {{ $task->priority }}
                                 </span>
 
-                                <button wire:click="deleteTask('{{ $task->id }}')"
+                                <button type="button" wire:click="deleteTask('{{ $task->id }}')"
+                                        aria-label="Delete task: {{ $task->title }}"
                                         onclick="return confirm('Delete this task?')"
                                         class="tbtn tbtn-icon tbtn-red">
                                     &times;

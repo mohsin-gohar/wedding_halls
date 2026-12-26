@@ -43,6 +43,8 @@
                         @enderror
                     </div>
 
+                    @include('components.turnstile', ['action' => 'forgot_password'])
+
                     <button type="submit"
                         class="w-full tbtn tbtn-gold py-3.5 rounded-xl text-sm font-semibold uppercase tracking-wide shadow-lg hover:shadow-[#C6A15B]/30 transition-all">
                         Send Reset Link

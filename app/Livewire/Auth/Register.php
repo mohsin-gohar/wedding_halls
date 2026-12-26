@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Models\Hall;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 /**
@@ -30,6 +32,8 @@ use Livewire\Component;
  */
 class Register extends Component
 {
+    use VerifiesTurnstile;
+
     public string $hallName = '';
 
     public string $ownerName = '';
@@ -125,16 +129,16 @@ class Register extends Component
             return true; // Legacy behaviour: no category selected → venue.
         }
 
-        $category = collect($this->categories)->firstWhere('id', $this->vendorCategoryId);
+        // The category array is only a presentation aid and can be modified
+        // during a Livewire update. Resolve onboarding from current trusted data.
+        $bookingMode = VendorCategory::query()
+            ->whereKey($this->vendorCategoryId)
+            ->whereNull('parent_id')
+            ->where('is_active', true)
+            ->value('booking_mode');
 
-        if (! $category) {
-            // Selected id is not in the active top-level list (deleted or
-            // inactive meanwhile) — fall back to venue rules so the form
-            // still behaves predictably; validation will catch bad ids.
-            return true;
-        }
-
-        return $category['booking_mode'] === 'SHIFT_VENUE';
+        // Invalid/removed choices are rejected explicitly by register().
+        return $bookingMode === null || $bookingMode === 'SHIFT_VENUE';
     }
 
     public function register()
@@ -159,6 +163,12 @@ class Register extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $rules = $this->rules;
+        $rules['vendorCategoryId'] = [
+            'nullable', 'integer',
+            Rule::exists('vendor_categories', 'id')->where(fn ($query) => $query
+                ->whereNull('parent_id')->where('is_active', true)),
+        ];
+        $rules['country'] = ['required', 'string', 'size:2', Rule::in(Localization::supportedCountries())];
 
         // Venue-specific fields are only demanded for venue onboarding —
         // a photographer or caterer never sees or validates hall capacity.
@@ -168,6 +178,10 @@ class Register extends Component
         }
 
         $this->validate($rules);
+
+        if (! $this->verifyTurnstile('vendor_register')) {
+            return;
+        }
 
         $isVenue = $this->isVenueSelection();
         $selectedCategoryId = $this->vendorCategoryId;

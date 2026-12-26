@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Models\ContactInquiry;
 use App\Models\PlatformTask;
 use App\Services\AttributionService;
@@ -13,6 +14,8 @@ use Livewire\Component;
 #[Layout('components.layouts.public', ['title' => 'Contact Us — Riwaj Grand Pakistan'])]
 class PublicContact extends Component
 {
+    use VerifiesTurnstile;
+
     public string $name = '';
 
     public string $email = '';
@@ -49,6 +52,10 @@ class PublicContact extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate();
+
+        if (! $this->verifyTurnstile('contact')) {
+            return;
+        }
 
         $inquiry = ContactInquiry::create([
             'name' => trim($this->name),

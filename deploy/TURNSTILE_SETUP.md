@@ -1,0 +1,11 @@
+# Optional Cloudflare Turnstile rollout
+
+Turnstile is disabled by default. Existing Laravel sessions, local role and tenant policies, MFA, CSRF and API tokens remain authoritative. This feature protects the two native login POSTs, both Livewire login forms, customer/vendor registration, password-reset requests and the public contact form. Other public interactions and APIs are not protected by this widget.
+
+1. In an authorized Cloudflare account, create a managed Turnstile widget for the exact website hostname, without a scheme or path. Turnstile does not require a Cloudflare-proxied DNS zone.
+2. In a disposable environment, set the site key, server-only secret, and exact hostname in the Laravel environment. Do not paste secrets in GitHub, logs, or client bundles. Use a persistent cache (the production template uses the shared database store) so replay detection works across workers.
+3. Enable only after testing. Set `TURNSTILE_ENABLED=true`, `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `TURNSTILE_HOSTNAME`. Refresh Laravel's configuration cache using the existing deployment workflow.
+4. Confirm the browser widget, CSP, challenge completion, renewed challenge after failed login, rate limiting, inaccessible tenant and MFA challenge behavior. Confirm disabled mode separately. Verify on a real HTTPS staging site using real widget keys; mocked browser and server tests are not evidence of a live provider connection. Test account authentication and contact submissions against isolated data.
+5. Review the privacy notice and Cloudflare's data-processing terms before enabling for visitors. If activation causes lockout, roll back the switch to false through the authorized configuration process, refresh config cache, and verify authentication again. An enabled but missing/invalid config, expired/invalid token, wrong action/hostname, repeated token or provider failure intentionally rejects the guarded request.
+
+Official references: https://developers.cloudflare.com/turnstile/get-started/ ; https://developers.cloudflare.com/turnstile/get-started/server-side-validation/ ; https://developers.cloudflare.com/turnstile/reference/content-security-policy/ ; https://www.cloudflare.com/turnstile-privacy-policy/

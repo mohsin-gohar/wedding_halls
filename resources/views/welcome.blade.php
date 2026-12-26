@@ -168,8 +168,8 @@
                     <p class="text-xs text-stone-400 leading-relaxed font-light">
                         Full-service décor, stage design, lighting, and dedicated coordinators to orchestrate your perfect celebration.
                     </p>
-                    <a href="{{ route('public.services') }}" class="text-[11px] font-semibold uppercase tracking-wider text-[#C6A15B] hover:text-[#E8DCBE] transition inline-flex items-center gap-1.5">
-                        Plan Event <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                    <a href="{{ route('public.vendors', ['category' => 'wedding-planners']) }}" class="text-[11px] font-semibold uppercase tracking-wider text-[#C6A15B] hover:text-[#E8DCBE] transition inline-flex items-center gap-1.5">
+                        Browse Event Planners <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                     </a>
                 </div>
             </div>

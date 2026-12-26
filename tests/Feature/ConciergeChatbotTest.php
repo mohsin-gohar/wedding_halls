@@ -31,8 +31,11 @@ class ConciergeChatbotTest extends TestCase
         $hall = Hall::firstOrFail();
 
         $this->get(route('public.concierge'))
+            ->assertRedirect('/contact?chat=1');
+
+        $this->get('/contact?chat=1')
             ->assertOk()
-            ->assertSee('Virtual Concierge', false);
+            ->assertSee('Automated platform guide', false);
 
         $this->get(route('public.venue.chat', $hall->slug))
             ->assertOk()

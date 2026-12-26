@@ -140,6 +140,7 @@
 
             <!-- Submit Button -->
             <div class="pt-2">
+                @include('components.turnstile', ['action' => 'customer_register'])
                 <button type="submit" 
                         wire:loading.attr="disabled"
                         class="btn-gold !w-full !h-11 text-xs font-bold uppercase tracking-wider font-sans rounded-lg shadow-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">

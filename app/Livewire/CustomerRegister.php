@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Models\User;
 use App\Services\AttributionService;
 use App\Services\ReferralService;
@@ -15,6 +16,8 @@ use Livewire\Component;
 #[Layout('components.layouts.auth', ['title' => 'Create Account — Riwaj Grand'])]
 class CustomerRegister extends Component
 {
+    use VerifiesTurnstile;
+
     public string $name = '';
 
     public string $email = '';
@@ -52,6 +55,10 @@ class CustomerRegister extends Component
         RateLimiter::hit($throttleKey, 60);
 
         $this->validate();
+
+        if (! $this->verifyTurnstile('customer_register')) {
+            return;
+        }
 
         $sessionState = request()->hasSession()
             ? (array) request()->session()->get(AttributionService::SESSION_KEY, [])

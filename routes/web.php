@@ -99,6 +99,7 @@ use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
 use App\Support\PortalLogin;
 use App\Support\PublicSitemapMetadata;
+use App\Support\Turnstile;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
@@ -338,7 +339,7 @@ Route::get('/venues/{slug}', PublicHallDetails::class)->middleware('throttle:pub
 Route::get('/hall/{slug}', PublicHallDetails::class)->middleware('throttle:public-pages')->name('hall.showcase');
 Route::get('/venues/{slug}/chat', HallChat::class)->middleware('throttle:public-pages')->name('public.venue.chat');
 Route::get('/hall/{slug}/chat', HallChat::class)->middleware('throttle:public-pages')->name('hall.chat');
-Route::get('/concierge', HallChat::class)->middleware('throttle:public-pages')->name('public.concierge');
+Route::redirect('/concierge', '/contact?chat=1')->middleware('throttle:public-pages')->name('public.concierge');
 Route::get('/hall-chat/voice/{message}', HallChatVoiceController::class)
     ->whereUuid('message')->middleware('throttle:public-pages')->name('hall-chat.voice');
 
@@ -504,6 +505,14 @@ $authenticatePortalRequest = function (Request $request) {
         return back()->withErrors([
             'email' => "Aap dobara se login koshish nahi kar saktay. Baraye meherbani {$seconds} seconds intezar karein. (Too many login attempts. Please try again in {$seconds} seconds.)",
         ])->withInput($request->only('email'));
+    }
+
+    $action = $request->routeIs('customer.login.perform') ? 'customer_login' : 'login';
+    if (! Turnstile::verify($request->input('turnstile_token'), $action)) {
+        RateLimiter::hit($throttleKey, 60);
+
+        return back()->withErrors(['turnstileToken' => Turnstile::MESSAGE])
+            ->withInput($request->only('email'));
     }
 
     $error = PortalLogin::attempt($credentials, $request->boolean('remember'), $throttleKey);

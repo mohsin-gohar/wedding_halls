@@ -1,6 +1,6 @@
 <div id="riwaj-grand-public-ai-chatbot"
      x-data="{
-         open: false,
+         open: @js($isOpen),
          openChat() {
              this.open = true;
              setTimeout(scrollPublicChat, 100);
@@ -59,7 +59,7 @@
                     <h4 class="font-bold text-base sm:text-lg leading-tight text-white tracking-wide">Riwaj Grand Chatbot</h4>
                     <div class="flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                        <p class="text-[11px] text-white/95 font-medium">Ask Riwaj Grand AI • Always Online</p>
+                        <p class="text-[11px] text-white/95 font-medium">Automated platform guide</p>
                     </div>
                 </div>
             </div>
@@ -138,7 +138,11 @@
                         </div>
 
                         <div class="leading-relaxed whitespace-pre-line text-[11px] sm:text-xs">
-                            {!! nl2br(e($msg['message'])) !!}
+                            @if($msg['sender'] === 'user')
+                                {!! nl2br(e($msg['message'])) !!}
+                            @else
+                                {!! \Illuminate\Support\Str::markdown($msg['message'], ['html_input' => 'strip', 'allow_unsafe_links' => false]) !!}
+                            @endif
                         </div>
                     </div>
                 </div>

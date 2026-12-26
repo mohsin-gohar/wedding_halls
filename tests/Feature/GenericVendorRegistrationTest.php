@@ -174,6 +174,67 @@ class GenericVendorRegistrationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'ghost.business@example.test']);
     }
 
+    private function registrationAttempt(string $email)
+    {
+        return Livewire::test(Register::class)
+            ->set('hallName', 'Synthetic Registration Business')
+            ->set('ownerName', 'Synthetic Registration Owner')
+            ->set('email', $email)
+            ->set('phone', '03001234567')
+            ->set('city', 'Lahore')
+            ->set('password', 'synthetic-password')
+            ->set('password_confirmation', 'synthetic-password');
+    }
+
+    public function test_inactive_and_child_categories_cannot_register(): void
+    {
+        $parent = VendorCategory::query()->findOrFail($this->categoryId('photography'));
+        $inactive = VendorCategory::create([
+            'name' => 'Disabled Synthetic Category', 'slug' => 'disabled-synthetic',
+            'booking_mode' => 'HOURLY', 'is_active' => false,
+        ]);
+        $child = VendorCategory::create([
+            'parent_id' => $parent->id, 'name' => 'Synthetic Child Category',
+            'slug' => 'synthetic-child', 'booking_mode' => 'HOURLY', 'is_active' => true,
+        ]);
+
+        foreach ([$inactive, $child] as $index => $category) {
+            $email = 'invalid-category-'.$index.'@example.test';
+            $this->registrationAttempt($email)
+                ->set('vendorCategoryId', $category->id)
+                ->call('register')
+                ->assertHasErrors(['vendorCategoryId']);
+            $this->assertDatabaseMissing('users', ['email' => $email]);
+        }
+    }
+
+    public function test_client_category_array_cannot_bypass_hall_validation(): void
+    {
+        $id = $this->categoryId('wedding-halls');
+        $email = 'tampered-category@example.test';
+
+        $this->registrationAttempt($email)
+            ->set('vendorCategoryId', $id)
+            ->set('categories', [['id' => $id, 'name' => 'Synthetic Hall', 'booking_mode' => 'HOURLY']])
+            ->set('capacity', 0)
+            ->set('baseRent', 0)
+            ->call('register')
+            ->assertHasErrors(['capacity', 'baseRent']);
+
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+    }
+
+    public function test_unconfigured_country_cannot_register(): void
+    {
+        $email = 'unsupported-country@example.test';
+        $this->registrationAttempt($email)
+            ->set('country', 'ZZ')
+            ->call('register')
+            ->assertHasErrors(['country']);
+
+        $this->assertDatabaseMissing('users', ['email' => $email]);
+    }
+
     public function test_register_page_uses_generic_business_copy(): void
     {
         $this->get(route('register'))

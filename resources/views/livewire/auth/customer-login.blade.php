@@ -128,6 +128,7 @@
 
             <!-- Submit Button -->
             <div class="pt-1.5">
+                @include('components.turnstile', ['action' => 'customer_login'])
                 <button type="submit" 
                         class="btn-gold !w-full !h-11 text-xs font-bold uppercase tracking-wider font-sans rounded-lg shadow-sm transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer">
                     <span>Sign In</span>

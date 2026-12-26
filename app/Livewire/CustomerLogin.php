@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Support\PortalLogin;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -13,6 +14,8 @@ use Livewire\Component;
 #[Layout('components.layouts.auth', ['title' => 'Sign In — Riwaj Grand'])]
 class CustomerLogin extends Component
 {
+    use VerifiesTurnstile;
+
     public string $email = '';
 
     public string $password = '';
@@ -41,6 +44,12 @@ class CustomerLogin extends Component
             throw ValidationException::withMessages([
                 'email' => "Aap dobara se login koshish nahi kar saktay. Baraye meherbani {$seconds} seconds intezar karein. (Too many login attempts. Please try again in {$seconds} seconds.)",
             ]);
+        }
+
+        if (! $this->verifyTurnstile('customer_login')) {
+            RateLimiter::hit($throttleKey, 60);
+
+            return;
         }
 
         $error = PortalLogin::attempt(['email' => $this->email, 'password' => $this->password], $this->remember, $throttleKey);

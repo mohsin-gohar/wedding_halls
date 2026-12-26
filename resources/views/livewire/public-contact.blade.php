@@ -37,26 +37,26 @@
                     <form wire:submit="submitInquiry" class="space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Your Full Name *</label>
-                                <input type="text" wire:model="name" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
+                                <label for="contact-name" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Your Full Name *</label>
+                                <input type="text" id="contact-name" wire:model="name" required class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
                                 @error('name') <span class="text-xs text-rose-600 dark:text-rose-400 font-sans">{{ $message }}</span> @enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Email Address *</label>
-                                <input type="email" wire:model="email" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
+                                <label for="contact-email" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Email Address *</label>
+                                <input type="email" id="contact-email" wire:model="email" required class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
                                 @error('email') <span class="text-xs text-rose-600 dark:text-rose-400 font-sans">{{ $message }}</span> @enderror
                             </div>
                         </div>
 
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Phone / WhatsApp *</label>
-                                <input type="text" wire:model="phone" placeholder="+92 300 1234567" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
+                                <label for="contact-phone" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Phone / WhatsApp *</label>
+                                <input type="tel" id="contact-phone" wire:model="phone" required placeholder="+92 300 1234567" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
                                 @error('phone') <span class="text-xs text-rose-600 dark:text-rose-400 font-sans">{{ $message }}</span> @enderror
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">City</label>
-                                <select wire:model="city" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
+                                <label for="contact-city" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">City</label>
+                                <select id="contact-city" wire:model="city" required class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
                                     <option value="Lahore">Lahore</option>
                                     <option value="Islamabad">Islamabad</option>
                                     <option value="Karachi">Karachi</option>
@@ -65,16 +65,18 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Tentative Event Date</label>
-                                <input type="date" wire:model="eventDate" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
+                                <label for="contact-eventDate" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Tentative Event Date</label>
+                                <input type="date" id="contact-eventDate" wire:model="eventDate" class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg">
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Event Details &amp; Requirements *</label>
-                            <textarea wire:model="message" rows="4" placeholder="Mention guest count, preferred halls, catering preferences, or hall owner inquiry..." class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg"></textarea>
+                            <label for="contact-message" class="block text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1.5 font-sans">Event Details &amp; Requirements *</label>
+                            <textarea id="contact-message" wire:model="message" required rows="4" placeholder="Mention guest count, preferred halls, catering preferences, or hall owner inquiry..." class="input-luxury dark:bg-[#171513] dark:text-white dark:border-white/20 text-sm rounded-lg"></textarea>
                             @error('message') <span class="text-xs text-rose-600 dark:text-rose-400 font-sans">{{ $message }}</span> @enderror
                         </div>
+
+                        @include('components.turnstile', ['action' => 'contact'])
 
                         <button type="submit" class="btn-gold !w-full !h-11 text-xs font-bold font-sans tracking-wide rounded-xl shadow-sm">
                             Transmit Inquiry &rarr;
@@ -87,15 +89,14 @@
             <div class="lg:col-span-5 space-y-6">
                 <!-- Direct Concierge Chatbot Box -->
                 <div class="bg-[#171513] text-white p-8 rounded-2xl border border-[#C6A15B]/35 shadow-md space-y-4">
-                    <span class="text-[11px] uppercase font-semibold tracking-[0.16em] text-[#C6A15B] block font-sans">Instant VIP Response</span>
+                    <span class="text-[11px] uppercase font-semibold tracking-[0.16em] text-[#C6A15B] block font-sans">Automated platform guide</span>
                     <h3 class="font-serif-luxury text-2xl font-normal text-white">Live Concierge Chatbot</h3>
                     <p class="text-xs text-stone-300 font-light leading-relaxed">
-                        For immediate shift checks, walk-in appointment scheduling, or urgent inquiries, message our 24/7 dedicated concierge desk.
+                        Ask about venue discovery, shift timings and platform registration. For personal assistance, use the inquiry form.
                     </p>
                     <a href="{{ route('public.concierge') }}" 
-                       target="_blank" 
                        class="btn-gold !w-full !h-11 text-xs font-bold font-sans tracking-wide flex items-center justify-center gap-2 rounded-xl shadow-sm">
-                        <span>Launch 24/7 AI Concierge Chatbot &rarr;</span>
+                        <span>Launch platform chatbot &rarr;</span>
                     </a>
                 </div>
 

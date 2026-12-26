@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Turnstile;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -63,15 +64,19 @@ class SecurityHeaders
         $fontSrc = trim("'self' data: ".implode(' ', $viteOrigins));
         $connectSrc = trim("'self'".(app()->isProduction() ? '' : ' ws: wss: http://localhost:5173 http://127.0.0.1:5173'));
 
+        $turnstile = Turnstile::enabled() && Turnstile::ready()
+            ? ' https://challenges.cloudflare.com'
+            : '';
+
         return collect([
             "default-src 'self'",
-            "script-src {$scriptSrc}",
+            "script-src {$scriptSrc}{$turnstile}",
             "style-src {$styleSrc}",
             "font-src {$fontSrc}",
             "img-src 'self' data: blob: https:",
             "media-src 'self' data: blob: https:",
             "connect-src {$connectSrc}",
-            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com https://maps.google.com",
+            "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com https://maps.google.com{$turnstile}",
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "form-action 'self'",

@@ -34,7 +34,7 @@
                 <select id="venue-city" wire:model.live="city" class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg focus:border-[#C6A15B] focus:ring-2 focus:ring-[#C6A15B]/25">
                     <option value="All">All cities</option>
                     @foreach($cities as $availableCity)
-                        <option value="{{ $availableCity }}">{{ $availableCity }}</option>
+                        <option value="{{ $availableCity }}" @selected(strcasecmp(trim($city), trim($availableCity)) === 0)>{{ $availableCity }}</option>
                     @endforeach
                 </select>
             </div>

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Support\MailDeliveryPath;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
@@ -13,6 +14,8 @@ use Throwable;
 #[Layout('components.layouts.auth', ['title' => 'Forgot Password — Riwaj Grand'])]
 class ForgotPassword extends Component
 {
+    use VerifiesTurnstile;
+
     public string $email = '';
 
     public ?string $feedbackMessage = null;
@@ -43,6 +46,10 @@ class ForgotPassword extends Component
         $this->errorMessage = null;
         $this->feedbackMessage = null;
         $this->resetLinkSent = false;
+
+        if (! $this->verifyTurnstile('forgot_password')) {
+            return;
+        }
 
         $mailer = (string) (config('mail.driver') ?? config('mail.default'));
         // Permit only the isolated test array transport, never log or a
