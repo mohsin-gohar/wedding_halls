@@ -30,8 +30,13 @@ test(expectScannerRejection ? 'synthetic microphone Send is visibly rejected wit
     await dialog.dismiss();
   });
 
+  // The platform concierge is intentionally independent of venue inventory.
   await page.goto('/concierge');
+  await expect(page).toHaveURL(/\/contact\?chat=1$/);
+  // Voice consent belongs to the specific seeded venue, not the platform chat.
+  await page.goto('/venues/the-royal-ballroom/chat');
   await page.getByRole('link', { name: /Back to Venue/i }).click();
+  await expect(page).toHaveURL(/\/hall\/the-royal-ballroom$/);
   const widget = page.locator('#venue-concierge-chat-widget');
   await page.waitForFunction(() => {
     const id = document.getElementById('venue-concierge-chat-widget')?.getAttribute('wire:id');
