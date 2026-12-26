@@ -12,4 +12,11 @@ Artisan::command('inspire', function () {
 
 Schedule::command(CheckSubscriptionExpiry::class)->daily();
 Schedule::command(ExpireBookingHolds::class)->hourly();
-Schedule::command('backup:database --encrypt')->dailyAt('02:00')->onOneServer();
+// Retry within the day when the exact due minute was missed. Run in the
+// scheduler process so shared hosting's child-process restrictions do not
+// prevent the export; the command serializes attempts and verifies the archive.
+Schedule::call(function (): void {
+    if (Artisan::call('backup:ensure-daily') !== 0) {
+        throw new RuntimeException('Scheduled encrypted database backup failed.');
+    }
+})->name('encrypted-database-backup')->everyFifteenMinutes();

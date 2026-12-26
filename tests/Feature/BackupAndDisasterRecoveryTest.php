@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Console\Commands\BackupDatabaseCommand;
 use App\Console\Commands\RestoreTestDatabaseCommand;
 use App\Models\PlatformSetting;
+use Illuminate\Console\Scheduling\CallbackEvent;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,97 @@ class BackupAndDisasterRecoveryTest extends TestCase
             File::deleteDirectory($this->testBackupDir);
         }
         parent::tearDown();
+    }
+
+    public function test_daily_backup_catches_up_after_missed_due_minute_and_is_idempotent(): void
+    {
+        $this->travelTo(now('UTC')->subDay()->startOfDay()->addHours(8));
+        $args = ['--destination' => $this->testBackupDir];
+
+        $this->assertSame(0, Artisan::call('backup:ensure-daily', $args));
+        $archives = File::glob($this->testBackupDir.'/backup_*.sql.enc');
+        $this->assertCount(1, $archives);
+        $this->assertSame([], File::glob($this->testBackupDir.'/backup_*.sql'));
+        $this->assertFileExists($archives[0].'.sha256');
+        $this->assertFileExists($archives[0].'.rows.json');
+
+        $this->assertSame(0, Artisan::call('backup:ensure-daily', $args));
+        $this->assertSame($archives, File::glob($this->testBackupDir.'/backup_*.sql.enc'));
+    }
+
+    public function test_encrypted_backup_payload_round_trip_and_retention_preserves_unrelated_files(): void
+    {
+        $unrelated = $this->testBackupDir.'/retain-me.txt';
+        $old = $this->testBackupDir.'/backup_probe_2000-01-01_00-00-00_0123abcd.sql.enc';
+        File::put($unrelated, 'independent artifact');
+        File::put($old, 'old archive');
+        touch($unrelated, time() - 40 * 86400);
+        touch($old, time() - 40 * 86400);
+        $key = 'synthetic-backup-key-for-test-only';
+        $this->assertSame(0, Artisan::call('backup:database', [
+            '--destination' => $this->testBackupDir, '--encrypt' => true, '--key' => $key,
+        ]));
+        $this->assertFileExists($unrelated);
+        $this->assertFileDoesNotExist($old);
+        $archives = File::glob($this->testBackupDir.'/backup_*.sql.enc');
+        $this->assertCount(1, $archives);
+        $this->assertSame([], File::glob($this->testBackupDir.'/backup_*.sql'));
+        $this->assertSame([], File::glob($this->testBackupDir.'/*.part'));
+        $payload = File::get($archives[0]);
+        $this->assertSame('ENC:v2:', substr($payload, 0, 7));
+        $iv = substr($payload, 7, 16);
+        $mac = substr($payload, 23, 32);
+        $cipher = substr($payload, 55);
+        $this->assertSame($mac, hash_hmac('sha256', $iv.$cipher, hash_hkdf('sha256', $key, 32, 'riwaj_backup_mac'), true));
+        $plaintext = openssl_decrypt($cipher, 'AES-256-CBC', hash_hkdf('sha256', $key, 32, 'riwaj_backup_cipher'), OPENSSL_RAW_DATA, $iv);
+        $this->assertIsString($plaintext);
+        $this->assertNotEmpty($plaintext);
+    }
+
+    public function test_failed_encrypted_backup_leaves_no_plaintext_or_publishable_archive(): void
+    {
+        config(['backup.encryption_key' => '']);
+        $this->assertSame(1, Artisan::call('backup:database', [
+            '--destination' => $this->testBackupDir, '--encrypt' => true,
+        ]));
+        $this->assertSame([], File::glob($this->testBackupDir.'/backup_*'));
+    }
+
+    public function test_daily_backup_schedule_retries_in_process(): void
+    {
+        $events = app(Schedule::class)->events();
+        $events = array_values(array_filter($events, fn ($event) => $event->description === 'encrypted-database-backup'));
+        $this->assertCount(1, $events);
+        $this->assertInstanceOf(CallbackEvent::class, $events[0]);
+        $this->assertSame('*/15 * * * *', $events[0]->expression);
+        $this->assertFalse($events[0]->evenInMaintenanceMode);
+    }
+
+    public function test_daily_backup_does_not_run_before_due_time(): void
+    {
+        $this->travelTo(now('UTC')->startOfDay()->addHour());
+        $this->assertSame(0, Artisan::call('backup:ensure-daily', ['--destination' => $this->testBackupDir]));
+        $this->assertSame([], File::glob($this->testBackupDir.'/backup_*.sql.enc'));
+    }
+
+    public function test_daily_backup_retries_for_incomplete_archive_and_does_not_overlap(): void
+    {
+        $this->travelTo(now('UTC')->subDay()->startOfDay()->addHours(8));
+        $args = ['--destination' => $this->testBackupDir];
+        $incomplete = $this->testBackupDir.'/backup_incomplete.sql.enc';
+        File::put($incomplete, 'ENC:v2:'.str_repeat('x', 100));
+
+        $lock = fopen($this->testBackupDir.'/.daily-backup.lock', 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        try {
+            $this->assertSame(0, Artisan::call('backup:ensure-daily', $args));
+            $this->assertSame([$incomplete], File::glob($this->testBackupDir.'/backup_*.sql.enc'));
+        } finally {
+            fclose($lock);
+        }
+
+        $this->assertSame(0, Artisan::call('backup:ensure-daily', $args));
+        $this->assertCount(2, File::glob($this->testBackupDir.'/backup_*.sql.enc'));
     }
 
     public function test_verify_only_fails_without_creating_a_missing_backup_directory(): void

@@ -70,7 +70,21 @@ class BackupDatabaseCommand extends Command
         $this->line("Backup Destination     : <info>{$destDir}</info>");
 
         $shouldEncrypt = $this->option('encrypt') || config('backup.encryption_enabled', false);
+        $stream = null;
+        $finalFile = $shouldEncrypt ? $rawDumpFile.'.enc' : $rawDumpFile;
+        $stagingFile = $shouldEncrypt ? $finalFile.'.part' : $rawDumpFile;
+        $published = false;
         try {
+            // Encryption already requires an in-memory payload. Keep the
+            // plaintext in memory from the beginning, never in an on-disk
+            // SQL file that a terminated process could leave behind.
+            if ($shouldEncrypt) {
+                $stream = fopen('php://memory', 'w+b');
+                if ($stream === false) {
+                    throw new RuntimeException('Could not open in-memory backup stream.');
+                }
+            }
+            $target = $stream ?? $rawDumpFile;
             $dumpSuccess = false;
             $exportedRowCounts = null;
 
@@ -80,21 +94,27 @@ class BackupDatabaseCommand extends Command
                 if ($dbPath !== ':memory:' && File::exists($dbPath)) {
                     // A file-backed SQLite database is backed up as an exact
                     // copy of the database file.
-                    $dumpSuccess = File::copy($dbPath, $rawDumpFile);
+                    if ($shouldEncrypt) {
+                        $this->writeExact($target, File::get($dbPath));
+                        $dumpSuccess = true;
+                    } else {
+                        $dumpSuccess = File::copy($dbPath, $rawDumpFile);
+                    }
                 } else {
                     // In-memory (or not yet created) SQLite: export schema and
                     // rows as SQL. Writing a header-only placeholder here used
                     // to be reported as a successful backup.
-                    $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
+                    $dumpSuccess = $this->generateSqlFallback($target, $dbName, $exportedRowCounts);
                 }
             } else {
                 // One in-process, repeatable-read snapshot keeps data and
                 // manifest in sync and never exposes a password to shell argv.
                 // It also works when shared hosting disables exec().
-                $dumpSuccess = $this->generateSqlFallback($rawDumpFile, $dbName, $exportedRowCounts);
+                $dumpSuccess = $this->generateSqlFallback($target, $dbName, $exportedRowCounts);
             }
 
-            if (! $dumpSuccess || ! File::exists($rawDumpFile) || File::size($rawDumpFile) === 0) {
+            $dumpSize = $shouldEncrypt ? ftell($stream) : (File::exists($rawDumpFile) ? File::size($rawDumpFile) : 0);
+            if (! $dumpSuccess || ! $dumpSize) {
                 throw new RuntimeException('Database dump generation failed.');
             }
 
@@ -104,16 +124,19 @@ class BackupDatabaseCommand extends Command
             // (audit, cache and session rows change between dump and drill).
             $snapshotRowCounts = $exportedRowCounts ?? $this->captureRowCounts($connection);
 
-            $finalFile = $rawDumpFile;
-
             // Handle Authenticated Encryption (Encrypt-then-MAC AES-256-CBC + HMAC-SHA256)
             if ($shouldEncrypt) {
                 $encKey = (string) ($this->option('key') ?: (config('backup.encryption_key') ?? config('app.key')));
                 if ($encKey === '') {
                     throw new RuntimeException('Backup encryption key is unavailable.');
                 }
-                $encryptedFile = $rawDumpFile.'.enc';
-                $contents = File::get($rawDumpFile);
+                rewind($stream);
+                $contents = stream_get_contents($stream);
+                if ($contents === false || strlen($contents) !== $dumpSize) {
+                    throw new RuntimeException('Could not read the complete backup payload.');
+                }
+                fclose($stream);
+                $stream = null;
                 $iv = random_bytes(16);
                 $cipherKey = hash_hkdf('sha256', $encKey, 32, 'riwaj_backup_cipher');
                 $macKey = hash_hkdf('sha256', $encKey, 32, 'riwaj_backup_mac');
@@ -127,21 +150,26 @@ class BackupDatabaseCommand extends Command
                 // Authenticated Payload: MAGIC (7) + IV (16) + MAC (32) + CIPHERTEXT
                 $authPayload = 'ENC:v2:'.$iv.$mac.$cipherText;
 
-                $this->writeExact($encryptedFile, $authPayload);
-                if (! File::delete($rawDumpFile)) {
-                    throw new RuntimeException('Could not remove the temporary plaintext dump.');
-                }
-                $finalFile = $encryptedFile;
+                $this->writeExact($stagingFile, $authPayload);
                 $this->line('<info>✅</info> Backup payload encrypted with Authenticated AES-256-CBC + HMAC-SHA256');
             }
 
             // Generate SHA256 Checksum
-            $checksum = hash_file('sha256', $finalFile);
+            $checksum = hash_file('sha256', $stagingFile);
+            if ($checksum === false) {
+                throw new RuntimeException('Could not checksum backup payload.');
+            }
             $checksumFile = $finalFile.'.sha256';
             $this->writeExact($checksumFile, $checksum.'  '.basename($finalFile)."\n");
 
             // Row-count manifest: the restore drill validates against this.
             $this->writeRowCountManifest($finalFile, $connection, $snapshotRowCounts);
+            // Publish only after both integrity sidecars exist. A process
+            // interruption before rename leaves no discoverable archive.
+            if ($shouldEncrypt && ! File::move($stagingFile, $finalFile)) {
+                throw new RuntimeException('Could not publish encrypted backup.');
+            }
+            $published = true;
 
             $fileSize = number_format(File::size($finalFile) / 1024, 2);
             $this->info('<info>✅</info> Backup created successfully: '.basename($finalFile)." ({$fileSize} KB)");
@@ -167,8 +195,8 @@ class BackupDatabaseCommand extends Command
 
             return self::SUCCESS;
         } catch (Throwable $e) {
-            if ($shouldEncrypt && File::exists($rawDumpFile)) {
-                File::delete($rawDumpFile);
+            if (! $published) {
+                File::delete([$stagingFile, $finalFile, $finalFile.'.sha256', $finalFile.'.rows.json']);
             }
             $this->error('Database backup failed: '.$e->getMessage());
             Log::error('Riwaj Grand database backup failed: '.$e->getMessage(), ['exception' => $e]);
@@ -186,6 +214,10 @@ class BackupDatabaseCommand extends Command
             }
 
             return self::FAILURE;
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
         }
     }
 
@@ -198,7 +230,7 @@ class BackupDatabaseCommand extends Command
      * throws on any read/write failure so the command reports FAILURE instead
      * of a silent empty backup.
      */
-    protected function generateSqlFallback(string $targetFile, string $dbName, ?array &$exportedRowCounts = null): bool
+    protected function generateSqlFallback(mixed $targetFile, string $dbName, ?array &$exportedRowCounts = null): bool
     {
         $connection = DB::connection();
         $driver = $connection->getDriverName();
@@ -329,16 +361,18 @@ class BackupDatabaseCommand extends Command
         $this->writeExact($finalFile.'.rows.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
-    protected function writeExact(string $path, string $contents): void
+    protected function writeExact(mixed $path, string $contents): void
     {
-        if (File::put($path, $contents) !== strlen($contents)) {
+        $written = is_resource($path) ? fwrite($path, $contents) : File::put($path, $contents);
+        if ($written !== strlen($contents)) {
             throw new RuntimeException('Backup file write was incomplete.');
         }
     }
 
-    protected function appendExact(string $path, string $contents): void
+    protected function appendExact(mixed $path, string $contents): void
     {
-        if (File::append($path, $contents) !== strlen($contents)) {
+        $written = is_resource($path) ? fwrite($path, $contents) : File::append($path, $contents);
+        if ($written !== strlen($contents)) {
             throw new RuntimeException('Backup file append was incomplete.');
         }
     }
@@ -387,7 +421,7 @@ class BackupDatabaseCommand extends Command
         return $driver === 'mysql' ? "`{$identifier}`" : '"'.$identifier.'"';
     }
 
-    protected function appendTableRows(string $targetFile, PDO $pdo, string $driver, string $table): int
+    protected function appendTableRows(mixed $targetFile, PDO $pdo, string $driver, string $table): int
     {
         $statement = $pdo->query('SELECT * FROM '.$this->quoteIdentifier($driver, $table));
 
@@ -477,7 +511,7 @@ class BackupDatabaseCommand extends Command
             $path = $file->getPathname();
             $filename = $file->getFilename();
 
-            if (in_array($filename, ['.htaccess', 'index.html'], true)) {
+            if ($file->isLink() || ! preg_match('/^backup_[A-Za-z0-9._-]+_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_[a-f0-9]{8}\.sql(?:\.enc)?(?:\.part|\.sha256|\.rows\.json)?$/D', $filename)) {
                 continue;
             }
 
