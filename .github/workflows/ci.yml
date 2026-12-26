@@ -60,6 +60,15 @@ jobs:
       - name: Production asset build
         run: npm run build
 
+      - name: Upload prebuilt Hostinger assets
+        if: github.event_name == 'push' && github.ref == 'refs/heads/qa/riwaj-grand-20261222'
+        uses: actions/upload-artifact@v4
+        with:
+          name: riwaj-hostinger-build
+          path: public/build/
+          retention-days: 1
+          if-no-files-found: error
+
       - name: Validate production Docker stack
         run: |
           cp .env.production.example .env
@@ -402,3 +411,63 @@ jobs:
     steps:
       - name: Deployment intentionally disabled
         run: echo "Automatic deployment is disabled. Configure and run manual deployment only with explicit authorization."
+
+  package_hostinger:
+    name: Package verified Hostinger intake (no live deploy)
+    needs: [quality, test, mariadb_restore, browser]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/riwaj-grand-20261222'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout deployment intake only
+        uses: actions/checkout@v4
+        with:
+          ref: deploy/riwaj-grand-hostinger
+      - name: Download exact build from this CI run
+        uses: actions/download-artifact@v4
+        with:
+          name: riwaj-hostinger-build
+          path: ${{ runner.temp }}/riwaj-hostinger-build
+      - name: Package public assets and pinned CI receipt
+        env:
+          BUILD_DIR: ${{ runner.temp }}/riwaj-hostinger-build
+        run: |
+          python - <<'PYTHON'
+          import hashlib, json, os, pathlib, re, zipfile
+          root = pathlib.Path(os.environ["BUILD_DIR"])
+          manifest = root / "manifest.json"
+          if not manifest.is_file():
+              raise SystemExit("Missing Vite manifest")
+          m = json.loads(manifest.read_text())
+          for entry in m.values():
+              for name in [entry["file"], *entry.get("css", []), *entry.get("assets", [])]:
+                  if not re.fullmatch(r"assets/[A-Za-z0-9._-]+", name) or not (root / name).is_file():
+                      raise SystemExit("Invalid build asset")
+          with zipfile.ZipFile("assets.zip", "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_symlink():
+                      raise SystemExit("Unexpected symlink in build")
+                  if path.is_file():
+                      name = path.relative_to(root).as_posix()
+                      if name != "manifest.json" and not re.fullmatch(r"assets/[A-Za-z0-9._-]+", name):
+                          raise SystemExit("Unexpected file in build")
+                      archive.write(path, name)
+          receipt = {
+              "schema": 1,
+              "source_sha": os.environ["GITHUB_SHA"],
+              "ci_run": int(os.environ["GITHUB_RUN_ID"]),
+              "assets_sha256": hashlib.sha256(pathlib.Path("assets.zip").read_bytes()).hexdigest(),
+          }
+          pathlib.Path("release.json").write_text(json.dumps(receipt, indent=2) + "\n")
+          PYTHON
+      - name: Publish tested intake, never deploy live
+        run: |
+          set -eu
+          test "$(git ls-remote origin refs/heads/qa/riwaj-grand-20261222 | cut -f1)" = "$GITHUB_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- assets.zip release.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Package verified Riwaj release $GITHUB_SHA [skip ci]"
+          git push origin HEAD:refs/heads/deploy/riwaj-grand-hostinger
