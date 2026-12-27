@@ -229,13 +229,7 @@ class PublicVenues extends Component
         }
 
         if ($isBooked) {
-            $formattedDate = $selectedDate->format('l, M jS, Y');
-            $this->dispatch('luxury-alert',
-                title: 'Shift Already Booked',
-                message: "The {$slotType} shift on {$formattedDate} has already been reserved and locked for another royal celebration. In strict compliance with our single-host protocol, double bookings are prohibited. Please choose another shift or date.",
-                type: 'gold',
-                confirmText: 'Acknowledge',
-            );
+            $this->dispatchUnavailableShift($slotType, $selectedDate);
 
             return;
         }
@@ -263,11 +257,30 @@ class PublicVenues extends Component
             return;
         }
 
+        // Re-read the selected hall's authoritative availability. The
+        // browser-supplied flag is only a presentation hint, never proof.
+        if (! app(HallAvailabilityService::class)->isSlotAvailable($this->calendarHallId, $selectedDate, $slotType)) {
+            $this->dispatchUnavailableShift($slotType, $selectedDate);
+
+            return;
+        }
+
         $this->dispatch('openWalkInModal', [
             'hall_id' => $this->calendarHallId,
             'event_date' => $this->selectedCalendarDate,
             'slot_type' => $slotType,
         ]);
+    }
+
+    private function dispatchUnavailableShift(string $slotType, Carbon $selectedDate): void
+    {
+        $formattedDate = $selectedDate->format('l, M jS, Y');
+        $this->dispatch('luxury-alert',
+            title: 'Shift Unavailable',
+            message: "The {$slotType} shift on {$formattedDate} is not currently available. Please choose another shift or date.",
+            type: 'gold',
+            confirmText: 'Acknowledge',
+        );
     }
 
     public function render()
@@ -387,7 +400,7 @@ class PublicVenues extends Component
         $selEveningBooked = $selBookedCount['EVENING'];
         $selNightBooked = $selBookedCount['NIGHT'];
 
-        $policyHall = $calendarHallsList->firstWhere('id', $this->calendarHallId) ?? $calendarHallsList->first();
+        $policyHall = $calendarHallsList->firstWhere('id', $this->calendarHallId);
         $policyWindows = $policyHall?->tenant?->shift_windows;
 
         $selectedDayDetails = [
@@ -395,19 +408,19 @@ class PublicVenues extends Component
             'formattedDate' => $selCarbon->format('l, M jS'),
             'afternoon' => [
                 'name' => 'AFTERNOON',
-                'time' => ShiftWindows::labelForSlot($policyWindows, 'AFTERNOON'),
+                'time' => $policyHall ? ShiftWindows::labelForSlot($policyWindows, 'AFTERNOON') : 'Hours vary by hall',
                 'icon' => '☀️',
                 'isBooked' => $selAfternoonBooked,
             ],
             'evening' => [
                 'name' => 'EVENING',
-                'time' => ShiftWindows::labelForSlot($policyWindows, 'EVENING'),
+                'time' => $policyHall ? ShiftWindows::labelForSlot($policyWindows, 'EVENING') : 'Hours vary by hall',
                 'icon' => '🌄',
                 'isBooked' => $selEveningBooked,
             ],
             'night' => [
                 'name' => 'NIGHT',
-                'time' => ShiftWindows::labelForSlot($policyWindows, 'NIGHT'),
+                'time' => $policyHall ? ShiftWindows::labelForSlot($policyWindows, 'NIGHT') : 'Hours vary by hall',
                 'icon' => '🌙',
                 'isBooked' => $selNightBooked,
             ],

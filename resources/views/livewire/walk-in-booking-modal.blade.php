@@ -331,9 +331,9 @@
                     <button wire:click="goToStep(3)" class="btn-obsidian dark:bg-white/10 dark:text-white dark:border-white/20 !h-10 !px-5 text-xs font-mono">
                         &larr; Back
                     </button>
-                    <button wire:click="confirmBooking" wire:loading.attr="disabled" class="btn-gold !h-10 !px-7 text-xs font-bold uppercase font-mono tracking-wider shadow-md">
-                        <span wire:loading.remove>{{ $isStaff ? 'Confirm & Lock Reservation' : 'Submit Booking Request' }}</span>
-                        <span wire:loading>Securing Mutex Lock...</span>
+                    <button wire:click="confirmBooking" wire:loading.attr="disabled" wire:target="confirmBooking" class="btn-gold !h-10 !px-7 text-xs font-bold uppercase font-mono tracking-wider shadow-md">
+                        <span wire:loading.remove wire:target="confirmBooking">{{ $isStaff ? 'Confirm & Lock Reservation' : 'Submit Booking Request' }}</span>
+                        <span wire:loading wire:target="confirmBooking">{{ $isStaff ? 'Securing reservation...' : 'Sending request...' }}</span>
                     </button>
                 </div>
             </div>
@@ -346,7 +346,7 @@
                     ✓
                 </div>
 
-                <div>
+                <div role="status">
                     @if($createdBooking->status === 'CONFIRMED')
                         <span class="text-[10px] uppercase tracking-[0.25em] text-[#8F7239] dark:text-[#D4AF67] font-semibold block font-sans">
                             Zero-Collision Atomic Lock Acquired
@@ -365,12 +365,19 @@
                             Inquiry Received
                         </h3>
                         <p class="text-xs text-stone-600 dark:text-stone-300 font-sans mt-1 max-w-md mx-auto" style="text-wrap: pretty;">
-                            Your inquiry has been received by the venue banquet management team. You will be contacted shortly with an official quotation.
+                            Your inquiry has been recorded. Your date is not reserved yet. Save this reference for follow-up with the venue.
                         </p>
                     @endif
-                    <p class="mt-3 text-[11px] font-mono uppercase tracking-wider text-[#8F7239] dark:text-[#D4AF67]">
-                        Reference: <strong>{{ $createdBooking->booking_reference }}</strong>
-                    </p>
+                    @if($isStaff)
+                        <p class="mt-3 text-[11px] font-mono uppercase tracking-wider text-[#8F7239] dark:text-[#D4AF67]">
+                            Reference: <strong>{{ $createdBooking->booking_reference }}</strong>
+                        </p>
+                    @else
+                        <label for="booking-inquiry-reference" class="block mt-3 text-[11px] font-mono uppercase tracking-wider text-[#8F7239] dark:text-[#D4AF67]">
+                            Inquiry reference
+                        </label>
+                        <input id="booking-inquiry-reference" type="text" readonly value="{{ $createdBooking->booking_reference }}" class="input-luxury mt-1 text-center font-mono w-full max-w-sm">
+                    @endif
                 </div>
 
                 @if($isStaff)
@@ -394,7 +401,7 @@
 
                 <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10">
                     <button wire:click="closeModal" class="btn-obsidian dark:bg-white/10 dark:text-white dark:border-white/20 px-6 py-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider font-sans transition">
-                        Close Terminal
+                        {{ $isStaff ? 'Close Terminal' : 'Done' }}
                     </button>
                 </div>
             </div>

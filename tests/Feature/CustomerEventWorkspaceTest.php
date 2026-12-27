@@ -90,6 +90,19 @@ class CustomerEventWorkspaceTest extends TestCase
             ->assertSee('My Events');
     }
 
+    public function test_budget_amount_controls_have_accessible_names(): void
+    {
+        $customer = $this->customer();
+        $event = $this->makeEvent($customer);
+
+        Livewire::actingAs($customer)
+            ->test(CustomerEventWorkspace::class)
+            ->call('selectEvent', $event->id)
+            ->assertSeeHtml('aria-label="Planned amount (PKR)"')
+            ->assertSeeHtml('aria-label="Actual amount (PKR)"')
+            ->assertSeeHtml('aria-label="Budget item name"');
+    }
+
     public function test_customer_dashboard_links_to_the_event_workspace(): void
     {
         $this->actingAs($this->customer())
