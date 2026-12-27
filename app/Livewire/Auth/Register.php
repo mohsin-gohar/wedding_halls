@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
+use Spatie\Permission\Exceptions\RoleDoesNotExist;
 
 /**
  * Generic vendor (business) self-registration.
@@ -200,6 +202,11 @@ class Register extends Component
 
         try {
             $user = $this->registerWithReferral($isVenue, $selectedCategoryId, $referralCode);
+        } catch (RoleDoesNotExist) {
+            Log::error('Vendor registration unavailable: required role is missing.');
+            $this->addError('email', 'Registration is temporarily unavailable. Please try again later.');
+
+            return;
         } catch (\InvalidArgumentException $exception) {
             $this->addError('referralCode', $exception->getMessage());
 
