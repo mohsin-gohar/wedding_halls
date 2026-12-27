@@ -807,6 +807,15 @@
                     <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                         Platform owner work only: hall KYC, marketplace quality, concierge inquiries, and site controls. Hall kitchen, payroll, and seating stay on the Rent Admin dashboard.
                     </p>
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 dark:border-white/10 p-3">
+                        <p class="text-xs text-stone-600 dark:text-stone-300">
+                            {{ $unlinkedNewInquiriesCount }} new inquiries have no follow-up task. Recover missing tasks for pending listings and inquiries in batches of up to 50 each. Opening this dashboard does not create tasks or send messages.
+                        </p>
+                        <button type="button" wire:click="recoverInboxTasks" wire:loading.attr="disabled" wire:target="recoverInboxTasks" class="btn-luxury bg-[#171513] px-4 py-2 text-xs font-bold text-white dark:bg-[#C6A15B] dark:text-[#171513]">
+                            <span wire:loading.remove wire:target="recoverInboxTasks">Recover pending tasks</span>
+                            <span wire:loading wire:target="recoverInboxTasks">Recovering...</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Add Task Form -->

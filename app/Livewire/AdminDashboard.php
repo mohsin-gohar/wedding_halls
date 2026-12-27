@@ -227,47 +227,108 @@ class AdminDashboard extends Component
         $this->marketplaceEnabled = Cache::get('platform_marketplace_enabled', true);
         $this->announcementBanner = Cache::get('platform_announcement', '');
         $this->newTaskDueDate = Carbon::now()->addDays(2)->format('Y-m-d');
-        $this->syncInboxTasks();
     }
 
     /**
-     * Keep the Super Admin task desk filled with platform work only:
-     * hall KYC and public concierge inquiries — never kitchen, payroll, or seating.
+     * Reconcile operational work only after an explicit Super Admin action.
+     * Merely opening the console must never create tasks for real records.
      */
-    private function syncInboxTasks(): void
+    public function recoverInboxTasks(): void
     {
-        Tenant::where('verification_status', 'PENDING')->each(function (Tenant $tenant) {
-            $title = 'KYC: Verify '.$tenant->name;
-            if (PlatformTask::where('title', $title)->where('is_completed', false)->exists()) {
-                return;
-            }
+        $this->ensureSuperAdmin();
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
 
-            PlatformTask::create([
-                'title' => $title,
-                'category' => 'VENDOR_ONBOARDING',
-                'priority' => 'HIGH',
-                'due_date' => now()->addDay()->toDateString(),
-                'notes' => 'Pending marketplace listing for '.$tenant->city.'. Approve only after documents and photos check out.',
-                'created_by_user_id' => Auth::id(),
-                'is_completed' => false,
-            ]);
+        $result = Cache::lock('platform:recover-inbox-tasks', 120)->get(function (): array {
+            $createdKyc = 0;
+            $attemptedKyc = 0;
+            $createdInquiries = 0;
+            $failed = 0;
+
+            // Keep historical KYC title matching unchanged; do not infer a
+            // new tenant association for legacy unlinked tasks.
+            Tenant::where('verification_status', 'PENDING')->chunkById(100, function ($tenants) use (&$createdKyc, &$attemptedKyc, &$failed): bool {
+                foreach ($tenants as $tenant) {
+                    $title = 'KYC: Verify '.$tenant->name;
+                    if (PlatformTask::where('title', $title)->where('is_completed', false)->exists()) {
+                        continue;
+                    }
+
+                    if ($attemptedKyc >= 50) {
+                        return false;
+                    }
+
+                    $attemptedKyc++;
+                    try {
+                        $created = DB::transaction(function () use ($tenant): bool {
+                            $current = Tenant::query()->lockForUpdate()->find($tenant->id);
+                            if (! $current || $current->verification_status !== 'PENDING') {
+                                return false;
+                            }
+
+                            $title = 'KYC: Verify '.$current->name;
+                            if (PlatformTask::where('title', $title)->where('is_completed', false)->exists()) {
+                                return false;
+                            }
+
+                            PlatformTask::create([
+                                'title' => $title,
+                                'category' => 'VENDOR_ONBOARDING',
+                                'priority' => 'HIGH',
+                                'due_date' => now()->addDay()->toDateString(),
+                                'notes' => 'Pending marketplace listing for '.$current->city.'. Approve only after documents and photos check out.',
+                                'created_by_user_id' => Auth::id(),
+                                'is_completed' => false,
+                            ]);
+
+                            return true;
+                        });
+                        $createdKyc += (int) $created;
+                    } catch (\Throwable $e) {
+                        $failed++;
+                        Log::warning('KYC task recovery failed.', [
+                            'tenant_id' => $tenant->id,
+                            'exception_type' => $e::class,
+                        ]);
+                    }
+                }
+
+                return $attemptedKyc < 50;
+            });
+
+            // The inbox remains visible regardless of task creation. Never
+            // match historical inquiries by their non-unique display titles.
+            ContactInquiry::where('status', 'NEW')->whereDoesntHave('followupTask')
+                ->oldest()->orderBy('id')->limit(50)->get()
+                ->each(function (ContactInquiry $inquiry) use (&$createdInquiries, &$failed): void {
+                    try {
+                        $task = app(ContactInquiryFollowup::class)->ensureTask($inquiry, Auth::id());
+                        $createdInquiries += (int) ($task?->wasRecentlyCreated ?? false);
+                    } catch (\Throwable $e) {
+                        $failed++;
+                        Log::warning('Contact inquiry task recovery failed.', [
+                            'inquiry_id' => $inquiry->id,
+                            'exception_type' => $e::class,
+                        ]);
+                    }
+                });
+
+            AuditLog::log('RECOVER_PLATFORM_TASKS', "Recovered {$createdKyc} KYC and {$createdInquiries} inquiry tasks; {$failed} task writes failed.");
+
+            return [$createdKyc, $createdInquiries, $failed];
         });
 
-        // Bound recovery work per mount, oldest missing inquiry first.
-        // Independently paginated inquiry records remain visible even when a
-        // task cannot be created. Never infer historical links from titles.
-        ContactInquiry::where('status', 'NEW')->whereDoesntHave('followupTask')
-            ->oldest()->orderBy('id')->limit(50)->get()
-            ->each(function (ContactInquiry $inquiry): void {
-                try {
-                    app(ContactInquiryFollowup::class)->ensureTask($inquiry, Auth::id());
-                } catch (\Throwable $e) {
-                    Log::warning('Contact inquiry task recovery failed.', [
-                        'inquiry_id' => $inquiry->id,
-                        'exception_type' => $e::class,
-                    ]);
-                }
-            });
+        if ($result === false) {
+            $this->errorMessage = 'Task recovery is already running. Please wait and refresh the task desk.';
+
+            return;
+        }
+
+        [$kyc, $inquiries, $failed] = $result;
+        $this->feedbackMessage = "Recovered {$kyc} KYC and {$inquiries} inquiry tasks.";
+        if ($failed > 0) {
+            $this->errorMessage = "{$failed} task writes failed. The original records remain available; retry recovery.";
+        }
     }
 
     /**
@@ -1517,6 +1578,9 @@ class AdminDashboard extends Component
             'platformRevenueByCategory' => app(PlatformRevenueService::class)->commissionByCategory(),
             'platformRevenueByPlan' => app(PlatformRevenueService::class)->subscriptionByPlan(),
             'newContactInquiriesCount' => ContactInquiry::where('status', 'NEW')->count(),
+            'unlinkedNewInquiriesCount' => $this->activeTab === 'tasks'
+                ? ContactInquiry::where('status', 'NEW')->whereDoesntHave('followupTask')->count()
+                : null,
             'adminChartData' => $analytics->chartData($this->chartTimeframe, $this->chartMetric),
             'adminWaveData' => $analytics->waveData($this->chartTimeframe),
             'adminMiniCalendar' => $analytics->miniCalendar(),

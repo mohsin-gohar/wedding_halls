@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ContactInquiry;
 use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\User;
@@ -32,6 +33,30 @@ $localMysql = ($database['driver'] ?? null) === 'mysql'
 
 if (! ($localMysql || $localSqlite)) {
     $refuse();
+}
+
+if (($argv[1] ?? null) === '--contact-recovery') {
+    $email = 'browser-contact-recovery-'.Str::lower(Str::random(12)).'@example.test';
+    $inquiry = ContactInquiry::create([
+        'name' => 'Browser Recovery Fixture',
+        'email' => $email,
+        'phone' => '03000000003',
+        'city' => 'Lahore',
+        'message' => 'Synthetic browser follow-up recovery test only.',
+        'status' => 'NEW',
+    ]);
+
+    echo json_encode(['id' => $inquiry->id, 'email' => $email], JSON_THROW_ON_ERROR);
+    exit;
+}
+
+if (($argv[1] ?? null) === '--contact-recovery-status') {
+    $inquiry = ContactInquiry::whereKey($argv[2] ?? '')
+        ->where('email', 'like', 'browser-contact-recovery-%@example.test')
+        ->firstOrFail();
+
+    echo json_encode(['tasks' => $inquiry->followupTask()->count()], JSON_THROW_ON_ERROR);
+    exit;
 }
 
 if (($argv[1] ?? null) === '--quote-lifecycle') {

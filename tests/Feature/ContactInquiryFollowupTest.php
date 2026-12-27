@@ -55,10 +55,17 @@ class ContactInquiryFollowupTest extends TestCase
 
         $fail = false;
         $admin = $this->admin();
-        Livewire::actingAs($admin)->test(AdminDashboard::class)->assertStatus(200);
+        $component = Livewire::actingAs($admin)->test(AdminDashboard::class)->assertStatus(200);
+        $this->assertSame(1, PlatformTask::where('category', 'CUSTOMER_INQUIRY')->count(), 'Opening the dashboard must not create a follow-up task.');
+        $component->call('setTab', 'tasks')
+            ->assertViewHas('unlinkedNewInquiriesCount', 1)
+            ->call('recoverInboxTasks')
+            ->assertHasNoErrors()
+            ->assertViewHas('unlinkedNewInquiriesCount', 0);
         $this->assertSame(2, PlatformTask::where('category', 'CUSTOMER_INQUIRY')->count(), 'A separate inquiry must have its own follow-up task after recovery.');
-        Livewire::actingAs($admin)->test(AdminDashboard::class)->assertStatus(200);
-        $this->assertSame(2, PlatformTask::where('category', 'CUSTOMER_INQUIRY')->count(), 'Repeated dashboard mounts must not duplicate tasks.');
+        Livewire::actingAs($admin)->test(AdminDashboard::class)->assertStatus(200)
+            ->call('recoverInboxTasks')->assertHasNoErrors();
+        $this->assertSame(2, PlatformTask::where('category', 'CUSTOMER_INQUIRY')->count(), 'Repeated explicit recovery must not duplicate tasks.');
         $this->assertNotSame($first->followupTask()->sole()->id, $second->followupTask()->sole()->id);
         $this->assertSame($first->id, $first->followupTask()->sole()->contact_inquiry_id);
         $this->assertSame($second->id, $second->followupTask()->sole()->contact_inquiry_id);
@@ -185,8 +192,18 @@ class ContactInquiryFollowupTest extends TestCase
             ->assertViewHas('contactInquiries', fn ($page) => $page->total() === 55 && $page->count() === 10)
             ->set('inquiryStatusFilter', 'RESOLVED')
             ->assertViewHas('contactInquiries', fn ($page) => $page->total() === 0 && $page->currentPage() === 1);
+        $this->assertSame(0, PlatformTask::whereNotNull('contact_inquiry_id')->count());
+        Livewire::actingAs($admin)->test(AdminDashboard::class)
+            ->call('setTab', 'tasks')
+            ->assertViewHas('unlinkedNewInquiriesCount', 55)
+            ->call('recoverInboxTasks')
+            ->assertViewHas('unlinkedNewInquiriesCount', 5);
         $this->assertSame(50, PlatformTask::whereNotNull('contact_inquiry_id')->count());
-        Livewire::actingAs($admin)->test(AdminDashboard::class)->assertStatus(200);
+        Livewire::actingAs($admin)->test(AdminDashboard::class)
+            ->call('setTab', 'tasks')
+            ->assertViewHas('unlinkedNewInquiriesCount', 5)
+            ->call('recoverInboxTasks')
+            ->assertViewHas('unlinkedNewInquiriesCount', 0);
         $this->assertSame(55, PlatformTask::whereNotNull('contact_inquiry_id')->count());
     }
 }

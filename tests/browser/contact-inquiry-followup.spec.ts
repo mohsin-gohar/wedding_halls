@@ -27,6 +27,11 @@ test('same-name public contact inquiries stay separate and explicit admin follow
     await expect(page.getByText('Inquiry received', { exact: false })).toBeVisible();
   }
 
+  const recoveryFixturePath = fileURLToPath(new URL('./fixtures/create-auth-users.php', import.meta.url));
+  const recoveryFixture = JSON.parse(execFileSync('php', [recoveryFixturePath, '--contact-recovery'], { encoding: 'utf8' }));
+  const recoveryCount = () => JSON.parse(execFileSync('php', [recoveryFixturePath, '--contact-recovery-status', recoveryFixture.id], { encoding: 'utf8' })).tasks;
+  expect(recoveryCount()).toBe(0);
+
   await page.goto('/login');
   await page.locator('input[type=email]').fill(fixture.email);
   await page.locator('input[type=password]').fill(fixture.password);
@@ -35,6 +40,16 @@ test('same-name public contact inquiries stay separate and explicit admin follow
   await page.goto('/admin?tab=tasks');
 
   const inbox = page.getByRole('region', { name: 'Concierge Inquiry Inbox' });
+  // A GET /admin (including the post-login redirect) and reload must not
+  // create business tasks. The explicit recovery action is the write.
+  expect(recoveryCount()).toBe(0);
+  await page.reload();
+  expect(recoveryCount()).toBe(0);
+  await page.getByRole('button', { name: 'Recover pending tasks', exact: true }).click();
+  await expect.poll(recoveryCount).toBe(1);
+  await page.reload();
+  expect(recoveryCount()).toBe(1);
+
   const firstCard = inbox.getByRole('article').filter({ hasText: first });
   const secondCard = inbox.getByRole('article').filter({ hasText: second });
   await expect(firstCard).toBeVisible();
