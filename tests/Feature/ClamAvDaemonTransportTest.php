@@ -15,6 +15,8 @@ class ClamAvDaemonTransportTest extends TestCase
             'clean Unix stream' => ['socket', "stream: OK\n", 'CLEAN'],
             'clean TCP stream' => ['daemon', "stream: OK\n", 'CLEAN'],
             'error is not a clean verdict' => ['daemon', "stream: failure (not OK) ERROR\n", 'SCANNER_UNAVAILABLE'],
+            'engine scan limit TCP' => ['daemon', "stream: Heuristics.Limits.Exceeded.MaxFileSize FOUND\n", 'SCAN_INCOMPLETE'],
+            'engine scan limit Unix' => ['socket', "stream: Heuristics.Limits.Exceeded FOUND\n", 'SCAN_INCOMPLETE'],
             'truncated reply' => ['daemon', 'stream: OK', 'SCANNER_UNAVAILABLE'],
         ];
     }

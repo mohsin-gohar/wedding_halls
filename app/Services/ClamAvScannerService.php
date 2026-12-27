@@ -94,6 +94,17 @@ class ClamAvScannerService
             $scanResult = $this->executeClamScan($filePath, $mode);
 
             if ($scanResult['status'] === 'INFECTED') {
+                $signature = (string) ($scanResult['virus'] ?? '');
+                if ($signature === 'Heuristics.Limits.Exceeded' || str_starts_with($signature, 'Heuristics.Limits.Exceeded.')) {
+                    Log::warning('ClamAV declined to complete a scan within its engine limits.');
+
+                    return [
+                        'clean' => false,
+                        'status' => 'SCAN_INCOMPLETE',
+                        'message' => 'File security scanning could not complete within its limits. Use a smaller or simpler file; this upload was not accepted.',
+                    ];
+                }
+
                 $this->quarantineAndLog($filePath, $originalName, $scanResult['virus'] ?? 'Unknown-Threat');
 
                 return [
