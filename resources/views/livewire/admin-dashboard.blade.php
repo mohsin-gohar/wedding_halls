@@ -750,6 +750,54 @@
                 </div>
             </div>
 
+            <!-- Durable no-email concierge inbox (independent of task creation) -->
+            <section id="concierge-inquiries" aria-labelledby="inquiry-inbox-title" class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                        <h3 id="inquiry-inbox-title" class="font-serif-luxury text-2xl text-[#171513] dark:text-white">Concierge Inquiry Inbox</h3>
+                        <p class="text-xs text-stone-500 dark:text-stone-400">Each inquiry is tracked separately. Only mark contacted after you have actually followed up; these controls do not send messages or email.</p>
+                    </div>
+                    <div>
+                        <label for="inquiry-status-filter" class="block text-xs font-bold text-stone-700 dark:text-stone-300">Inquiry status</label>
+                        <select id="inquiry-status-filter" wire:model.live="inquiryStatusFilter" class="input-luxury text-xs w-36 dark:bg-[#171513] dark:text-white">
+                            <option value="NEW">New</option>
+                            <option value="CONTACTED">Contacted</option>
+                            <option value="RESOLVED">Resolved</option>
+                            <option value="SPAM">Spam</option>
+                            <option value="ALL">All inquiries</option>
+                        </select>
+                    </div>
+                </div>
+                @forelse($contactInquiries as $inquiry)
+                    <article wire:key="inquiry-{{ $inquiry->id }}" class="border border-[#E7E5E4] dark:border-white/10 p-4 space-y-2 break-words">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-bold text-sm text-[#171513] dark:text-white">{{ $inquiry->name }} · {{ $inquiry->city }}</h4>
+                            <span class="text-xs uppercase font-bold text-[#8F7239] dark:text-[#F2DE9A]">{{ $inquiry->status }}</span>
+                        </div>
+                        <p class="text-xs text-stone-600 dark:text-stone-300">Email: {{ $inquiry->email }} · Phone: {{ $inquiry->phone }}</p>
+                        <p class="text-xs text-stone-500 dark:text-stone-400">Received: {{ $inquiry->created_at->format('d M Y, H:i') }} @if($inquiry->event_date) · Event: {{ $inquiry->event_date->format('d M Y') }} @endif</p>
+                        <p class="text-sm whitespace-pre-wrap text-stone-700 dark:text-stone-200">{{ $inquiry->message }}</p>
+                        <div class="flex flex-wrap gap-2">
+                            @if($inquiry->status !== 'CONTACTED')
+                                <button type="button" class="tbtn" wire:click="setInquiryStatus('{{ $inquiry->id }}', 'CONTACTED')" aria-label="Mark contacted: {{ $inquiry->name }}, {{ $inquiry->email }}">Mark contacted</button>
+                            @endif
+                            @if($inquiry->status !== 'RESOLVED')
+                                <button type="button" class="tbtn" wire:click="setInquiryStatus('{{ $inquiry->id }}', 'RESOLVED')" aria-label="Resolve inquiry: {{ $inquiry->email }}">Resolve</button>
+                            @endif
+                            @if($inquiry->status !== 'SPAM')
+                                <button type="button" class="tbtn" wire:click="setInquiryStatus('{{ $inquiry->id }}', 'SPAM')" aria-label="Mark spam: {{ $inquiry->email }}">Mark spam</button>
+                            @endif
+                            @if($inquiry->status !== 'NEW')
+                                <button type="button" class="tbtn" wire:click="setInquiryStatus('{{ $inquiry->id }}', 'NEW')" aria-label="Reopen inquiry: {{ $inquiry->email }}">Reopen as new</button>
+                            @endif
+                        </div>
+                    </article>
+                @empty
+                    <p class="text-sm text-stone-500 dark:text-stone-400">No inquiries in this status.</p>
+                @endforelse
+                {{ $contactInquiries->links() }}
+            </section>
+
             <!-- Task Creator & Register -->
             <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 p-6 space-y-6 shadow-sm">
                 <div class="pb-4 border-b border-[#E7E5E4] dark:border-white/10">
@@ -821,6 +869,9 @@
                     @forelse($platformTasks as $task)
                         <div class="p-3.5 border {{ $task->is_completed ? 'bg-stone-50 dark:bg-white/[0.02] border-stone-200 dark:border-white/5 opacity-60' : 'bg-white dark:bg-[#171513] border-[#E7E5E4] dark:border-white/10 hover:border-[#C6A15B]' }} transition flex items-center justify-between gap-4 font-mono text-xs">
                             <div class="flex items-center gap-3 flex-1 min-w-0">
+                                @if($task->contact_inquiry_id)
+                                    <a href="#concierge-inquiries" class="text-xs underline shrink-0 text-[#8F7239] dark:text-[#F2DE9A]">Inquiry</a>
+                                @else
                                 <button type="button" wire:click="toggleTask('{{ $task->id }}')"
                                         aria-label="{{ $task->is_completed ? 'Mark incomplete' : 'Mark complete' }}: {{ $task->title }}" aria-pressed="{{ $task->is_completed ? 'true' : 'false' }}"
                                         class="w-5 h-5 rounded border flex items-center justify-center transition shrink-0 {{ $task->is_completed ? 'bg-[#C6A15B] border-[#C6A15B] text-[#171513] font-bold' : 'border-stone-400 dark:border-white/30 hover:border-[#C6A15B]' }}">
@@ -828,11 +879,15 @@
                                         ✓
                                     @endif
                                 </button>
+                                @endif
 
                                 <div class="min-w-0 flex-1">
                                     <div class="font-bold text-sm {{ $task->is_completed ? 'line-through text-stone-500' : 'text-[#171513] dark:text-white' }} truncate">
                                         {{ $task->title }}
                                     </div>
+                                    @if($task->category === 'CUSTOMER_INQUIRY' && !$task->contact_inquiry_id)
+                                        <p class="text-[11px] text-stone-500 dark:text-stone-400">Manual or historical task; use the inquiry inbox to record contact status.</p>
+                                    @endif
                                     @if($task->notes)
                                         <p class="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 line-clamp-2">{{ $task->notes }}</p>
                                     @endif
@@ -860,12 +915,14 @@
                                     {{ $task->priority }}
                                 </span>
 
+                                @if(!$task->contact_inquiry_id)
                                 <button type="button" wire:click="deleteTask('{{ $task->id }}')"
                                         aria-label="Delete task: {{ $task->title }}"
                                         onclick="return confirm('Delete this task?')"
                                         class="tbtn tbtn-icon tbtn-red">
                                     &times;
                                 </button>
+                                @endif
                             </div>
                         </div>
                     @empty

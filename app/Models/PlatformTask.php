@@ -14,6 +14,7 @@ class PlatformTask extends Model
     protected $fillable = [
         'title',
         'category',
+        'contact_inquiry_id',
         'priority',
         'due_date',
         'is_completed',
@@ -27,6 +28,11 @@ class PlatformTask extends Model
         'completed_at' => 'datetime',
         'due_date' => 'date',
     ];
+
+    public function contactInquiry(): BelongsTo
+    {
+        return $this->belongsTo(ContactInquiry::class);
+    }
 
     public function creator(): BelongsTo
     {

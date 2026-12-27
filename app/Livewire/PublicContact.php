@@ -4,10 +4,10 @@ namespace App\Livewire;
 
 use App\Livewire\Concerns\VerifiesTurnstile;
 use App\Models\ContactInquiry;
-use App\Models\PlatformTask;
 use App\Services\AttributionService;
+use App\Services\ContactInquiryFollowup;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 
@@ -72,17 +72,15 @@ class PublicContact extends Component
             'converted_at' => now(),
         ]);
 
-        // Auto-create task for Super Admin follow-up
+        // The inquiry survives task creation failure; the admin inbox is the
+        // source of truth and can recover a missing task by inquiry ID.
         try {
-            PlatformTask::create([
-                'title' => "Customer Inquiry: {$this->name} ({$this->city})",
-                'category' => 'CUSTOMER_INQUIRY',
-                'priority' => 'HIGH',
-                'due_date' => now()->addDay(),
-                'notes' => "Phone: {$this->phone} | Email: {$this->email} | Message: ".Str::limit($this->message, 120),
-            ]);
+            app(ContactInquiryFollowup::class)->ensureTask($inquiry);
         } catch (\Throwable $e) {
-            // Task creation failure should not block user inquiry
+            Log::warning('Contact inquiry follow-up task could not be created.', [
+                'inquiry_id' => $inquiry->id,
+                'exception_type' => $e::class,
+            ]);
         }
 
         $this->isSubmitted = true;

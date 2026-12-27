@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Models\VendorWallet;
 use App\Models\Venue;
 use App\Services\BookingService;
+use App\Services\ContactInquiryFollowup;
 use App\Services\MarketplaceListingService;
 use App\Services\NotificationService;
 use App\Services\PlatformAnalyticsService;
@@ -31,15 +32,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('components.layouts.app', ['title' => 'Super Admin Console — Riwaj Grand'])]
 class AdminDashboard extends Component
 {
+    use WithPagination;
+
     #[Url(as: 'tab')]
     public string $activeTab = 'vendors'; // vendors, tasks, traffic, plans, payments, halls, bookings, users, analytics, audit
 
@@ -71,6 +76,8 @@ class AdminDashboard extends Component
     public string $newTaskDueDate = '';
 
     public string $newTaskNotes = '';
+
+    public string $inquiryStatusFilter = 'NEW';
 
     // Platform Traffic & Operations Control Center
     public bool $vendorRegistrationOpen = true;
@@ -246,22 +253,21 @@ class AdminDashboard extends Component
             ]);
         });
 
-        ContactInquiry::where('status', 'NEW')->latest()->take(50)->get()->each(function (ContactInquiry $inquiry) {
-            $title = "Customer Inquiry: {$inquiry->name} ({$inquiry->city})";
-            if (PlatformTask::where('title', $title)->exists()) {
-                return;
-            }
-
-            PlatformTask::create([
-                'title' => $title,
-                'category' => 'CUSTOMER_INQUIRY',
-                'priority' => 'HIGH',
-                'due_date' => now()->addDay()->toDateString(),
-                'notes' => "Phone: {$inquiry->phone} | Email: {$inquiry->email} | ".Str::limit((string) $inquiry->message, 140),
-                'created_by_user_id' => Auth::id(),
-                'is_completed' => false,
-            ]);
-        });
+        // Bound recovery work per mount, oldest missing inquiry first.
+        // Independently paginated inquiry records remain visible even when a
+        // task cannot be created. Never infer historical links from titles.
+        ContactInquiry::where('status', 'NEW')->whereDoesntHave('followupTask')
+            ->oldest()->orderBy('id')->limit(50)->get()
+            ->each(function (ContactInquiry $inquiry): void {
+                try {
+                    app(ContactInquiryFollowup::class)->ensureTask($inquiry, Auth::id());
+                } catch (\Throwable $e) {
+                    Log::warning('Contact inquiry task recovery failed.', [
+                        'inquiry_id' => $inquiry->id,
+                        'exception_type' => $e::class,
+                    ]);
+                }
+            });
     }
 
     /**
@@ -326,6 +332,54 @@ class AdminDashboard extends Component
     // ==========================================
     // 0. PLATFORM TASKS & TO-DO MANAGEMENT
     // ==========================================
+    public function updatedInquiryStatusFilter(): void
+    {
+        if ($this->inquiryStatusFilter !== 'ALL' && ! in_array($this->inquiryStatusFilter, ContactInquiry::STATUSES, true)) {
+            $this->inquiryStatusFilter = 'NEW';
+        }
+
+        $this->resetPage('inquiryPage');
+    }
+
+    public function setInquiryStatus(string $inquiryId, string $status): void
+    {
+        $this->ensureSuperAdmin();
+        abort_unless(in_array($status, ContactInquiry::STATUSES, true), 422);
+
+        DB::transaction(function () use ($inquiryId, $status): void {
+            $inquiry = ContactInquiry::query()->lockForUpdate()->findOrFail($inquiryId);
+            if ($inquiry->status === $status) {
+                return;
+            }
+
+            $previous = $inquiry->status;
+            $inquiry->update(['status' => $status]);
+            $inquiry->followupTask()->update([
+                'is_completed' => $status !== 'NEW',
+                'completed_at' => $status === 'NEW' ? null : now(),
+            ]);
+            AuditLog::log('UPDATE_CONTACT_INQUIRY_STATUS', "Changed contact inquiry status from {$previous} to {$status}.", null, 'CONTACT_INQUIRY', $inquiry->id);
+        });
+
+        if ($status === 'NEW') {
+            // Reopened inquiries are actionable immediately, even if the
+            // previous task creation failed. The inbox is still durable.
+            $inquiry = ContactInquiry::findOrFail($inquiryId);
+            try {
+                app(ContactInquiryFollowup::class)->ensureTask($inquiry, Auth::id());
+            } catch (\Throwable $e) {
+                Log::warning('Reopened contact inquiry task recovery failed.', [
+                    'inquiry_id' => $inquiryId,
+                    'exception_type' => $e::class,
+                ]);
+            }
+        }
+
+        $this->resetPage('inquiryPage');
+        $this->errorMessage = null;
+        $this->feedbackMessage = 'Inquiry status updated.';
+    }
+
     public function addTask(): void
     {
         $this->validate([
@@ -354,7 +408,14 @@ class AdminDashboard extends Component
 
     public function toggleTask(string $taskId): void
     {
+        $this->ensureSuperAdmin();
         $task = PlatformTask::findOrFail($taskId);
+        if ($task->contact_inquiry_id !== null) {
+            $this->errorMessage = 'Update the linked inquiry in the concierge inbox instead.';
+
+            return;
+        }
+
         $task->is_completed = ! $task->is_completed;
         $task->completed_at = $task->is_completed ? now() : null;
         $task->save();
@@ -365,7 +426,14 @@ class AdminDashboard extends Component
 
     public function deleteTask(string $taskId): void
     {
+        $this->ensureSuperAdmin();
         $task = PlatformTask::findOrFail($taskId);
+        if ($task->contact_inquiry_id !== null) {
+            $this->errorMessage = 'Linked follow-up tasks are retained as inquiry history.';
+
+            return;
+        }
+
         $title = $task->title;
         $task->delete();
 
@@ -1423,6 +1491,11 @@ class AdminDashboard extends Component
 
         // Platform Tasks & Action Items
         $platformTasks = PlatformTask::with('creator')->latest()->take(200)->get();
+        $contactInquiries = $this->activeTab === 'tasks'
+            ? ContactInquiry::query()
+                ->when($this->inquiryStatusFilter !== 'ALL', fn ($query) => $query->where('status', in_array($this->inquiryStatusFilter, ContactInquiry::STATUSES, true) ? $this->inquiryStatusFilter : 'NEW'))
+                ->oldest()->orderBy('id')->paginate(15, ['*'], 'inquiryPage')
+            : null;
         $analytics = app(PlatformAnalyticsService::class);
 
         return view('livewire.admin-dashboard', array_merge($metrics, [
@@ -1437,6 +1510,7 @@ class AdminDashboard extends Component
             'recentBookings' => $recentBookings,
             'auditLogs' => $auditLogs,
             'platformTasks' => $platformTasks,
+            'contactInquiries' => $contactInquiries,
             'billingEnabled' => $this->billingEnabled(),
             'platformRevenue' => app(PlatformRevenueService::class)->summary(),
             'platformRevenueMonthly' => app(PlatformRevenueService::class)->monthlySeries(12),
