@@ -9,9 +9,11 @@ use App\Services\ReferralService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Spatie\Permission\Exceptions\RoleDoesNotExist;
 
 #[Layout('components.layouts.auth', ['title' => 'Create Account — Riwaj Grand'])]
 class CustomerRegister extends Component
@@ -95,6 +97,11 @@ class CustomerRegister extends Component
 
                 return $user;
             });
+        } catch (RoleDoesNotExist) {
+            Log::error('Customer registration unavailable: required role is missing.');
+            $this->addError('email', 'Registration is temporarily unavailable. Please try again later.');
+
+            return;
         } catch (\InvalidArgumentException $exception) {
             $this->addError('referralCode', $exception->getMessage());
 

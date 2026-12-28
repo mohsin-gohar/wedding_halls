@@ -21,6 +21,9 @@ trap cleanup EXIT
 mkdir "$tmp/definitions"
 printf 'Riwaj Grand benign scan test fixture.\n' > "$tmp/clean.txt"
 printf 'Riwaj Grand harmless local daemon signature fixture.\n' > "$tmp/signature.txt"
+"$php_bin" -r 'echo substr(str_repeat("Harmless ordinary text for scanner limits.\n", 30000), 0, (int) $argv[1]);' 512000 > "$tmp/near-limit.txt"
+"$php_bin" -r 'echo substr(str_repeat("Harmless ordinary text for scanner limits.\n", 30000), 0, (int) $argv[1]);' 532480 > "$tmp/above-engine-limit.txt"
+"$php_bin" -r 'echo substr(str_repeat("Harmless ordinary text for scanner limits.\n", 30000), 0, (int) $argv[1]);' 1126400 > "$tmp/above-app-limit.txt"
 hash="$(sha256sum "$tmp/signature.txt")"
 printf '%s:%s:RiwajGrand.LocalSmoke\n' "${hash%% *}" "$(wc -c < "$tmp/signature.txt")" > "$tmp/definitions/riwaj.hsb"
 port="$("$php_bin" -r '
@@ -33,6 +36,11 @@ Foreground yes
 TCPAddr 127.0.0.1
 TCPSocket $port
 DatabaseDirectory $tmp/definitions
+HeuristicAlerts yes
+AlertExceedsMax yes
+MaxFileSize 512K
+MaxScanSize 4M
+StreamMaxLength 2M
 EOF
 "$clamd_bin" --config-file="$tmp/clamd.conf" > "$tmp/daemon.log" 2>&1 &
 pid=$!
@@ -67,6 +75,7 @@ config([
     "services.clamav.host" => "127.0.0.1",
     "services.clamav.port" => (int) getenv("RIWAJ_CLAMD_TEST_PORT"),
     "services.clamav.quarantine_dir" => "$dir/quarantine",
+    "services.clamav.max_file_size" => 1048576,
 ]);
 $scan = $app->make(App\Services\ClamAvScannerService::class)->scan("$dir/".$argv[1]);
 if ($scan["status"] !== $argv[2] || $scan["clean"] !== ($argv[2] === "CLEAN")) {
@@ -80,6 +89,9 @@ if ($scan["status"] !== $argv[2] || $scan["clean"] !== ($argv[2] === "CLEAN")) {
 }
 
 scan clean.txt CLEAN
+scan near-limit.txt CLEAN
+scan above-engine-limit.txt SCAN_INCOMPLETE
+scan above-app-limit.txt SIZE_EXCEEDED
 scan signature.txt INFECTED
 shopt -s nullglob
 quarantined=("$tmp/quarantine/"*.quarantine)
@@ -89,4 +101,4 @@ kill "$pid"
 wait "$pid" || true
 pid=''
 scan clean.txt SCANNER_UNAVAILABLE
-echo 'Real clamd smoke passed: accepted clean file, quarantined matching fixture, rejected upload without daemon.'
+echo 'Real clamd smoke passed: accepted clean and near-limit files, rejected incomplete/oversized scans, quarantined matching fixture, rejected upload without daemon.'

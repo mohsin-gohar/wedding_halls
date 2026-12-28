@@ -170,7 +170,7 @@ class PlatformHardeningTest extends TestCase
                 ->assertDispatched('openWalkInModal', fn (string $event, array $params): bool => ($params[0]['event_date'] ?? null) === '2030-06-20');
 
             $calendar->call('triggerBooking', 'EVENING', true)
-                ->assertDispatched('luxury-alert', fn (string $event, array $params): bool => ($params['title'] ?? null) === 'Shift Already Booked'
+                ->assertDispatched('luxury-alert', fn (string $event, array $params): bool => ($params['title'] ?? null) === 'Shift Unavailable'
                     && str_contains($params['message'] ?? '', 'Jun 20th, 2030'))
                 ->assertNotDispatched('openWalkInModal');
         } finally {

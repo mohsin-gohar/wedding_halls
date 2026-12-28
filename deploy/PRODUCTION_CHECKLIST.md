@@ -59,6 +59,7 @@ short enough to copy into a release ticket.
       the corresponding public/private storage archive into a separate staging
       directory; verify critical tenant, booking, payment and file relationships.
 - [ ] `php artisan migrate --force` completes; no pending migrations remain.
+- [ ] `php artisan rbac:catalog` succeeds on the target after migrations. If canonical roles or permissions are missing, verify an encrypted backup and run `php artisan rbac:catalog --apply`, then repeat the read-only check. This creates only absent canonical catalog entries and never attaches roles to existing users. Existing grant discrepancies require a separate audit; do not run broad demo seeders in production.
 - [ ] Seed/reference data (subscription plans, platform settings) exists.
 - [ ] Object storage bucket exists, has the expected region, and lifecycle/
       versioning rules are intentional.

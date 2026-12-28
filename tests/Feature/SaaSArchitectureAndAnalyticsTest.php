@@ -389,4 +389,109 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
         Livewire::test(Dashboard::class)
             ->assertDontSee('Exclusive Vendor A Client');
     }
+
+    private function makeReferenceLookupBooking(Hall $hall, string $reference, string $customer): Booking
+    {
+        return Booking::create([
+            'tenant_id' => $hall->tenant_id,
+            'hall_id' => $hall->id,
+            'booking_reference' => $reference,
+            'customer_name' => $customer,
+            'customer_phone' => '+92 300 1234567',
+            'event_type' => 'BARAT',
+            'event_date' => now()->subYear()->toDateString(),
+            'slot_type' => 'EVENING',
+            'guest_count' => 250,
+            'status' => 'INQUIRY',
+            'crm_stage' => 'NEW_INQUIRY',
+        ]);
+    }
+
+    public function test_vendor_can_find_old_inquiry_outside_latest_sixty_records(): void
+    {
+        $old = $this->makeReferenceLookupBooking($this->hallA, 'BK-202601-A1B2C3', 'Older CRM Lookup Client');
+        $old->forceFill(['created_at' => now()->subMonth()])->save();
+
+        for ($i = 1; $i <= 60; $i++) {
+            $this->makeReferenceLookupBooking($this->hallA, 'BK-RECENT-'.$i, 'Recent CRM Client '.$i);
+        }
+
+        $this->actingAs($this->vendorA);
+        Livewire::test(Dashboard::class)
+            ->assertSee('Find inquiry or booking by reference')
+            ->assertDontSee('Older CRM Lookup Client')
+            ->set('leadReference', '  bk-202601-a1b2c3  ')
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', $old->id)
+            ->assertSet('showCustomerModal', true)
+            ->assertSee('Older CRM Lookup Client')
+            ->set('leadNoteText', 'Unsaved note')
+            ->set('leadReference', 'BK-MISSING')
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', null)
+            ->assertSet('showCustomerModal', false)
+            ->assertSet('leadNoteText', '')
+            ->assertSet('leadLookupFeedback', 'No matching inquiry or booking in the selected scope.')
+            ->assertDontSee('Older CRM Lookup Client');
+    }
+
+    public function test_reference_lookup_respects_tenant_and_exact_selected_hall(): void
+    {
+        $otherHall = Hall::create([
+            'tenant_id' => $this->tenantA->id,
+            'venue_id' => $this->hallA->venue_id,
+            'name' => 'Second Ballroom',
+            'slug' => 'second-ballroom',
+            'min_capacity' => 100,
+            'max_capacity' => 500,
+            'base_rent' => 150000,
+            'is_active' => true,
+        ]);
+        $own = $this->makeReferenceLookupBooking($otherHall, 'BK-SECOND-HALL', 'Other Hall Client');
+        $foreign = $this->makeReferenceLookupBooking($this->hallB, 'BK-FOREIGN', 'Foreign Tenant Client');
+
+        $this->actingAs($this->vendorA);
+        Livewire::test(Dashboard::class)
+            ->set('selectedHallId', $this->hallA->id)
+            ->set('leadReference', $own->booking_reference)
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', null)
+            ->assertSet('showCustomerModal', false)
+            ->set('selectedHallId', $otherHall->id)
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', $own->id)
+            ->assertSet('showCustomerModal', true)
+            ->set('selectedHallId', $this->hallB->id)
+            ->assertSet('showCustomerModal', false)
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', null)
+            ->set('selectedHallId', 'ALL')
+            ->set('leadReference', $foreign->booking_reference)
+            ->call('findLeadByReference')
+            ->assertSet('selectedBookingId', null)
+            ->assertSet('showCustomerModal', false)
+            ->assertDontSee('Foreign Tenant Client')
+            ->set('leadReference', 'BK-%')
+            ->call('findLeadByReference')
+            ->assertSet('leadLookupFeedback', 'Enter a complete booking reference.');
+    }
+
+    public function test_reference_lookup_denies_financial_dashboard_user_without_leads_permission(): void
+    {
+        $accountant = User::create([
+            'name' => 'Lookup Accountant',
+            'email' => 'lookup-accountant@example.test',
+            'password' => Hash::make('synthetic-test-only'),
+            'role' => 'ROLE_ACCOUNTANT',
+            'status' => 'ACTIVE',
+            'tenant_id' => $this->tenantA->id,
+        ]);
+
+        $this->actingAs($accountant);
+        Livewire::test(Dashboard::class)
+            ->assertDontSee('Find inquiry or booking by reference')
+            ->set('leadReference', 'BK-202601-A1B2C3')
+            ->call('findLeadByReference')
+            ->assertForbidden();
+    }
 }

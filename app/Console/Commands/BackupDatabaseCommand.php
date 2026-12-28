@@ -18,7 +18,7 @@ class BackupDatabaseCommand extends Command
     protected $signature = 'backup:database
                             {--destination= : Custom destination directory for backup files}
                             {--retention-days=30 : Number of days to retain old backup files}
-                            {--encrypt : Encrypt the database dump with AES-256-CBC}
+                            {--encrypt : Encrypt the database dump with AES-256-CBC (always required in production)}
                             {--key= : Secret key for encryption (defaults to BACKUP_ENCRYPTION_KEY env)}
                             {--verify-only : Only verify integrity of existing backup files}';
 
@@ -69,7 +69,7 @@ class BackupDatabaseCommand extends Command
         $this->line("Database Name          : <info>{$dbName}</info>");
         $this->line("Backup Destination     : <info>{$destDir}</info>");
 
-        $shouldEncrypt = $this->option('encrypt') || config('backup.encryption_enabled', false);
+        $shouldEncrypt = app()->environment('production') || $this->option('encrypt') || config('backup.encryption_enabled', false);
         $stream = null;
         $finalFile = $shouldEncrypt ? $rawDumpFile.'.enc' : $rawDumpFile;
         $stagingFile = $shouldEncrypt ? $finalFile.'.part' : $rawDumpFile;
@@ -536,6 +536,13 @@ class BackupDatabaseCommand extends Command
         foreach ($files as $file) {
             $path = $file->getPathname();
             if (! str_ends_with($path, '.sql') && ! str_ends_with($path, '.sql.enc')) {
+                continue;
+            }
+
+            if (app()->environment('production') && ! str_ends_with($path, '.sql.enc')) {
+                $this->error('Unencrypted production backup detected: '.basename($path));
+                $failed++;
+
                 continue;
             }
 

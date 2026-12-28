@@ -221,6 +221,57 @@ class PublicBookingHardeningRegressionTest extends TestCase
         }
     }
 
+    public function test_calendar_actions_and_hours_match_selected_hall_and_server_availability(): void
+    {
+        [$tenantA, , $hallA] = $this->approvedVenue('calendar-a');
+        [$tenantB, , $hallB] = $this->approvedVenue('calendar-b');
+        $tenantA->update([
+            'shift_windows' => [
+                'AFTERNOON' => ['start' => '12:00', 'end' => '16:00'],
+                'EVENING' => ['start' => '16:30', 'end' => '22:00'],
+                'NIGHT' => ['start' => '22:00', 'end' => '02:00'],
+                'FULL_DAY' => ['start' => '12:00', 'end' => '02:00'],
+            ],
+            'shift_buffer_minutes' => 60,
+        ]);
+        $tenantB->update([
+            'shift_windows' => [
+                'AFTERNOON' => ['start' => '11:00', 'end' => '15:00'],
+                'EVENING' => ['start' => '17:00', 'end' => '21:00'],
+                'NIGHT' => ['start' => '22:00', 'end' => '02:00'],
+                'FULL_DAY' => ['start' => '11:00', 'end' => '02:00'],
+            ],
+        ]);
+
+        $date = Carbon::tomorrow()->toDateString();
+        Booking::create($this->bookingPayload($hallA, $date, ['status' => 'HOLD']));
+
+        $calendar = Livewire::test(PublicVenues::class)
+            ->call('selectCalendarDate', $date)
+            ->assertSet('calendarHallId', null)
+            ->assertSee('Hours vary by hall')
+            ->assertSee('Choose a hall')
+            ->assertSeeHtml('href="#hall-selector"');
+
+        $calendar->set('calendarHallId', $hallA->id)
+            ->assertSee('4:30 PM - 10:00 PM')
+            ->assertSee('Unavailable')
+            ->assertSee('Choose another date')
+            ->assertSeeHtml('href="#availability-calendar-days"')
+            ->assertViewHas('selectedDayDetails', fn (array $details): bool => $details['evening']['isBooked'])
+            ->call('triggerBooking', 'EVENING', false)
+            ->assertDispatched('luxury-alert', fn (string $event, array $params): bool => ($params['title'] ?? null) === 'Shift Unavailable')
+            ->assertNotDispatched('openWalkInModal');
+
+        $calendar->set('calendarHallId', $hallB->id)
+            ->assertSee('5:00 PM - 9:00 PM')
+            ->assertSeeHtml("wire:click=\"triggerBooking('EVENING', false)\"")
+            ->call('triggerBooking', 'EVENING', false)
+            ->assertDispatched('openWalkInModal', fn (string $event, array $params): bool => ($params[0]['hall_id'] ?? null) === $hallB->id);
+
+        $this->assertSame(1, Booking::count());
+    }
+
     public function test_inquiry_has_no_kot_or_booking_event_while_confirmed_does(): void
     {
         config(['platform.kitchen_module_enabled' => true]);
@@ -303,10 +354,19 @@ class PublicBookingHardeningRegressionTest extends TestCase
             ->call('confirmBooking')
             ->assertHasNoErrors()
             ->assertSee('Inquiry Received')
+            ->assertSee('Your date is not reserved yet.')
+            ->assertSee('Save this reference for follow-up with the venue.')
+            ->assertSeeHtml('id="booking-inquiry-reference" type="text" readonly')
+            ->assertDontSee('You will be contacted shortly')
             ->assertDontSee('View Contract');
 
-        $this->assertSame('INQUIRY', $component->get('createdBooking')->status);
-        $component->assertSee($component->get('createdBooking')->booking_reference);
+        $booking = $component->get('createdBooking');
+        $this->assertSame('INQUIRY', $booking->status);
+        $this->assertSame('NEW_INQUIRY', $booking->pipeline_stage);
+        $this->assertNull($booking->customer_id);
+        $this->assertSame(0.0, (float) $booking->advance_paid);
+        $this->assertSame(0, $booking->payments()->count());
+        $component->assertSee($booking->booking_reference);
     }
 
     public function test_staff_chat_replies_are_persisted_into_the_selected_guest_thread(): void

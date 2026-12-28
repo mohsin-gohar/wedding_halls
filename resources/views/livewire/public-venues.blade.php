@@ -487,7 +487,7 @@
                                 
                                 <div class="flex items-center justify-center gap-1 sm:gap-2 text-[#16120b]">
                                     <!-- Month Dropdown -->
-                                    <select wire:model.live="selectedMonthNumber" 
+                                    <select wire:model.live="selectedMonthNumber" aria-label="Select calendar month"
                                             class="bg-black/10 hover:bg-black/20 text-[#16120b] font-serif-luxury font-bold text-base sm:text-2xl uppercase tracking-wider border-none rounded-md px-2 py-0.5 focus:ring-0 cursor-pointer">
                                         <option value="1">January</option>
                                         <option value="2">February</option>
@@ -533,7 +533,7 @@
                                 </div>
 
                                 <!-- Days Grid -->
-                                <div class="grid grid-cols-7 gap-1 sm:gap-1.5">
+                                <div id="availability-calendar-days" class="grid grid-cols-7 gap-1 sm:gap-1.5">
                                     <!-- Leading blank days -->
                                     @for($i = 0; $i < $startDayOfWeek; $i++)
                                         <div class="min-h-[60px] sm:min-h-[72px] rounded-xl border border-transparent"></div>
@@ -546,7 +546,10 @@
                                         @endphp
                                         <button type="button"
                                                 wire:click="selectCalendarDate('{{ $cell['date'] }}')"
-                                                class="group min-h-[60px] sm:min-h-[72px] rounded-xl p-2 flex flex-col items-center justify-between text-center transition-all duration-200 cursor-pointer select-none
+                                                @disabled($cell['isPast'])
+                                                aria-pressed="{{ $isSelected ? 'true' : 'false' }}"
+                                                aria-label="{{ $cell['date'] }}{{ $cell['isPast'] ? ', past date' : ', Afternoon '.($cell['afternoon_available'] ? 'available' : 'unavailable').', Evening '.($cell['evening_available'] ? 'available' : 'unavailable').', Night '.($cell['night_available'] ? 'available' : 'unavailable') }}"
+                                                class="group min-h-[60px] sm:min-h-[72px] rounded-xl p-2 flex flex-col items-center justify-between text-center transition-all duration-200 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed
                                                     {{ $isSelected
                                                         ? 'border-2 border-[#C6A15B] bg-gradient-to-b from-[#2a2217] to-[#1a1610] shadow-[0_0_20px_rgba(198,161,91,0.35)] scale-[1.02]'
                                                         : 'border border-white/5 bg-[#17130e] hover:border-[#C6A15B]/50 hover:bg-[#221c14] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.4)]'
@@ -557,19 +560,11 @@
                                             </span>
 
                                             <!-- Shift Indicators -->
-                                            @if($cell['all_booked'])
-                                                <div class="flex items-center justify-center gap-0.5 mt-1">
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-500"></span>
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-500"></span>
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-red-500"></span>
-                                                </div>
-                                            @else
-                                                <div class="flex items-center justify-center gap-1 mt-1">
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full {{ $cell['afternoon_available'] ? 'bg-emerald-400' : 'bg-red-500' }}" title="Afternoon"></span>
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full {{ $cell['evening_available'] ? 'bg-emerald-400' : 'bg-red-500' }}" title="Evening"></span>
-                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full {{ $cell['night_available'] ? 'bg-emerald-400' : 'bg-red-500' }}" title="Night"></span>
-                                                </div>
-                                            @endif
+                                            <div aria-hidden="true" class="flex items-center justify-center gap-1 mt-1">
+                                                @foreach(['afternoon', 'evening', 'night'] as $shiftKey)
+                                                    <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 {{ !$cell['isPast'] && $cell[$shiftKey.'_available'] ? 'rounded-full bg-emerald-400' : 'rounded-none bg-red-500' }}"></span>
+                                                @endforeach
+                                            </div>
                                         </button>
                                     @endforeach
                                 </div>
@@ -584,15 +579,15 @@
                             <div class="p-3 space-y-1.5 text-[11px] font-sans text-stone-300">
                                 <div class="flex items-center gap-2">
                                     <svg class="w-3.5 h-3.5 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
-                                    <span>Afternoon (11 AM - 3 PM)</span>
+                                    <span>Afternoon ({{ $selectedDayDetails['afternoon']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <svg class="w-3.5 h-3.5 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 0a5 5 0 015 5H7a5 5 0 015-5zm-9 9h18M5 16h14M8 20h8"/></svg>
-                                    <span>Evening (4 PM - 8 PM)</span>
+                                    <span>Evening ({{ $selectedDayDetails['evening']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <svg class="w-3.5 h-3.5 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
-                                    <span>Night (9 PM - 1 AM)</span>
+                                    <span>Night ({{ $selectedDayDetails['night']['time'] }})</span>
                                 </div>
                                 <div class="flex items-center gap-4 pt-2 border-t border-[#C6A15B]/20 font-sans text-[11px]">
                                     <div class="flex items-center gap-1.5">
@@ -600,8 +595,8 @@
                                         <span class="text-emerald-400 font-semibold">Available</span>
                                     </div>
                                     <div class="flex items-center gap-1.5">
-                                        <span class="w-2.5 h-2.5 bg-red-600 rounded-full inline-block"></span>
-                                        <span class="text-red-400 font-semibold">Booked</span>
+                                        <span class="w-2.5 h-2.5 bg-red-600 rounded-none inline-block"></span>
+                                        <span class="text-red-400 font-semibold">Unavailable</span>
                                     </div>
                                 </div>
                             </div>
@@ -631,11 +626,11 @@
                                             <h4 class="font-serif-luxury text-base font-bold text-white tracking-wider">AFTERNOON</h4>
                                             <svg class="w-4 h-4 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>
                                         </div>
-                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">11 AM - 3 PM</span>
+                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">{{ $selectedDayDetails['afternoon']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['afternoon']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
-                                            BOOKED
+                                            UNAVAILABLE
                                         </span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-emerald-950/80 border border-emerald-500/80 text-emerald-400">
@@ -643,15 +638,19 @@
                                         </span>
                                     @endif
                                 </div>
-                                <button type="button" 
-                                        wire:click="triggerBooking('AFTERNOON', {{ $selectedDayDetails['afternoon']['isBooked'] ? 'true' : 'false' }})"
-                                        class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer
-                                            {{ $selectedDayDetails['afternoon']['isBooked'] 
-                                                ? 'bg-gradient-to-r from-[#7a5823] via-[#b39556] to-[#7a5823] text-stone-200 hover:brightness-110' 
-                                                : 'bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98' 
-                                            }}">
-                                    BOOK NOW
-                                </button>
+                                @if($selectedDayDetails['afternoon']['isBooked'])
+                                    <a href="#availability-calendar-days" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider border border-[#C6A15B]/40 text-stone-200 hover:border-[#C6A15B]">
+                                        Choose another date
+                                    </a>
+                                @elseif(empty($calendarHallId))
+                                    <a href="#hall-selector" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110">
+                                        Choose a hall
+                                    </a>
+                                @else
+                                    <button type="button" wire:click="triggerBooking('AFTERNOON', false)" class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98">
+                                        Book now
+                                    </button>
+                                @endif
                             </div>
 
                             <!-- EVENING SHIFT -->
@@ -662,11 +661,11 @@
                                             <h4 class="font-serif-luxury text-base font-bold text-white tracking-wider">EVENING</h4>
                                             <svg class="w-4 h-4 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2m0 0a5 5 0 015 5H7a5 5 0 015-5zm-9 9h18M5 16h14M8 20h8"/></svg>
                                         </div>
-                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">4 PM - 8 PM</span>
+                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">{{ $selectedDayDetails['evening']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['evening']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
-                                            BOOKED
+                                            UNAVAILABLE
                                         </span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-emerald-950/80 border border-emerald-500/80 text-emerald-400">
@@ -674,15 +673,19 @@
                                         </span>
                                     @endif
                                 </div>
-                                <button type="button" 
-                                        wire:click="triggerBooking('EVENING', {{ $selectedDayDetails['evening']['isBooked'] ? 'true' : 'false' }})"
-                                        class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer
-                                            {{ $selectedDayDetails['evening']['isBooked'] 
-                                                ? 'bg-gradient-to-r from-[#7a5823] via-[#b39556] to-[#7a5823] text-stone-200 hover:brightness-110' 
-                                                : 'bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98' 
-                                            }}">
-                                    BOOK NOW
-                                </button>
+                                @if($selectedDayDetails['evening']['isBooked'])
+                                    <a href="#availability-calendar-days" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider border border-[#C6A15B]/40 text-stone-200 hover:border-[#C6A15B]">
+                                        Choose another date
+                                    </a>
+                                @elseif(empty($calendarHallId))
+                                    <a href="#hall-selector" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110">
+                                        Choose a hall
+                                    </a>
+                                @else
+                                    <button type="button" wire:click="triggerBooking('EVENING', false)" class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98">
+                                        Book now
+                                    </button>
+                                @endif
                             </div>
 
                             <!-- NIGHT SHIFT -->
@@ -693,11 +696,11 @@
                                             <h4 class="font-serif-luxury text-base font-bold text-white tracking-wider">NIGHT</h4>
                                             <svg class="w-4 h-4 text-[#C6A15B]" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
                                         </div>
-                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">9 PM - 1 AM</span>
+                                        <span class="text-[11px] font-sans text-stone-400 block mt-0.5">{{ $selectedDayDetails['night']['time'] }}</span>
                                     </div>
                                     @if($selectedDayDetails['night']['isBooked'])
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-red-950/80 border border-red-500/80 text-red-400">
-                                            BOOKED
+                                            UNAVAILABLE
                                         </span>
                                     @else
                                         <span class="px-2.5 py-0.5 rounded-md text-[10px] font-sans font-semibold uppercase tracking-wider bg-emerald-950/80 border border-emerald-500/80 text-emerald-400">
@@ -705,15 +708,19 @@
                                         </span>
                                     @endif
                                 </div>
-                                <button type="button" 
-                                        wire:click="triggerBooking('NIGHT', {{ $selectedDayDetails['night']['isBooked'] ? 'true' : 'false' }})"
-                                        class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer
-                                            {{ $selectedDayDetails['night']['isBooked'] 
-                                                ? 'bg-gradient-to-r from-[#7a5823] via-[#b39556] to-[#7a5823] text-stone-200 hover:brightness-110' 
-                                                : 'bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98' 
-                                            }}">
-                                    BOOK NOW
-                                </button>
+                                @if($selectedDayDetails['night']['isBooked'])
+                                    <a href="#availability-calendar-days" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider border border-[#C6A15B]/40 text-stone-200 hover:border-[#C6A15B]">
+                                        Choose another date
+                                    </a>
+                                @elseif(empty($calendarHallId))
+                                    <a href="#hall-selector" class="block text-center w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110">
+                                        Choose a hall
+                                    </a>
+                                @else
+                                    <button type="button" wire:click="triggerBooking('NIGHT', false)" class="w-full py-2.5 px-4 rounded-lg font-sans font-semibold text-xs uppercase tracking-wider transition shadow cursor-pointer bg-gradient-to-r from-[#9e7633] via-[#dfbe74] to-[#9e7633] text-[#16120b] hover:brightness-110 active:scale-98">
+                                        Book now
+                                    </button>
+                                @endif
                             </div>
 
                         </div>

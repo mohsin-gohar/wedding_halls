@@ -295,10 +295,10 @@
                                 <tbody class="divide-y divide-[#E7E5E4] dark:divide-white/10">
                                     @foreach($this->eventBudgetLines as $line)
                                         <tr>
-                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->category }}" wire:change="updateBudgetLine('{{ $line->id }}', 'category', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
-                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'name', $event.target.value)" class="input-luxury !py-1 !text-xs w-36"></td>
-                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->planned_amount }}" wire:change="updateBudgetLine('{{ $line->id }}', 'planned_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
-                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->actual_amount }}" wire:change="updateBudgetLine('{{ $line->id }}', 'actual_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->category }}" aria-label="Category for {{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'category', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3"><input type="text" value="{{ $line->name }}" aria-label="Item name for {{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'name', $event.target.value)" class="input-luxury !py-1 !text-xs w-36"></td>
+                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->planned_amount }}" aria-label="Planned amount (PKR) for {{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'planned_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
+                                            <td class="py-2 pr-3"><input type="number" min="0" step="0.01" value="{{ $line->actual_amount }}" aria-label="Actual amount (PKR) for {{ $line->name }}" wire:change="updateBudgetLine('{{ $line->id }}', 'actual_amount', $event.target.value)" class="input-luxury !py-1 !text-xs w-28"></td>
                                             <td class="py-2 pr-3 {{ $line->variance() >= 0 ? 'text-emerald-600' : 'text-red-600' }}">PKR {{ number_format($line->variance()) }}</td>
                                             <td class="py-2"><button type="button" wire:click="deleteBudgetLine('{{ $line->id }}')" class="text-[10px] font-mono uppercase text-stone-400 hover:text-red-600">Remove</button></td>
                                         </tr>
@@ -309,11 +309,11 @@
                     @endif
 
                     <form wire:submit="addBudgetLine" class="mt-5 pt-5 border-t border-[#E7E5E4] dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                        <input type="text" wire:model="budgetLineName" placeholder="e.g. Catering" class="input-luxury text-sm" required>
-                        <input type="text" wire:model="budgetLineCategory" placeholder="Category" class="input-luxury text-sm" required>
-                        <input type="number" min="0" step="0.01" wire:model="budgetLinePlanned" placeholder="Planned PKR" class="input-luxury text-sm">
-                        <input type="number" min="0" step="0.01" wire:model="budgetLineActual" placeholder="Actual PKR" class="input-luxury text-sm">
-                        <input type="text" wire:model="budgetLineNotes" placeholder="Notes (optional)" class="input-luxury text-sm sm:col-span-2">
+                        <input type="text" wire:model="budgetLineName" aria-label="Budget item name" placeholder="e.g. Catering" class="input-luxury text-sm" required>
+                        <input type="text" wire:model="budgetLineCategory" aria-label="Budget category" placeholder="Category" class="input-luxury text-sm" required>
+                        <input type="number" min="0" step="0.01" wire:model="budgetLinePlanned" aria-label="Planned amount (PKR)" placeholder="Planned PKR" class="input-luxury text-sm">
+                        <input type="number" min="0" step="0.01" wire:model="budgetLineActual" aria-label="Actual amount (PKR)" placeholder="Actual PKR" class="input-luxury text-sm">
+                        <input type="text" wire:model="budgetLineNotes" aria-label="Budget notes" placeholder="Notes (optional)" class="input-luxury text-sm sm:col-span-2">
                         <button type="submit" class="btn-gold !h-10 !px-5 text-[11px] font-mono uppercase sm:col-span-2">Add budget line</button>
                         @error('budgetLineName') <p class="text-[11px] text-red-600">{{ $message }}</p> @enderror
                         @error('budgetLinePlanned') <p class="text-[11px] text-red-600">{{ $message }}</p> @enderror
