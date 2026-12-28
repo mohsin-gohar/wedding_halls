@@ -45,6 +45,10 @@ class Dashboard extends Component
 
     public ?string $crmFeedback = null;
 
+    public string $leadReference = '';
+
+    public ?string $leadLookupFeedback = null;
+
     // Daily Operational Kharcha & Generator Fuel Register (Hall Admin Operations)
     public bool $showDailyExpenseModal = false;
 
@@ -398,6 +402,56 @@ class Dashboard extends Component
         if (in_array($metric, ['sales', 'programs'])) {
             $this->chartMetric = $metric;
         }
+    }
+
+    public function findLeadByReference(): void
+    {
+        $this->authorizeDashboardAccess();
+        $this->authorizeDashboardPermission('bookings.view');
+        $this->authorizeDashboardPermission('leads.view');
+        // The CRM drawer includes financial details and is only available
+        // on the financial dashboard, not the operations-only dashboard.
+        $this->authorizeDashboardPermission('reports.financial');
+
+        $this->closeCustomerDetails();
+        $this->leadNoteText = '';
+        $this->leadLookupFeedback = null;
+        $reference = strtoupper(trim($this->leadReference));
+
+        // Accept historic alphanumeric/hyphen references, without partial
+        // matches or wildcard searches. Match the database reference exactly.
+        if (! preg_match('/\\A[A-Z0-9][A-Z0-9-]{0,63}\\z/', $reference)) {
+            $this->leadLookupFeedback = 'Enter a complete booking reference.';
+
+            return;
+        }
+
+        $tenantId = Auth::user()->tenant_id;
+        $query = Booking::query()
+            ->where('tenant_id', $tenantId)
+            ->whereHas('hall', fn ($hall) => $hall->where('tenant_id', $tenantId))
+            ->where('booking_reference', $reference);
+
+        // Never fall back to all halls for a manipulated/stale hall filter.
+        if ($this->selectedHallId !== 'ALL') {
+            $query->where('hall_id', $this->selectedHallId);
+        }
+
+        $booking = $query->first(['id']);
+        if (! $booking) {
+            $this->leadLookupFeedback = 'No matching inquiry or booking in the selected scope.';
+
+            return;
+        }
+
+        $this->openCustomerDetails((string) $booking->id);
+    }
+
+    public function updatedSelectedHallId(): void
+    {
+        $this->closeCustomerDetails();
+        $this->leadNoteText = '';
+        $this->leadLookupFeedback = null;
     }
 
     public function openCustomerDetails(string $bookingId): void

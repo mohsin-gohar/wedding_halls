@@ -639,7 +639,7 @@
 
             <div class="mt-4">
                 <span class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white font-bold tracking-tight block">
-                    @if($canViewLeads){{ number_format($allLeads->count()) }}@else{{ number_format($pendingInquiriesCount) }}@endif
+                    {{ number_format($pendingInquiriesCount) }}
                 </span>
             </div>
 
@@ -1324,6 +1324,18 @@
                 </div>
             @endif
         </div>
+
+        <form wire:submit="findLeadByReference" class="space-y-2">
+            <label for="crm-lead-reference" class="block text-sm font-sans font-semibold text-stone-800 dark:text-stone-200">Find inquiry or booking by reference</label>
+            <p id="crm-lead-reference-help" class="text-xs text-stone-600 dark:text-stone-400">
+                The board shows the latest 60 records. Enter a complete booking reference to find earlier records in the selected hall scope.
+            </p>
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input id="crm-lead-reference" type="text" wire:model="leadReference" maxlength="64" autocomplete="off" aria-describedby="crm-lead-reference-help crm-lead-reference-result" class="flex-1 rounded-lg border border-stone-300 dark:border-white/20 bg-white dark:bg-[#171513] text-stone-800 dark:text-stone-200 px-3 py-2 text-sm focus:border-[#C6A15B]">
+                <button type="submit" wire:loading.attr="disabled" wire:target="findLeadByReference" class="tbtn tbtn-outline">Find reference</button>
+            </div>
+            <p id="crm-lead-reference-result" role="status" aria-live="polite" class="text-xs text-stone-700 dark:text-stone-300">{{ $leadLookupFeedback }}</p>
+        </form>
 
         <!-- 4 Column Kanban Board -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
