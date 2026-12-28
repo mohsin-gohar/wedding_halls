@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Livewire\SubscriptionPortal;
+use App\Models\Notification;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -43,6 +45,65 @@ class SubscriptionPortalTest extends TestCase
             'role' => 'ROLE_TENANT_OWNER',
             'status' => 'ACTIVE',
         ]);
+    }
+
+    public function test_free_launch_lifecycle_and_portal_do_not_request_paid_renewal(): void
+    {
+        config(['platform.billing_enabled' => false, 'mail.default' => 'array', 'services.sms.driver' => 'null']);
+
+        foreach ([1 => 'GRACE_PERIOD', 4 => 'EXPIRED'] as $days => $status) {
+            $tenant = $this->tenant();
+            $tenant->update(['subscription_expires_at' => now()->subDays($days)]);
+            $owner = $this->owner($tenant);
+            $owner->update(['email_notifications_enabled' => false, 'sms_notifications_enabled' => false]);
+
+            $expiry = $tenant->fresh()->subscription_expires_at->toDateTimeString();
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+
+            $notice = Notification::query()->where('user_id', $owner->id)->where('type', 'SUBSCRIPTION_'.$status)->sole();
+            $this->assertStringContainsString('Paid renewal is disabled', $notice->message);
+            $this->assertStringContainsString('Contact the platform administrator', $notice->message);
+            $this->assertStringNotContainsString('Please renew', $notice->message);
+            $this->assertNull($notice->email_sent_at);
+            $this->assertNull($notice->sms_sent_at);
+            $this->assertSame($status, $tenant->fresh()->subscription_status);
+            $this->assertSame($expiry, $tenant->fresh()->subscription_expires_at->toDateTimeString());
+            $this->assertSame(0, SubscriptionPayment::query()->where('tenant_id', $tenant->id)->count());
+
+            Livewire::actingAs($owner)->test(SubscriptionPortal::class)
+                ->assertSee('Complimentary Access')
+                ->assertSee('Paid renewal is disabled')
+                ->assertSee('Contact the platform administrator')
+                ->assertDontSee('Request a renewal (CASH)')
+                ->assertDontSee('Submit CASH Renewal Request');
+        }
+    }
+
+    public function test_paid_mode_lifecycle_and_portal_preserve_cash_renewal_wording(): void
+    {
+        config(['platform.billing_enabled' => true, 'mail.default' => 'array', 'services.sms.driver' => 'null']);
+
+        foreach ([1 => 'GRACE_PERIOD', 4 => 'EXPIRED'] as $days => $status) {
+            $tenant = $this->tenant();
+            $tenant->update(['subscription_expires_at' => now()->subDays($days)]);
+            $owner = $this->owner($tenant);
+            $owner->update(['email_notifications_enabled' => false, 'sms_notifications_enabled' => false]);
+
+            $expiry = $tenant->fresh()->subscription_expires_at->toDateTimeString();
+            app(SubscriptionService::class)->checkAndExpireSubscriptions();
+
+            $notice = Notification::query()->where('user_id', $owner->id)->where('type', 'SUBSCRIPTION_'.$status)->sole();
+            $this->assertStringContainsString('renew', strtolower($notice->message));
+            $this->assertStringNotContainsString('Paid renewal is disabled', $notice->message);
+            $this->assertSame($status, $tenant->fresh()->subscription_status);
+            $this->assertSame($expiry, $tenant->fresh()->subscription_expires_at->toDateTimeString());
+            $this->assertSame(0, SubscriptionPayment::query()->where('tenant_id', $tenant->id)->count());
+
+            Livewire::actingAs($owner)->test(SubscriptionPortal::class)
+                ->assertSee('Request a renewal (CASH)')
+                ->assertSee('Submit CASH Renewal Request')
+                ->assertDontSee('Paid renewal is disabled');
+        }
     }
 
     public function test_renewal_is_blocked_when_billing_disabled(): void
