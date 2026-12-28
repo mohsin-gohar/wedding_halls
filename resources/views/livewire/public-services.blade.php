@@ -69,12 +69,12 @@
                 </div>
             </div>
 
-            <!-- 2. Rent Admin Dashboard -->
+            <!-- 2. Venue Admin Dashboard -->
             <div class="rounded-2xl p-8 bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 space-y-4 shadow-sm hover:border-[#C6A15B]/50 hover:shadow-md transition">
                 <div class="w-12 h-12 rounded-xl bg-[#171513] text-[#C6A15B] border border-[#C6A15B]/60 flex items-center justify-center font-cinzel text-xl font-bold">
                     02
                 </div>
-                <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Private Rent Admin Dashboard</h3>
+                <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Private Venue Admin Dashboard</h3>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
                     A fully isolated back-office for your hall only: bookings &amp; CRM pipeline, sales charts, customer records, payments, printable A4 agreements, quotations, invoices and thermal receipts — with strict multi-tenant data privacy.
                 </p>
@@ -313,7 +313,7 @@
                 <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ 100% Free Launch Access</div>
                 <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Free Public Showcase</div>
                 <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Zero Double-Booking Tech</div>
-                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Dedicated Rent Admin ERP</div>
+                <div class="p-3.5 rounded-xl bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 shadow-xs">âœ“ Dedicated Venue Admin ERP</div>
             </div>
         </div>
     </section>

@@ -282,7 +282,7 @@
                     @else
                         <div class="aspect-video bg-stone-900 border border-[#E7E5E4] dark:border-white/10 flex flex-col items-center justify-center p-6 text-center text-stone-400 space-y-2">
                             <span class="text-3xl">🎥</span>
-                            <span class="text-xs font-mono">Video walkthrough being updated by Rent Admin.</span>
+                            <span class="text-xs font-mono">Video walkthrough being updated by Venue Admin.</span>
                         </div>
                     @endif
 
@@ -316,7 +316,7 @@
                     </h2>
                 </div>
                 <p class="text-xs text-stone-600 dark:text-stone-400 font-sans max-w-md">
-                    Customized directly by {{ $hall->name }}'s Rent Admin. Reserve these optional luxury amenities and decor enhancements for your event.
+                    Customized directly by {{ $hall->name }}'s Venue Admin. Reserve these optional luxury amenities and decor enhancements for your event.
                 </p>
             </div>
 

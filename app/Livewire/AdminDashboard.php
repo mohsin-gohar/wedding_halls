@@ -617,7 +617,7 @@ class AdminDashboard extends Component
                 'currency' => 'PKR',
             ]);
 
-            // 2. Create Rent Admin User
+            // 2. Create Venue Admin User
             $user = User::create([
                 'tenant_id' => $tenant->id,
                 'name' => $this->newOwnerName,
@@ -674,7 +674,7 @@ class AdminDashboard extends Component
 
         AuditLog::log(
             'HALL_PROVISIONED',
-            "Super Admin provisioned new Hall [{$this->newBusinessName}] and created Rent Admin account for [{$this->newOwnerEmail}].",
+            "Super Admin provisioned new Hall [{$this->newBusinessName}] and created Venue Admin account for [{$this->newOwnerEmail}].",
             $tenant->id,
             'Hall',
             $hall->id

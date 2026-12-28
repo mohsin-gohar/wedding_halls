@@ -4,7 +4,7 @@
     <div class="bg-white dark:bg-[#171513] border border-[#C6A15B]/50 gold-foil-border p-6 sm:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-6 shadow-xl transition-colors duration-200">
         <div class="space-y-2">
             <div class="flex items-center gap-2 font-mono text-[11px] text-[#8F7239] dark:text-[#C6A15B] uppercase tracking-widest font-bold">
-                <span>Rent Admin Suite</span>
+                <span>Venue Admin Suite</span>
                 <span class="text-stone-400 dark:text-stone-600">•</span>
                 <span>Hall Website &amp; Identity Manager</span>
             </div>

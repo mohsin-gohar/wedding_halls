@@ -897,6 +897,6 @@ class HallMediaManager extends Component
 
         return view('livewire.hall-media-manager', [
             'allHalls' => $allHalls,
-        ])->layout('components.layouts.app', ['title' => 'Hall Website & Brand Manager — Rent Admin']);
+        ])->layout('components.layouts.app', ['title' => 'Hall Website & Brand Manager — Riwaj Grand']);
     }
 }

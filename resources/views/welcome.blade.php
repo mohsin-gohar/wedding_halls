@@ -644,7 +644,7 @@
     </section>
 
     <!-- ===================================================================
-         9. CINEMATIC PARTNER SECTION FOR VENUE OWNERS (Rent Admin)
+         9. CINEMATIC PARTNER SECTION FOR VENUE OWNERS (Venue Admin)
          =================================================================== -->
     <section class="relative py-24 sm:py-28 bg-fixed bg-cover bg-center overflow-hidden border-t border-[#C6A15B]/30"
              style="background-image: url('{{ asset('images/riwaj-home-hero-1536.webp') }}');">
@@ -673,7 +673,7 @@
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
-                            <span>Private Rent Admin Operations Workspace</span>
+                            <span>Private Venue Admin Operations Workspace</span>
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-[#C6A15B] font-bold">✓</span>
@@ -705,10 +705,10 @@
                     <span class="text-[11px] uppercase tracking-[0.16em] text-[#C6A15B] font-semibold block font-sans">Hall Owner Portal</span>
                     <h3 class="font-serif-luxury text-2xl text-white font-normal">Already Listed?</h3>
                     <p class="text-xs text-stone-300 leading-relaxed">
-                        Sign in to your Rent Admin dashboard to manage your hall website, calendar shifts, and payments.
+                        Sign in to your Venue Admin dashboard to manage your hall website, calendar shifts, and payments.
                     </p>
                     <a href="{{ route('login') }}" class="btn-obsidian !w-full !h-11 text-xs font-semibold uppercase block hover:border-[#C6A15B] hover:text-[#E8DCBE] transition-all">
-                        Sign In as Rent Admin &rarr;
+                        Sign In as Venue Admin &rarr;
                     </a>
                 </div>
             </div>

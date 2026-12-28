@@ -37,7 +37,7 @@
                 <div class="space-y-3">
                     <h3 class="font-cinzel text-sm font-bold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B]">For Hall &amp; Marquee Owners</h3>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                        The same website powers your business behind a secure login: a dedicated public page for your hall, a Rent Admin dashboard for bookings, kitchen KOT slips, inventory, staff payroll, expenses, printable contracts, and analytics — a complete multi-tenant ERP suite delivered through the browser.
+                        The same website powers your business behind a secure login: a dedicated public page for your hall, a Venue Admin dashboard for bookings, kitchen KOT slips, inventory, staff payroll, expenses, printable contracts, and analytics — a complete multi-tenant ERP suite delivered through the browser.
                     </p>
                     <ul class="text-xs text-stone-600 dark:text-stone-300 space-y-1.5 font-normal">
                         <li>✓ Dedicated hall website + private dashboard</li>

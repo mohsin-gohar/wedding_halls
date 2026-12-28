@@ -46,7 +46,7 @@
         </div>
     @endif
 
-    <!-- Handover Credentials Card for Rent Admin -->
+    <!-- Handover Credentials Card for Venue Admin -->
     @if($provisionedCredentials)
         <div class="bg-[#171513] border border-[#C6A15B]/60 rounded-2xl p-6 text-white space-y-4 shadow-xl relative">
             <button wire:click="dismissCredentials" class="absolute top-4 right-4 text-white/60 hover:text-white text-lg font-sans">&times;</button>
@@ -57,7 +57,7 @@
             </div>
             
             <p class="text-xs text-stone-300 font-sans">
-                Share these login credentials with the hall owner. They will use them to sign in to their private Rent Admin portal and manage their hall's photos, videos, and services catalog.
+                Share these login credentials with the hall owner. They will use them to sign in to their private Venue Admin portal and manage their hall's photos, videos, and services catalog.
             </p>
 
             <div class="mb-4 p-4 rounded-xl bg-[#C6A15B]/10 border border-[#C6A15B]/60 text-[#C6A15B] text-xs font-semibold shadow-md">
@@ -805,7 +805,7 @@
                         Super Admin Platform To-Do &amp; Task Desk
                     </h3>
                     <p class="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                        Platform owner work only: hall KYC, marketplace quality, concierge inquiries, and site controls. Hall kitchen, payroll, and seating stay on the Rent Admin dashboard.
+                        Platform owner work only: hall KYC, marketplace quality, concierge inquiries, and site controls. Hall kitchen, payroll, and seating stay on the Venue Admin dashboard.
                     </p>
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 dark:border-white/10 p-3">
                         <p class="text-xs text-stone-600 dark:text-stone-300">
@@ -2290,7 +2290,7 @@
 
                 <div class="space-y-4 font-sans text-xs">
                     <p class="text-stone-300">
-                        Enter the hall details and set the email and password for the Rent Admin. They will use these exact credentials to log in and manage their hall's images, videos, and services catalog.
+                        Enter the hall details and set the email and password for the Venue Admin. They will use these exact credentials to log in and manage their hall's images, videos, and services catalog.
                     </p>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2365,16 +2365,16 @@
                         </div>
                     </div>
 
-                    <!-- Rent Admin Credentials Section -->
+                    <!-- Venue Admin Credentials Section -->
                     <div class="p-4 bg-[#171513] border border-[#C6A15B]/50 space-y-3">
                         <span class="text-[10px] font-mono uppercase tracking-widest text-[#C6A15B] block font-bold">
-                            Rent Admin Login Credentials (To Hand Over)
+                            Venue Admin Login Credentials (To Hand Over)
                         </span>
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label class="block text-[10px] font-mono uppercase tracking-wider text-stone-300 mb-1">
-                                    Rent Admin Full Name *
+                                    Venue Admin Full Name *
                                 </label>
                                 <input type="text" wire:model="newOwnerName" placeholder="e.g. Malik Jahangir"
                                        class="w-full bg-[#171513] border border-white/15 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B]">

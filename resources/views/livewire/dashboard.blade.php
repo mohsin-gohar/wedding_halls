@@ -81,7 +81,7 @@
                 <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-[#C6A15B]"></span>
                     <span class="text-[10px] font-sans uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] font-bold">
-                        RENT ADMIN — DEDICATED HALL WEBSITE
+                        VENUE ADMIN — DEDICATED HALL WEBSITE
                     </span>
                     <span class="text-stone-400 dark:text-stone-500">•</span>
                     <span class="text-xs text-stone-600 dark:text-stone-300 font-sans">{{ $activeHall->venue->city ?? 'Pakistan' }}</span>
