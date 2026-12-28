@@ -15,6 +15,19 @@ class EnsureDailyEncryptedBackup extends Command
 
     public function handle(): int
     {
+        // The wrapper may create the backup directory and lock before the
+        // nested database backup command runs. Do not leak the mask to other
+        // in-process scheduler callbacks.
+        $previousMask = umask(0077);
+        try {
+            return $this->ensureDailyBackup();
+        } finally {
+            umask($previousMask);
+        }
+    }
+
+    private function ensureDailyBackup(): int
+    {
         $now = now('UTC');
         $due = $now->copy()->startOfDay()->addHours(2);
         if ($now->lt($due)) {

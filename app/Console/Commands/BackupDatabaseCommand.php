@@ -26,6 +26,22 @@ class BackupDatabaseCommand extends Command
 
     public function handle(): int
     {
+        // Verification is read-only. New backup artifacts are private from
+        // their first write, regardless of the calling shell or scheduler.
+        if ($this->option('verify-only')) {
+            return $this->runBackup();
+        }
+
+        $previousMask = umask(0077);
+        try {
+            return $this->runBackup();
+        } finally {
+            umask($previousMask);
+        }
+    }
+
+    private function runBackup(): int
+    {
         $this->info('====================================================');
         $this->info('   Riwaj Grand — Automated Database Backup Engine   ');
         $this->info('====================================================');
@@ -154,6 +170,8 @@ class BackupDatabaseCommand extends Command
                 $this->line('<info>✅</info> Backup payload encrypted with Authenticated AES-256-CBC + HMAC-SHA256');
             }
 
+            $this->ensurePrivateBackupFile($stagingFile);
+
             // Generate SHA256 Checksum
             $checksum = hash_file('sha256', $stagingFile);
             if ($checksum === false) {
@@ -164,11 +182,14 @@ class BackupDatabaseCommand extends Command
 
             // Row-count manifest: the restore drill validates against this.
             $this->writeRowCountManifest($finalFile, $connection, $snapshotRowCounts);
+            $this->ensurePrivateBackupFile($checksumFile);
+            $this->ensurePrivateBackupFile($finalFile.'.rows.json');
             // Publish only after both integrity sidecars exist. A process
             // interruption before rename leaves no discoverable archive.
             if ($shouldEncrypt && ! File::move($stagingFile, $finalFile)) {
                 throw new RuntimeException('Could not publish encrypted backup.');
             }
+            $this->ensurePrivateBackupFile($finalFile);
             $published = true;
 
             $fileSize = number_format(File::size($finalFile) / 1024, 2);
@@ -359,6 +380,29 @@ class BackupDatabaseCommand extends Command
             'tables' => $rowCounts,
         ];
         $this->writeExact($finalFile.'.rows.json', json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+    }
+
+    private function ensurePrivateBackupFile(string $path): void
+    {
+        if (is_link($path) || ! is_file($path)) {
+            throw new RuntimeException('Backup artifact is not a regular file.');
+        }
+
+        // Windows local development cannot provide POSIX permission bits.
+        // Hostinger and the production Linux runtime enforce owner-only access.
+        if (PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+
+        if (! chmod($path, 0600)) {
+            throw new RuntimeException('Could not secure backup artifact permissions.');
+        }
+
+        clearstatcache(true, $path);
+        $mode = fileperms($path);
+        if ($mode === false || ($mode & 0777) !== 0600) {
+            throw new RuntimeException('Backup artifact permissions are not owner-only.');
+        }
     }
 
     protected function writeExact(mixed $path, string $contents): void
