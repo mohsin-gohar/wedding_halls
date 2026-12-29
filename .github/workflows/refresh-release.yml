@@ -1,0 +1,34 @@
+name: Refresh release dependencies
+on:
+  push:
+    branches: [codex/riwaj-release-fixes-d856e1a]
+    paths: ['.github/workflows/refresh-release.yml']
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: gd, bcmath, mbstring, zip, exif
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: composer update --no-install --no-plugins --no-scripts --no-interaction --prefer-stable
+      - run: npm update axios --package-lock-only --ignore-scripts
+      - name: Save refreshed locks on the release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config user.name 'github-actions[bot]'
+          git add composer.lock package-lock.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh compatible Composer and Axios versions"
+          gh auth setup-git
+          git push origin HEAD:refs/heads/codex/riwaj-release-fixes-d856e1a
