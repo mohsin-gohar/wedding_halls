@@ -3,6 +3,7 @@
 namespace App\Rules;
 
 use App\Services\ClamAvScannerService;
+use App\Services\PrivateClamAvHttpsScanner;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
@@ -14,8 +15,11 @@ class ClamAvClean implements ValidationRule
 
     public static function verifiedScannerConfigured(): bool
     {
+        $mode = config('services.clamav.mode');
+
         return (bool) config('services.clamav.enabled')
-            && in_array(config('services.clamav.mode'), ['daemon', 'socket', 'binary'], true);
+            && (in_array($mode, ['daemon', 'socket', 'binary'], true)
+                || ($mode === 'https' && PrivateClamAvHttpsScanner::configured()));
     }
 
     /**

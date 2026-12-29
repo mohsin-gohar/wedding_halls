@@ -62,6 +62,8 @@ class ClamAvScannerService
         $enabled = (bool) Config::get('services.clamav.enabled', false);
         $failClosed = (bool) Config::get('services.clamav.fail_closed', true);
         $mode = (string) Config::get('services.clamav.mode', 'daemon');
+        // The new private HTTPS transport always requires a trustworthy verdict.
+        $failClosed = $failClosed || $mode === 'https';
 
         if (! $enabled) {
             return [
@@ -164,6 +166,10 @@ class ClamAvScannerService
      */
     protected function executeClamScan(string $filePath, string $mode): array
     {
+        if ($mode === 'https') {
+            return app(PrivateClamAvHttpsScanner::class)->scan($filePath);
+        }
+
         if ($mode === 'binary') {
             $binary = (string) Config::get('services.clamav.binary', 'clamdscan');
             $cmd = escapeshellcmd($binary).' --no-summary '.escapeshellarg($filePath);
