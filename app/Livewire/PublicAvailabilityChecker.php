@@ -64,7 +64,10 @@ class PublicAvailabilityChecker extends Component
 
     public function render()
     {
+        // Cross-venue discovery requires the owner's marketplace opt-in,
+        // just like the main venue directory. Direct hall links remain independent.
         $halls = Hall::publicVisible()
+            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
             ->with(['venue', 'tenant'])
             ->orderBy('name')
             ->paginate(12);

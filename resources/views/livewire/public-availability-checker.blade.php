@@ -37,7 +37,7 @@
 
         <!-- Current Date Header -->
         <div class="text-center pt-4">
-            <span class="text-xs text-stone-500 dark:text-stone-400 uppercase font-bold tracking-widest block font-mono">Displaying All Venues For</span>
+            <span class="text-xs text-stone-500 dark:text-stone-400 uppercase font-bold tracking-widest block font-mono">Displaying Marketplace Venues For</span>
             <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal mt-1">
                 {{ $date->format('l, d F Y') }}
             </h2>
@@ -45,7 +45,7 @@
 
         <!-- Halls Shift Availability Cards Grid -->
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
-            @foreach($halls as $hall)
+            @forelse($halls as $hall)
                 @php
                     $pastVenueDate = $date->toDateString() < \Carbon\Carbon::today(\App\Support\CalendarWindow::timezone($hall->tenant?->timezone))->toDateString();
                     $bAfternoon = $bookings->get($hall->id . '_AFTERNOON');
@@ -146,7 +146,11 @@
                         <span class="text-[10px] text-stone-400 dark:text-stone-500 font-mono">Real DB Concurrency</span>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="xl:col-span-3 border border-[#E7E5E4] dark:border-white/10 p-8 text-center text-sm text-stone-600 dark:text-stone-300 bg-white dark:bg-[#171513]">
+                    No marketplace venues are currently listed. Please check back later.
+                </div>
+            @endforelse
         </div>
 
         <div class="pt-2">{{ $halls->links() }}</div>

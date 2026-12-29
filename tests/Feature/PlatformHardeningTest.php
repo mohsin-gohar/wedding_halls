@@ -230,6 +230,47 @@ class PlatformHardeningTest extends TestCase
         }
     }
 
+    public function test_marketplace_opt_in_and_admin_approval_gate_both_public_discovery_pages(): void
+    {
+        $venueName = $this->hall->name;
+        $directUrl = route('public.venue.details', $this->hall->slug);
+
+        // An independently listed hall can retain its direct showcase without
+        // consenting to marketplace-wide discovery.
+        $this->tenant->update(['marketplace_visible' => false]);
+        $this->get(route('public.venues'))->assertOk()->assertDontSee($venueName);
+        $checker = Livewire::test(PublicAvailabilityChecker::class)
+            ->assertDontSee($venueName)
+            ->assertSee('No marketplace venues are currently listed.');
+        $this->get($directUrl)->assertOk()->assertSee($venueName);
+
+        // Opt-in alone cannot bypass the existing admin verification gate.
+        $this->tenant->update([
+            'marketplace_visible' => true,
+            'verification_status' => 'PENDING',
+        ]);
+        $this->get(route('public.venues'))->assertOk()->assertDontSee($venueName);
+        $this->get(route('public.availability'))->assertOk()->assertDontSee($venueName);
+        $this->get($directUrl)->assertNotFound();
+
+        // An approved, opted-in tenant is discoverable on both surfaces.
+        $this->tenant->update(['verification_status' => 'APPROVED']);
+        $this->get(route('public.venues'))->assertOk()->assertSee($venueName);
+        $checker->call('setDate', Carbon::tomorrow()->addDay()->toDateString())
+            ->assertSee($venueName);
+        $this->get(route('public.availability'))->assertOk()->assertSee($venueName);
+        $this->get($directUrl)->assertOk()->assertSee($venueName);
+
+        // Withdrawal also takes effect on the next Livewire render, rather
+        // than only after a new visit, without invalidating the direct URL.
+        $this->tenant->update(['marketplace_visible' => false]);
+        $this->get(route('public.venues'))->assertOk()->assertDontSee($venueName);
+        $checker->call('setDate', Carbon::tomorrow()->toDateString())
+            ->assertDontSee($venueName);
+        $this->get(route('public.availability'))->assertOk()->assertDontSee($venueName);
+        $this->get($directUrl)->assertOk()->assertSee($venueName);
+    }
+
     public function test_availability_checker_clamps_dates_to_the_booking_horizon(): void
     {
         Carbon::setTestNow('2030-06-15 10:00:00');
