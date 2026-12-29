@@ -71,6 +71,9 @@ services:
   redis:
     image: redis:alpine
     container_name: riwaj_redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - riwaj_redisdata:/data
     restart: unless-stopped
     # Intentionally internal-only; the app reaches Redis over the bridge network.
     expose:
@@ -145,6 +148,7 @@ networks:
         - subnet: ${RIWAJ_SUBNET:-172.30.0.0/24}
 
 volumes:
+  riwaj_redisdata:
   riwaj_dbdata:
   riwaj_storage:
   riwaj_public_media:

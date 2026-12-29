@@ -66,11 +66,17 @@ class DocumentAuthorizationTest extends TestCase
 
     public function test_salary_slip_access_requires_payroll_permission_or_employee_ownership(): void
     {
-        $payroll = StaffPayroll::query()->first();
-
-        if (! $payroll) {
-            $this->markTestSkipped('The database seeder does not create payroll records.');
-        }
+        $tenant = Tenant::query()->where('slug', 'riwaj-grand')->firstOrFail();
+        $employee = $this->tenantStaff($tenant->id, 'ROLE_CHEF');
+        $payroll = StaffPayroll::create([
+            'tenant_id' => $tenant->id,
+            'user_id' => $employee->id,
+            'month_year' => now()->format('Y-m'),
+            'basic_salary' => 42000,
+            'net_salary' => 42000,
+            'status' => 'DRAFT',
+            'payment_method' => 'CASH',
+        ]);
 
         $manager = User::factory()->create([
             'tenant_id' => $payroll->tenant_id,
@@ -145,11 +151,7 @@ class DocumentAuthorizationTest extends TestCase
 
         $otherTenant = Tenant::query()
             ->where('id', '!=', $booking->tenant_id)
-            ->first();
-
-        if (! $otherTenant) {
-            $this->markTestSkipped('A second tenant with independent payment fixtures is required.');
-        }
+            ->firstOrFail();
 
         $manager = $this->tenantStaff($otherTenant->id, 'ROLE_MANAGER');
 

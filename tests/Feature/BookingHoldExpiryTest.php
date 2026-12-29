@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Hall;
 use App\Models\Tenant;
 use App\Models\Venue;
+use App\Services\HallAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -73,6 +74,21 @@ class BookingHoldExpiryTest extends TestCase
             'hold_expires_at' => null,
         ]);
         $this->assertSame(0, AuditLog::query()->where('action', 'BOOKING_HOLD_EXPIRED')->count());
+    }
+
+    public function test_availability_changes_at_expiry_without_waiting_for_cleanup(): void
+    {
+        $booking = $this->createBooking('HOLD', now()->addMinute());
+        $service = app(HallAvailabilityService::class);
+        $hall = Hall::findOrFail($booking->hall_id);
+        $date = $booking->event_date;
+
+        $this->assertFalse($service->isSlotAvailable($hall->id, $date, 'EVENING'));
+        Carbon::setTestNow($booking->hold_expires_at);
+        $this->assertTrue($service->isSlotAvailable($hall->id, $date, 'EVENING'));
+        $this->assertTrue($service->isSlotAvailable($hall->id, $date, 'FULL_DAY'));
+        $this->assertArrayNotHasKey('EVENING', $service->blockedSlotsForHall($hall, $date));
+        $this->assertSame('HOLD', $booking->fresh()->status);
     }
 
     private function createBooking(string $status, ?Carbon $holdExpiresAt): Booking

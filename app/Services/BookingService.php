@@ -135,6 +135,8 @@ class BookingService
                     throw new \InvalidArgumentException('Venue is not accepting bookings.');
                 }
 
+                BookingHoldExpiry::forDay((string) $hallId, $eventDate);
+
                 // Authoritative quota check under the tenant row lock: two
                 // concurrent reservations cannot both consume the last slot.
                 if (! $tenant->canAddMonthlyBooking()) {
@@ -559,6 +561,7 @@ class BookingService
                     ->firstOrFail();
 
                 if (in_array($status, ['HOLD', 'CONFIRMED'], true)) {
+                    BookingHoldExpiry::forDay((string) $lockedHall->id, $eventDate);
                     $conflict = $this->slotConflictQuery((string) $lockedHall->id, $eventDate, $slotType)
                         ->where('id', '!=', $lockedBooking->id)
                         ->lockForUpdate()
@@ -591,7 +594,7 @@ class BookingService
 
                 if ($previousStatus === 'HOLD'
                     && $lockedBooking->hold_expires_at
-                    && Carbon::parse($lockedBooking->hold_expires_at)->isPast()
+                    && Carbon::parse($lockedBooking->hold_expires_at)->lte(now())
                     && in_array($status, ['HOLD', 'CONFIRMED'], true)) {
                     throw new \InvalidArgumentException('This booking hold has expired and cannot be confirmed or renewed.');
                 }

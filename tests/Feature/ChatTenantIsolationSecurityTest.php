@@ -97,15 +97,8 @@ class ChatTenantIsolationSecurityTest extends TestCase
 
     public function test_unapproved_tenant_hall_chat_is_hidden_from_public(): void
     {
-        $pending = Tenant::where('verification_status', 'PENDING')->first();
-        if (! $pending) {
-            $this->markTestSkipped('No pending tenant in seed data.');
-        }
-
-        $hall = Hall::where('tenant_id', $pending->id)->where('is_active', true)->first();
-        if (! $hall || ! $hall->slug) {
-            $this->markTestSkipped('No active hall on pending tenant.');
-        }
+        $hall = Hall::query()->where('is_active', true)->whereNotNull('slug')->firstOrFail();
+        Tenant::findOrFail($hall->tenant_id)->forceFill(['verification_status' => 'PENDING'])->save();
 
         $this->get(route('hall.chat', $hall->slug))->assertNotFound();
         $this->get(route('public.venue.chat', $hall->slug))->assertNotFound();

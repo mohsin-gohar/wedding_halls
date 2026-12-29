@@ -17,6 +17,17 @@ class HallAvailabilityService
 {
     public const BLOCKING_STATUSES = ['HOLD', 'CONFIRMED'];
 
+    private function blockingBookings(): Builder
+    {
+        return Booking::query()
+            ->whereIn('status', self::BLOCKING_STATUSES)
+            ->where(function (Builder $query) {
+                $query->where('status', 'CONFIRMED')
+                    ->orWhereNull('hold_expires_at')
+                    ->orWhere('hold_expires_at', '>', now());
+            });
+    }
+
     /**
      * Same overlap rules as BookingService's original conflict query:
      * FULL_DAY blocks every shift, individual shifts also conflict through
@@ -30,10 +41,9 @@ class HallAvailabilityService
             ? ShiftWindows::KEYS
             : [$normalizedSlot, 'FULL_DAY'];
 
-        $named = Booking::where('hall_id', $hallId)
+        $named = $this->blockingBookings()->where('hall_id', $hallId)
             ->whereDate('event_date', $date)
-            ->whereIn('slot_type', $conflictingSlots)
-            ->whereIn('status', self::BLOCKING_STATUSES);
+            ->whereIn('slot_type', $conflictingSlots);
 
         // Fast path: a direct FULL_DAY/same-shift collision needs no window math.
         if ($named->exists()) {
@@ -50,9 +60,8 @@ class HallAvailabilityService
         }
 
         $windows = ShiftWindows::normalize($storedWindows);
-        $blockingIds = Booking::where('hall_id', $hallId)
+        $blockingIds = $this->blockingBookings()->where('hall_id', $hallId)
             ->whereDate('event_date', $date)
-            ->whereIn('status', self::BLOCKING_STATUSES)
             ->get()
             ->filter(fn (Booking $booking) => ShiftWindows::conflicts(
                 $windows,
@@ -83,7 +92,8 @@ class HallAvailabilityService
         $buffer = (int) ($hall->tenant?->shift_buffer_minutes ?? 0);
 
         return array_values(array_filter(
-            $bookings,
+            collect($bookings)->reject(fn (Booking $booking) => $booking->status === 'HOLD'
+                && $booking->hold_expires_at?->lte(now()))->all(),
             fn (Booking $booking) => ShiftWindows::conflicts(
                 $windows,
                 $slotType,
@@ -121,10 +131,9 @@ class HallAvailabilityService
 
         $rows = $hallIds === []
             ? collect()
-            : Booking::whereIn('hall_id', $hallIds)
+            : $this->blockingBookings()->whereIn('hall_id', $hallIds)
                 ->whereDate('event_date', $date)
-                ->whereIn('status', self::BLOCKING_STATUSES)
-                ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
+                ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status', 'hold_expires_at']);
 
         $blockedByHall = [];
         $representatives = [];
@@ -158,10 +167,9 @@ class HallAvailabilityService
             return [];
         }
 
-        $rows = Booking::where('hall_id', $hall->id)
+        $rows = $this->blockingBookings()->where('hall_id', $hall->id)
             ->whereBetween('event_date', [$from, $to])
-            ->whereIn('status', self::BLOCKING_STATUSES)
-            ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
+            ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status', 'hold_expires_at']);
 
         $grouped = $rows->groupBy(fn (Booking $booking) => $booking->event_date->toDateString());
         $result = [];
@@ -193,10 +201,9 @@ class HallAvailabilityService
         }
 
         $halls = Hall::with('tenant')->whereIn('id', $hallIds)->get()->keyBy('id');
-        $rows = Booking::whereIn('hall_id', $hallIds)
+        $rows = $this->blockingBookings()->whereIn('hall_id', $hallIds)
             ->whereBetween('event_date', [$from, $to])
-            ->whereIn('status', self::BLOCKING_STATUSES)
-            ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status']);
+            ->get(['id', 'hall_id', 'event_date', 'slot_type', 'status', 'hold_expires_at']);
 
         $grouped = $rows->groupBy(fn (Booking $booking) => $booking->event_date->toDateString());
         $result = [];

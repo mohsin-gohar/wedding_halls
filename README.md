@@ -12,7 +12,7 @@ Riwaj Grand is a multi-tenant wedding & event marketplace and operations platfor
 - **Support center** (`/account/support`) for customers, vendors and platform staff.
 - Tenant-scoped booking calendar, walk-in reservations, customer records, payments, and printable documents.
 - Staff, attendance, payroll, inventory, expenses, kitchen orders, floor plans, and venue media management.
-- Subscription lifecycle and platform administration (21 roles · 110 granular permissions).
+- Subscription lifecycle and platform administration (21 roles · 116 granular permissions).
 - **REST API** (`/api/v1`) with bearer-token auth for mobile/partner integrations.
 - Optional Meta WhatsApp Cloud API integration for RSVP updates.
 
@@ -44,7 +44,7 @@ composer run dev
 ## Verification
 
 ```powershell
-php artisan test
+php artisan test --fail-on-skipped
 npm run build
 composer audit
 npm audit
