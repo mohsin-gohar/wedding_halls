@@ -178,6 +178,58 @@ class PlatformHardeningTest extends TestCase
         }
     }
 
+    public function test_selected_marketplace_hall_uses_karachi_date_and_year_at_utc_cutover(): void
+    {
+        $this->tenant->update(['timezone' => 'Asia/Karachi']);
+        Carbon::setTestNow(Carbon::parse('2030-12-31 20:00:00', 'UTC'));
+
+        try {
+            $calendar = Livewire::test(PublicVenues::class)
+                ->assertSet('calendarHallId', $this->hall->id)
+                ->assertSet('allowedYears', [2031, 2032, 2033, 2034, 2035, 2036])
+                ->assertSet('calendarMonth', '2031-01')
+                ->assertSet('selectedCalendarDate', '2031-01-01')
+                ->assertViewHas('isFirstNavigableMonth', true);
+
+            $calendar->call('previousMonth')
+                ->call('selectCalendarDate', '2030-12-31')
+                ->assertSet('selectedCalendarDate', '2031-01-01')
+                ->call('triggerBooking', 'EVENING', false)
+                ->assertDispatched('openWalkInModal', fn (string $event, array $params): bool => ($params[0]['event_date'] ?? null) === '2031-01-01');
+
+            $calendar->call('selectCalendarDate', '2036-12-31')
+                ->assertSet('selectedCalendarDate', '2036-12-31')
+                ->call('nextMonth')
+                ->assertSet('calendarMonth', '2036-12');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
+    public function test_selected_marketplace_hall_can_navigate_to_its_earlier_local_day(): void
+    {
+        $this->tenant->update(['timezone' => 'America/Los_Angeles']);
+        Carbon::setTestNow(Carbon::parse('2031-01-01 02:00:00', 'UTC'));
+
+        try {
+            $calendar = Livewire::test(PublicVenues::class)
+                ->assertSet('calendarHallId', $this->hall->id)
+                ->assertSet('allowedYears', [2030, 2031, 2032, 2033, 2034, 2035]);
+
+            $calendar->call('previousMonth')
+                ->assertSet('calendarMonth', '2030-12')
+                ->assertSet('selectedCalendarDate', '2030-12-31')
+                ->assertViewHas('isFirstNavigableMonth', true)
+                ->call('triggerBooking', 'EVENING', false)
+                ->assertDispatched('openWalkInModal', fn (string $event, array $params): bool => ($params[0]['event_date'] ?? null) === '2030-12-31');
+
+            $calendar->call('selectCalendarDate', '2036-01-01')
+                ->assertSet('selectedCalendarDate', '2030-12-31');
+        } finally {
+            Carbon::setTestNow();
+        }
+    }
+
     public function test_availability_checker_clamps_dates_to_the_booking_horizon(): void
     {
         Carbon::setTestNow('2030-06-15 10:00:00');

@@ -130,7 +130,7 @@ class PublicVenues extends Component
 
     public function jumpToYear(int $year): void
     {
-        if (in_array($year, $this->allowedYears, true)) {
+        if (in_array($year, CalendarWindow::years($this->calendarTimezone()), true)) {
             $this->selectedYear = $year;
             $this->syncCalendarMonth();
         }
@@ -138,7 +138,7 @@ class PublicVenues extends Component
 
     public function updatedSelectedYear(): void
     {
-        $this->selectedYear = CalendarWindow::clampYear((int) $this->selectedYear);
+        $this->selectedYear = CalendarWindow::clampYear((int) $this->selectedYear, $this->calendarTimezone());
         $this->syncCalendarMonth();
     }
 
@@ -150,10 +150,11 @@ class PublicVenues extends Component
 
     private function syncCalendarMonth(): void
     {
-        $this->selectedYear = CalendarWindow::clampYear($this->selectedYear);
+        $timezone = $this->calendarTimezone();
+        $this->selectedYear = CalendarWindow::clampYear($this->selectedYear, $timezone);
         $this->selectedMonthNumber = CalendarWindow::clampMonth($this->selectedMonthNumber);
 
-        $firstNavigable = CalendarWindow::firstNavigableMonth();
+        $firstNavigable = CalendarWindow::firstNavigableMonth($timezone);
         if ($this->selectedYear === $firstNavigable->year) {
             $this->selectedMonthNumber = max($this->selectedMonthNumber, $firstNavigable->month);
         }
@@ -164,10 +165,11 @@ class PublicVenues extends Component
 
     public function previousMonth(): void
     {
-        $current = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $timezone = $this->calendarTimezone();
+        $current = CalendarWindow::normalizeMonth($this->calendarMonth, $timezone);
         $prev = $current->copy()->subMonth();
 
-        if ($prev->lt(CalendarWindow::firstNavigableMonth())) {
+        if ($prev->lt(CalendarWindow::firstNavigableMonth($timezone))) {
             return;
         }
 
@@ -179,10 +181,11 @@ class PublicVenues extends Component
 
     public function nextMonth(): void
     {
-        $current = CalendarWindow::normalizeMonth($this->calendarMonth);
+        $timezone = $this->calendarTimezone();
+        $current = CalendarWindow::normalizeMonth($this->calendarMonth, $timezone);
         $next = $current->copy()->addMonth();
 
-        if ($next->year > CalendarWindow::endYear()) {
+        if ($next->year > CalendarWindow::endYear($timezone)) {
             return;
         }
 
@@ -194,9 +197,10 @@ class PublicVenues extends Component
 
     public function selectCalendarDate(string $date): void
     {
-        $parsed = CalendarWindow::parseDate($date);
+        $timezone = $this->calendarTimezone();
+        $parsed = CalendarWindow::parseDate($date, $timezone);
 
-        if (! $parsed || ! CalendarWindow::contains($parsed)) {
+        if (! $parsed || ! CalendarWindow::contains($parsed, $timezone)) {
             return;
         }
 
@@ -211,9 +215,11 @@ class PublicVenues extends Component
 
     public function triggerBooking(string $slotType, bool $isBooked): void
     {
-        $selectedDate = CalendarWindow::parseDate($this->selectedCalendarDate);
+        $hall = $this->selectedCalendarHall();
+        $timezone = CalendarWindow::timezone($hall?->tenant?->timezone);
+        $selectedDate = CalendarWindow::parseDate($this->selectedCalendarDate, $timezone);
 
-        if (! $selectedDate || ! CalendarWindow::contains($selectedDate)) {
+        if (! $selectedDate || ! CalendarWindow::contains($selectedDate, $timezone)) {
             $this->dispatch('luxury-alert',
                 title: 'Select a Valid Date',
                 message: 'Please choose an upcoming event date from the availability calendar before reserving a shift.',
@@ -245,7 +251,7 @@ class PublicVenues extends Component
             return;
         }
 
-        if (! $this->calendarHallQuery()->whereKey($this->calendarHallId)->exists()) {
+        if (! $hall) {
             $this->calendarHallId = null;
             $this->dispatch('luxury-alert',
                 title: 'Hall No Longer Matches',
@@ -320,27 +326,6 @@ class PublicVenues extends Component
         // ==========================================
         // CALENDAR SHIFT MATRIX (Month View as in Image 2)
         // ==========================================
-        $this->allowedYears = CalendarWindow::years();
-        $monthCarbon = CalendarWindow::normalizeMonth($this->calendarMonth);
-        $this->calendarMonth = $monthCarbon->format('Y-m');
-        $this->selectedYear = (int) $monthCarbon->format('Y');
-        $this->selectedMonthNumber = (int) $monthCarbon->format('n');
-
-        $selectedDate = CalendarWindow::parseDate($this->selectedCalendarDate);
-        if (! $selectedDate
-            || ! CalendarWindow::contains($selectedDate)
-            || ! $selectedDate->isSameMonth($monthCarbon)) {
-            $selectedDate = $monthCarbon->isSameMonth(now()) ? Carbon::today() : $monthCarbon->copy()->startOfMonth();
-            $this->selectedCalendarDate = $selectedDate->format('Y-m-d');
-        }
-
-        $monthTitle = $monthCarbon->format('F Y');
-        $daysInMonth = $monthCarbon->daysInMonth;
-        $startDayOfWeek = $monthCarbon->dayOfWeek; // 0 for Sun, 1 for Mon, ..., 6 for Sat
-
-        $startOfMonth = $monthCarbon->copy()->startOfMonth()->toDateString();
-        $endOfMonth = $monthCarbon->copy()->endOfMonth()->toDateString();
-
         $calendarHallsList = $this->calendarHallQuery()
             ->with(['venue', 'tenant'])
             ->orderBy('name')
@@ -355,6 +340,30 @@ class PublicVenues extends Component
         if ($calendarHallsList->count() === 1 && empty($this->calendarHallId)) {
             $this->calendarHallId = $calendarHallsList->first()->id;
         }
+
+        $policyHall = $calendarHallsList->firstWhere('id', $this->calendarHallId);
+        $timezone = CalendarWindow::timezone($policyHall?->tenant?->timezone);
+        $today = Carbon::today($timezone);
+        $this->allowedYears = CalendarWindow::years($timezone);
+        $monthCarbon = CalendarWindow::normalizeMonth($this->calendarMonth, $timezone);
+        $this->calendarMonth = $monthCarbon->format('Y-m');
+        $this->selectedYear = (int) $monthCarbon->format('Y');
+        $this->selectedMonthNumber = (int) $monthCarbon->format('n');
+
+        $selectedDate = CalendarWindow::parseDate($this->selectedCalendarDate, $timezone);
+        if (! $selectedDate
+            || ! CalendarWindow::contains($selectedDate, $timezone)
+            || ! $selectedDate->isSameMonth($monthCarbon)) {
+            $selectedDate = $monthCarbon->isSameMonth($today) ? $today : $monthCarbon->copy()->startOfMonth();
+            $this->selectedCalendarDate = $selectedDate->format('Y-m-d');
+        }
+
+        $monthTitle = $monthCarbon->format('F Y');
+        $daysInMonth = $monthCarbon->daysInMonth;
+        $startDayOfWeek = $monthCarbon->dayOfWeek; // 0 for Sun, 1 for Mon, ..., 6 for Sat
+
+        $startOfMonth = $monthCarbon->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $monthCarbon->copy()->endOfMonth()->toDateString();
 
         $availability = app(HallAvailabilityService::class);
         $gridHallIds = ! empty($this->calendarHallId)
@@ -380,15 +389,15 @@ class PublicVenues extends Component
                 'date' => $dateStr,
                 'dayOfWeek' => $dayCarbon->dayOfWeek,
                 'dayName' => $dayCarbon->format('D'),
-                'isPast' => $dayCarbon->isPast() && ! $dayCarbon->isToday(),
-                'isToday' => $dayCarbon->isToday(),
+                'isPast' => $dayCarbon->lt($today),
+                'isToday' => $dayCarbon->isSameDay($today),
                 'all_booked' => ! in_array(true, $slotAvailability, true),
                 'total_booked' => count(array_filter($slotAvailability, fn (bool $available) => ! $available)),
             ], $slotAvailability);
         }
 
         // Details for currently selected date use the same authoritative rules.
-        $selCarbon = Carbon::parse($this->selectedCalendarDate);
+        $selCarbon = $selectedDate;
         $selDateStr = $selCarbon->format('Y-m-d');
         $selBlocked = $blockedByDate[$selDateStr]['halls']
             ?? $availability->blockedSlotsForHalls($gridHallIds, $selDateStr)['halls'];
@@ -400,7 +409,6 @@ class PublicVenues extends Component
         $selEveningBooked = $selBookedCount['EVENING'];
         $selNightBooked = $selBookedCount['NIGHT'];
 
-        $policyHall = $calendarHallsList->firstWhere('id', $this->calendarHallId);
         $policyWindows = $policyHall?->tenant?->shift_windows;
 
         $selectedDayDetails = [
@@ -435,11 +443,30 @@ class PublicVenues extends Component
             'cities' => $cities,
             'hasPublicHalls' => $hasPublicHalls,
             'monthTitle' => $monthTitle,
+            'isFirstNavigableMonth' => $monthCarbon->isSameMonth($today),
             'startDayOfWeek' => $startDayOfWeek,
             'monthGrid' => $monthGrid,
             'selectedDayDetails' => $selectedDayDetails,
             'calendarHallsList' => $calendarHallsList,
         ]);
+    }
+
+    /**
+     * Resolve the calendar hall from the same public, opted-in discovery scope
+     * used for rendering. Never trust a client-supplied hall ID or timezone.
+     */
+    private function selectedCalendarHall(): ?Hall
+    {
+        if (empty($this->calendarHallId)) {
+            return null;
+        }
+
+        return $this->calendarHallQuery()->with('tenant')->whereKey($this->calendarHallId)->first();
+    }
+
+    private function calendarTimezone(): string
+    {
+        return CalendarWindow::timezone($this->selectedCalendarHall()?->tenant?->timezone);
     }
 
     private function calendarHallQuery(): Builder
