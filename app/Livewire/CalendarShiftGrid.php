@@ -462,6 +462,11 @@ class CalendarShiftGrid extends Component
                 ->whereDate('event_date', '>=', $rangeStart->toDateString())
                 ->whereDate('event_date', '<=', $rangeEnd->toDateString())
                 ->whereIn('status', ['CONFIRMED', 'HOLD', 'INQUIRY'])
+                ->where(function ($query) {
+                    $query->where('status', '!=', 'HOLD')
+                        ->orWhereNull('hold_expires_at')
+                        ->orWhere('hold_expires_at', '>', now());
+                })
                 ->get()
                 ->sortBy(fn ($b) => [$priority[strtoupper($b->status)] ?? 9, (string) $b->created_at])
                 ->values();

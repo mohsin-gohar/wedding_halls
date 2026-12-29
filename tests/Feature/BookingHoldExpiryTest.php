@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\Hall;
 use App\Models\Tenant;
 use App\Models\Venue;
+use App\Services\BookingService;
 use App\Services\HallAvailabilityService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -89,6 +90,30 @@ class BookingHoldExpiryTest extends TestCase
         $this->assertTrue($service->isSlotAvailable($hall->id, $date, 'FULL_DAY'));
         $this->assertArrayNotHasKey('EVENING', $service->blockedSlotsForHall($hall, $date));
         $this->assertSame('HOLD', $booking->fresh()->status);
+    }
+
+    public function test_replacement_cancels_stale_hold_once_under_lock(): void
+    {
+        $hall = Hall::firstOrFail();
+        $service = app(BookingService::class);
+        $data = [
+            'hall_id' => $hall->id,
+            'event_date' => today()->addDays(450)->toDateString(),
+            'slot_type' => 'EVENING',
+            'customer_name' => 'Replacement booking',
+            'customer_phone' => '03001234567',
+            'guest_count' => 200,
+            'per_head_rate' => 1500,
+            'advance_paid' => 0,
+        ];
+        $hold = $service->createReservation($data + ['status' => 'HOLD']);
+        $hold->update(['hold_expires_at' => now()->subMinute()]);
+        $replacement = $service->createReservation($data);
+        $this->assertSame('CONFIRMED', $replacement->status);
+        $this->assertSame('CANCELLED', $hold->fresh()->status);
+        $this->artisan('bookings:expire-holds')->assertSuccessful();
+        $this->assertSame(1, AuditLog::where('action', 'BOOKING_HOLD_EXPIRED')
+            ->where('entity_id', $hold->id)->count());
     }
 
     private function createBooking(string $status, ?Carbon $holdExpiresAt): Booking

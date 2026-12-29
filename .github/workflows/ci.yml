@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -27,9 +27,9 @@ jobs:
           coverage: none
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
@@ -68,9 +68,15 @@ jobs:
           DB_USERNAME=riwaj_ci
           EOF
           docker compose config --quiet
+          docker compose up -d --wait redis
+          docker compose exec -T redis redis-cli SET release:test persisted
+          docker compose up -d --wait --force-recreate redis
+          test "$(docker compose exec -T redis redis-cli --raw GET release:test)" = persisted
+          docker compose stop redis
           docker compose config | grep -F "fsockopen('127.0.0.1',9000)"
           docker compose config | grep -F "172.30.0.10"
           for script in deploy/*.sh; do bash -n "$script"; done
+          bash tests/integration/deploy-rollback.sh
           docker run --rm -e APP_DOMAIN=example.test \
             -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
@@ -141,7 +147,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -151,9 +157,9 @@ jobs:
           coverage: none
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
@@ -210,6 +216,26 @@ jobs:
           php artisan event:cache
           php artisan optimize:clear
 
+      - name: Exercise concurrent full-day booking and cash replay
+        env:
+          BOOKING_LOCK_STORE: database
+        run: |
+          php artisan db:seed --force
+          for phase in reserve pay; do
+            gate=$(mktemp -d)
+            php tests/integration/race.php "$phase" "$gate" a > "$gate/out-a" &
+            first=$!
+            php tests/integration/race.php "$phase" "$gate" b > "$gate/out-b" &
+            second=$!
+            wait "$first"
+            wait "$second"
+            if [[ "$phase" == reserve ]]; then
+              grep -hx reserved "$gate"/out-*
+              grep -hx conflict "$gate"/out-*
+            fi
+          done
+          php tests/integration/race.php verify
+
       - name: Run tests
         run: php artisan test --fail-on-skipped
 
@@ -235,7 +261,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -245,9 +271,9 @@ jobs:
           coverage: none
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
 
       - name: Install Composer dependencies
@@ -305,7 +331,7 @@ jobs:
 
       - name: Upload Playwright artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: playwright-artifacts
           path: |

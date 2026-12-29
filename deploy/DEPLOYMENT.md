@@ -13,11 +13,11 @@ live production server. It complements the automated pieces added in deploy/.
 | Component | Version | Notes |
 |-----------|---------|-------|
 | OS | Ubuntu 22.04 LTS+ | |
-| PHP | 8.2+ | Extensions: `bcmath ctype curl dom fileinfo json mbstring openssl pcre pdo tokenizer xml redis` |
+| PHP | 8.2+ | Extensions: `gd exif pdo_mysql bcmath ctype curl dom fileinfo json mbstring openssl pcre pdo tokenizer xml redis` |
 | Web server | Nginx | + PHP-FPM 8.2 |
 | Database | MySQL 8.0+ only | No SQLite/PostgreSQL fallback |
 | Cache/Queue | Redis 7+ | Shared store required for booking locks |
-| Node | 20 LTS | For `npm ci && npm run build` |
+| Node | 22 LTS | For `npm ci && npm run build` |
 | Composer | 2.x | |
 | Supervisor | latest | For PHP-FPM, queue worker and scheduler |
 
@@ -32,10 +32,11 @@ sudo apt install -y php8.2-redis redis-server
 
 ```bash
 cd /var/www
-sudo git clone https://github.com/mohsin-gohar/wedding_halls.git riwaj-grand
-cd riwaj-grand
+sudo git clone https://github.com/mohsin-gohar/wedding_halls.git riwaj-source
+cd riwaj-source
 
 # Start from the tracked environment template, then apply production values.
+composer install --no-dev --no-interaction --prefer-dist
 cp .env.production.example .env
 php artisan key:generate        # fills APP_KEY
 # Set APP_ENV=production, APP_DEBUG=false, and configure DB_*, Redis, mail, storage, APP_URL, and SESSION_*.
@@ -51,14 +52,18 @@ GRANT ALL PRIVILEGES ON riwaj_grand.* TO 'riwaj'@'127.0.0.1';
 FLUSH PRIVILEGES;
 ```
 
-## 3. Deploy (automated)
+## 3. Host releases
+
+Use a dedicated deploy account with write access to the release directory and the parent of the live symlink. Grant the web service read access to release files and shared .env, and shared group write permissions with inherited ACLs on storage. Keep .env outside public and restrict it to the deploy account and service group. Configure Nginx with the real path of each PHP script so PHP-FPM sees the switched release. Use a trusted checkout at the exact commit that passed CI.
+
+For a fresh install prepare /var/www/riwaj-releases/shared with the configured .env and writable storage directory. For an existing directory installation, first stop writes and workers during a planned maintenance window, verify an encrypted backup, move the old installation to a retained release path, and move its .env and storage to shared. Link both back into the old release, repoint /var/www/riwaj-grand to that release, and verify uploads, workers and web traffic before resuming. Keep /var/www/riwaj-source separate. Never regenerate an existing key.
 
 ```bash
-sudo bash deploy/deploy.sh
+cd /var/www/riwaj-source
+APP_URL=https://your-domain.example bash deploy/deploy.sh
 ```
 
-This installs deps, builds assets, migrates, caches config/routes/views/events,
-fixes permissions, and restarts the queue.
+The script builds a new directory, migrates and switches the live symlink atomically. It restores the previous link on a failed smoke test. Migrations remain applied, so use expand/contract changes compatible with both versions. Rehearse failure and restore before launch. If a process is killed during activation, verify the symlink, restore the recorded previous release with an atomic rename, restart workers and repeat the smoke test. Review old releases before pruning. This host procedure is separate from Docker.
 
 ## 4. Web server (Nginx) + SSL
 
@@ -120,6 +125,10 @@ docker compose exec app php artisan optimize
 
 Do not publish MySQL/Redis ports to the public internet. If you need a one-off
 debug session, add a host mapping temporarily and remove it afterwards.
+
+### Redis upgrade and recovery
+
+Before changing an existing Redis service, pause writes, drain workers, inspect pending and delayed jobs and back up the old volume. Never attach an empty volume over existing data. Migrate existing Redis data and enable AOF following the installed Redis version's migration procedure. Verify key counts and persistence status before resuming. On staging enqueue a test job, recreate Redis without deleting volumes and confirm exactly one completion. AOF every second can lose about a second of writes during a crash. Monitor memory, rejected writes, disk space, queue age and scheduler heartbeat. Use separate queue infrastructure if cache eviction or stronger durability is needed.
 
 ## 8. WhatsApp Cloud API webhook
 
