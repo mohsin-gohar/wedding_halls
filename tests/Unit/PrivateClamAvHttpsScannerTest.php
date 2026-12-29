@@ -32,14 +32,14 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    private function file(): UploadedFile
+    private function syntheticUpload(): UploadedFile
     {
         return UploadedFile::fake()->createWithContent('filename-not-sent.txt', self::CONTENT);
     }
 
-    private function result(): array
+    private function scanSynthetic(): array
     {
-        return app(PrivateClamAvHttpsScanner::class)->scan($this->file()->getRealPath());
+        return app(PrivateClamAvHttpsScanner::class)->scan($this->syntheticUpload()->getRealPath());
     }
 
     public function test_exact_authenticated_body_and_bound_clean_verdict(): void
@@ -52,7 +52,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
         ]);
 
         $this->assertTrue(ClamAvClean::verifiedScannerConfigured());
-        $this->assertSame(['status' => 'CLEAN'], $this->result());
+        $this->assertSame(['status' => 'CLEAN'], $this->scanSynthetic());
         Http::assertSent(fn (Request $request) => $request->url() === self::URL
             && $request->method() === 'POST'
             && $request->hasHeader('Authorization', 'Bearer '.self::TOKEN)
@@ -71,7 +71,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             ),
         ]);
 
-        $this->assertSame('ERROR', $this->result()['status']);
+        $this->assertSame('ERROR', $this->scanSynthetic()['status']);
         Http::assertSentCount(1);
     }
 
@@ -84,7 +84,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             ]),
         ]);
 
-        $this->assertSame('ERROR', $this->result()['status']);
+        $this->assertSame('ERROR', $this->scanSynthetic()['status']);
     }
 
     public function test_oversized_response_is_rejected(): void
@@ -93,7 +93,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             self::URL => Http::response(str_repeat(' ', 2048), 200, ['Content-Type' => 'application/json']),
         ]);
 
-        $this->assertSame('ERROR', $this->result()['status']);
+        $this->assertSame('ERROR', $this->scanSynthetic()['status']);
     }
 
     public function test_worker_limit_exceeded_is_not_infected_or_clean_at_the_application_boundary(): void
@@ -105,7 +105,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             ]),
         ]);
 
-        $result = app(ClamAvScannerService::class)->scan($this->file());
+        $result = app(ClamAvScannerService::class)->scan($this->syntheticUpload());
         $this->assertSame('SCAN_INCOMPLETE', $result['status']);
         $this->assertFalse($result['clean']);
     }
@@ -119,7 +119,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             ]),
         ]);
 
-        $this->assertSame(['status' => 'INFECTED', 'virus' => 'Private-ClamAV-Detection'], $this->result());
+        $this->assertSame(['status' => 'INFECTED', 'virus' => 'Private-ClamAV-Detection'], $this->scanSynthetic());
     }
 
     public function test_offline_https_never_bypasses_security_even_if_fail_open_configured(): void
@@ -129,7 +129,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             self::URL => Http::failedConnection(),
         ]);
 
-        $result = app(ClamAvScannerService::class)->scan($this->file());
+        $result = app(ClamAvScannerService::class)->scan($this->syntheticUpload());
         $this->assertSame('SCANNER_UNAVAILABLE', $result['status']);
         $this->assertFalse($result['clean']);
         $this->assertStringNotContainsString(self::TOKEN, $result['message']);
@@ -153,7 +153,7 @@ final class PrivateClamAvHttpsScannerTest extends TestCase
             ]);
 
             $this->assertFalse(ClamAvClean::verifiedScannerConfigured());
-            $this->assertSame('ERROR', $this->result()['status']);
+            $this->assertSame('ERROR', $this->scanSynthetic()['status']);
         }
 
         Http::assertNothingSent();
