@@ -127,8 +127,11 @@ class WalkInBookingModal extends Component
         $user = Auth::user();
 
         if (! $user || ! $this->isStaff) {
-            // Public guest browsing the marketplace: only centrally visible halls.
-            $firstHall = Hall::publicVisible()->with('tenant')->first();
+            // Generic discovery requires marketplace consent; a known direct
+            // hall can still be selected explicitly via its existing public URL.
+            $firstHall = Hall::publicVisible()
+                ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
+                ->with('tenant')->first();
         } elseif ($user->tenant_id) {
             // Tenant staff (Owner / Manager / Front Desk, or a Super Admin assigned to a
             // business): strictly scope the walk-in terminal to the operator's own tenant.
@@ -143,6 +146,11 @@ class WalkInBookingModal extends Component
         if ($firstHall) {
             $this->hall_id = $firstHall->id;
             $this->hall_rent = (float) $firstHall->base_rent;
+        } elseif (! $this->isStaff) {
+            $this->hall_id = null;
+            $this->hall_rent = 0.0;
+            $this->isSlotAvailable = false;
+            $this->slotMessage = null;
         }
     }
 
@@ -186,7 +194,9 @@ class WalkInBookingModal extends Component
                 $this->hall_id = $hall->id;
                 $this->hall_rent = (float) $hall->base_rent;
             }
-        } elseif (! $this->hall_id) {
+        } elseif (! $this->hall_id || (! $this->isStaff && ! Hall::publicVisible()
+            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
+            ->whereKey($this->hall_id)->exists())) {
             $this->initDefaultHall();
         }
 
@@ -597,8 +607,19 @@ class WalkInBookingModal extends Component
                 ->get();
             $tenantScopeId = (string) $user->tenant_id;
         } else {
-            // Every guest-facing hall list uses the central visibility scope.
-            $halls = Hall::publicVisible()->with('tenant')->get();
+            // A generic public picker must not enumerate non-consenting halls.
+            // Preserve the explicitly selected, independently public showcase
+            // hall for a visitor who already knows its direct link.
+            $query = Hall::publicVisible()->with('tenant');
+            if (! $this->isStaff) {
+                $query->where(function ($builder) use ($selectedHall): void {
+                    $builder->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible());
+                    if ($selectedHall) {
+                        $builder->orWhere('halls.id', $selectedHall->id);
+                    }
+                });
+            }
+            $halls = $query->get();
             $tenantScopeId = $selectedHall?->tenant_id ? (string) $selectedHall->tenant_id : null;
         }
 

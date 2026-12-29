@@ -18,7 +18,9 @@ class PublicGallery extends Component
 
     public function render()
     {
-        $halls = Hall::publicVisible()->with('venue')->get();
+        $halls = Hall::publicVisible()
+            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
+            ->with('venue')->get();
 
         return view('livewire.public-gallery', [
             'halls' => $halls,

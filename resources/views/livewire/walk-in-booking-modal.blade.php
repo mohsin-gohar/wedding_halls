@@ -55,6 +55,9 @@
                     <div>
                         <label for="walk-in-hall" class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#D4AF67] mb-1.5 font-sans font-semibold">Select Banquet Hall</label>
                         <select id="walk-in-hall" wire:model.live="hall_id" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 focus:border-[#C6A15B] focus:ring-1 focus:ring-[#C6A15B] rounded-xl text-[#171513] dark:text-white py-2.5 px-3.5 text-sm font-medium">
+                            @if($halls->isEmpty())
+                                <option value="">No venues currently available</option>
+                            @endif
                             @foreach($halls as $hall)
                                 <option value="{{ $hall->id }}">{{ $hall->name }} (Rent: PKR {{ number_format($hall->base_rent) }})</option>
                             @endforeach
@@ -109,7 +112,7 @@
                 @endif
 
                 <div class="flex justify-end pt-4 border-t border-[#E7E5E4] dark:border-white/10">
-                    <button wire:click="goToStep(2)" {{ !$isSlotAvailable ? 'disabled' : '' }} class="btn-gold !h-11 !px-8 text-xs font-bold uppercase tracking-wider font-mono shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
+                    <button wire:click="goToStep(2)" {{ !$isSlotAvailable || !$hall_id ? 'disabled' : '' }} class="btn-gold !h-11 !px-8 text-xs font-bold uppercase tracking-wider font-mono shadow-md disabled:opacity-50 disabled:cursor-not-allowed">
                         Next: Host Details →
                     </button>
                 </div>

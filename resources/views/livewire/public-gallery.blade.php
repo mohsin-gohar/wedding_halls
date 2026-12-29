@@ -20,7 +20,7 @@
             </h1>
 
             <p class="text-sm sm:text-base text-stone-300 max-w-2xl mx-auto font-light leading-relaxed" style="text-wrap: pretty;">
-                Browse photos and video tours shared by listed venues. Media availability varies by venue.
+                Browse photos and video tours shared by marketplace-listed venues. Media availability varies by venue.
             </p>
         </div>
     </section>
@@ -40,7 +40,7 @@
                 @endforeach
             </div>
 
-            <span class="text-xs font-sans text-stone-400">Media from listed venues</span>
+            <span class="text-xs font-sans text-stone-400">Media from marketplace-listed venues</span>
         </div>
     </section>
 

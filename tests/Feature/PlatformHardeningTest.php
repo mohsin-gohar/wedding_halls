@@ -5,8 +5,10 @@ namespace Tests\Feature;
 use App\Livewire\AdminDashboard;
 use App\Livewire\Dashboard;
 use App\Livewire\PublicAvailabilityChecker;
+use App\Livewire\PublicGallery;
 use App\Livewire\PublicHallDetails;
 use App\Livewire\PublicVenues;
+use App\Livewire\WalkInBookingModal;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Hall;
@@ -269,6 +271,73 @@ class PlatformHardeningTest extends TestCase
             ->assertDontSee($venueName);
         $this->get(route('public.availability'))->assertOk()->assertDontSee($venueName);
         $this->get($directUrl)->assertOk()->assertSee($venueName);
+    }
+
+    public function test_marketplace_gallery_requires_owner_opt_in_and_admin_approval_on_both_tabs(): void
+    {
+        $name = $this->hall->name;
+        // Synthetic references only: the feature test renders HTML and never
+        // fetches these media URLs or changes any real uploaded content.
+        $this->hall->update([
+            'cover_image' => 'images/riwaj-home-hero-1536.webp',
+            'videos' => ['https://example.invalid/consent-test-video'],
+        ]);
+
+        $this->tenant->update(['marketplace_visible' => false]);
+        $this->get(route('public.gallery'))->assertOk()->assertDontSee($name);
+        $gallery = Livewire::test(PublicGallery::class)
+            ->call('setCategory', 'PHOTOS')->assertDontSee($name)
+            ->call('setCategory', 'VIDEOS')->assertDontSee($name);
+
+        $this->tenant->update([
+            'marketplace_visible' => true,
+            'verification_status' => 'PENDING',
+        ]);
+        $gallery->call('setCategory', 'ALL')->assertDontSee($name);
+
+        $this->tenant->update(['verification_status' => 'APPROVED']);
+        $gallery->call('setCategory', 'PHOTOS')->assertSee($name)
+            ->call('setCategory', 'VIDEOS')->assertSee($name);
+        $this->get(route('public.gallery'))->assertOk()->assertSee($name);
+
+        $this->tenant->update(['marketplace_visible' => false]);
+        $gallery->call('setCategory', 'PHOTOS')->assertDontSee($name)
+            ->call('setCategory', 'VIDEOS')->assertDontSee($name);
+        $this->get(route('public.gallery'))->assertOk()->assertDontSee($name);
+        $this->get(route('public.venue.details', $this->hall->slug))->assertOk()->assertSee($name);
+    }
+
+    public function test_generic_reservation_picker_does_not_discover_non_opted_in_halls(): void
+    {
+        $name = $this->hall->name;
+        $this->tenant->update(['marketplace_visible' => false]);
+
+        $picker = Livewire::test(WalkInBookingModal::class)
+            ->assertSet('hall_id', null)
+            ->call('openModalWithData')
+            ->assertDontSee($name)
+            ->assertSee('No venues currently available');
+
+        $this->tenant->update([
+            'marketplace_visible' => true,
+            'verification_status' => 'PENDING',
+        ]);
+        $picker->call('openModalWithData')->assertSet('hall_id', null)->assertDontSee($name);
+
+        $this->tenant->update(['verification_status' => 'APPROVED']);
+        $picker->call('openModalWithData')->assertSet('hall_id', $this->hall->id)
+            ->assertSee($name);
+
+        $this->tenant->update(['marketplace_visible' => false]);
+        $picker->call('openModalWithData')->assertSet('hall_id', null)
+            ->assertDontSee($name);
+
+        // A visitor who already has the direct public hall link can still
+        // explicitly inquire about that hall, without listing it for others.
+        $picker->call('openModalWithData', ['hall_id' => $this->hall->id])
+            ->assertSet('hall_id', $this->hall->id)->assertSee($name);
+        Livewire::test(WalkInBookingModal::class)
+            ->call('openModalWithData')->assertSet('hall_id', null)->assertDontSee($name);
     }
 
     public function test_availability_checker_clamps_dates_to_the_booking_horizon(): void
