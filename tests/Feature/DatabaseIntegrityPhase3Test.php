@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\Hall;
 use App\Models\ServiceBooking;
+use App\Models\User;
 use Database\Seeders\AnalyticsDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
@@ -53,25 +55,70 @@ class DatabaseIntegrityPhase3Test extends TestCase
     public function test_booking_references_are_unique_and_well_formed(): void
     {
         $references = [];
+        $hall = Hall::query()->firstOrFail();
+        $customer = User::query()->where('role', 'ROLE_CUSTOMER')->firstOrFail();
 
+        // A generated reference is checked against existing bookings, not
+        // against unrelated random draws that have never been persisted.
         for ($i = 0; $i < 200; $i++) {
-            $references[] = Booking::generateReference();
+            $reference = Booking::generateReference();
+            $this->assertMatchesRegularExpression('/^BK-[0-9]{6}-[0-9A-F]{6}$/', $reference);
+            $this->assertDatabaseMissing('bookings', ['booking_reference' => $reference]);
+
+            Booking::create([
+                'tenant_id' => $hall->tenant_id,
+                'hall_id' => $hall->id,
+                'customer_id' => $customer->id,
+                'booking_reference' => $reference,
+                'customer_name' => $customer->name,
+                'customer_phone' => $customer->phone,
+                'event_type' => 'Synthetic Reference Check',
+                'event_date' => now()->addDays(365 + $i)->toDateString(),
+                'slot_type' => 'EVENING',
+                'guest_count' => 100,
+                'per_head_rate' => 100,
+                'hall_rent' => 1000,
+                'grand_total' => 11000,
+                'advance_paid' => 0,
+                'balance_due' => 11000,
+                'status' => 'INQUIRY',
+            ]);
+
+            $references[] = $reference;
         }
 
         $this->assertSame(count($references), count(array_unique($references)));
-        $this->assertMatchesRegularExpression('/^BK-[0-9]{6}-[0-9A-F]{6}$/', $references[0]);
+        $this->assertSame(200, Booking::query()->whereIn('booking_reference', $references)->count());
     }
 
     public function test_service_booking_references_are_unique(): void
     {
         $references = [];
+        $hall = Hall::query()->firstOrFail();
+        $customer = User::query()->where('role', 'ROLE_CUSTOMER')->firstOrFail();
 
         for ($i = 0; $i < 200; $i++) {
-            $references[] = ServiceBooking::generateReference();
+            $reference = ServiceBooking::generateReference();
+            $this->assertMatchesRegularExpression('/^RG-SB-[0-9A-F]{6}$/', $reference);
+            $this->assertDatabaseMissing('service_bookings', ['booking_reference' => $reference]);
+
+            ServiceBooking::create([
+                'tenant_id' => $hall->tenant_id,
+                'customer_id' => $customer->id,
+                'booking_reference' => $reference,
+                'event_name' => 'Synthetic Reference Check',
+                'event_date' => now()->addDays(365 + $i)->toDateString(),
+                'quoted_amount' => 1000,
+                'discount_amount' => 0,
+                'status' => 'CONFIRMED',
+                'payment_status' => 'UNPAID',
+            ]);
+
+            $references[] = $reference;
         }
 
         $this->assertSame(count($references), count(array_unique($references)));
-        $this->assertMatchesRegularExpression('/^RG-SB-[0-9A-F]{6}$/', $references[0]);
+        $this->assertSame(200, ServiceBooking::query()->whereIn('booking_reference', $references)->count());
     }
 
     /* ----------------------------------------------------------------- F20 */
