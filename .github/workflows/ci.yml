@@ -225,6 +225,11 @@ jobs:
           php artisan event:cache
           php artisan optimize:clear
 
+      - name: Verify shared-host scheduler with child processes disabled
+        run: |
+          php -d disable_functions=proc_open,exec -r 'exit(function_exists("proc_open") || function_exists("exec") ? 1 : 0);'
+          php -d disable_functions=proc_open,exec vendor/bin/phpunit tests/Feature/SharedHostingSchedulerTest.php
+
       - name: Run tests
         run: php artisan test
 
