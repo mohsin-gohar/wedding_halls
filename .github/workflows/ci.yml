@@ -11,7 +11,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: fe5a11d40a1c851831a978a126a887f3184181f0
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -37,7 +36,8 @@ jobs:
           docker compose exec -T app php artisan migrate --force
           docker compose exec -T -e APP_ENV=local app php artisan db:seed --force
           docker compose exec -T app php artisan optimize
-          docker compose exec -T app supervisorctl status || docker compose exec -T app php artisan schedule:list
+          docker compose exec -T app supervisorctl -c /etc/supervisor/conf.d/supervisor.conf status
+          docker compose exec -T app php artisan schedule:list
           docker compose exec -T app sh -c 'echo media-test > storage/app/public/proof.txt'
           test "$(curl -fsS http://127.0.0.1:8080/storage/proof.txt)" = media-test
           curl -fsS http://127.0.0.1:8080/ready
