@@ -354,6 +354,9 @@ Route::get('/hall-chat/voice/{message}', HallChatVoiceController::class)
 // Middleware is referenced as an FQCN string with a permission parameter so
 // Laravel can resolve it without a bootstrap alias registration.
 Route::middleware(['auth', 'tenant.staff'])->group(function () {
+    Route::get('/vendor/listing-inquiries', \App\Http\Controllers\ListingInquiryInboxController::class)
+        ->middleware(RequirePortalPermission::class.':leads.view')
+        ->name('vendor.listing-inquiries');
     Route::get('/vendor/fleet', VendorFleetRoster::class)
         ->middleware(RequirePortalPermission::class.':service-bookings.view')
         ->name('vendor.fleet');
