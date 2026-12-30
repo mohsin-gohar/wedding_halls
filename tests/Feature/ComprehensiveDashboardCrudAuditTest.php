@@ -372,14 +372,15 @@ class ComprehensiveDashboardCrudAuditTest extends TestCase
         $this->assertNotNull($guest);
         $this->assertEquals('TENTATIVE', $guest->rsvp_status);
 
-        // Simulate WhatsApp reply
-        $rsvpComponent->set('simPhone', '03215556677')
-            ->set('simMessage', 'Attending: 4')
+        // Previewing a simulated reply must not change the real invitation.
+        $rsvpComponent->set('simMessage', 'Attending: 4')
             ->call('simulateWhatsAppReply')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSee('Predicted RSVP: ATTENDING (4 attendees)')
+            ->assertSee('RSVP unchanged');
 
-        $this->assertEquals('ATTENDING', $guest->fresh()->rsvp_status);
-        $this->assertEquals(4, $guest->fresh()->attending_count);
+        $this->assertEquals('TENTATIVE', $guest->fresh()->rsvp_status);
+        $this->assertEquals(1, $guest->fresh()->attending_count);
 
         // 11. Real-time Customer & Hall Chat Verification
         $this->post(route('logout'));

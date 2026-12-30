@@ -268,7 +268,7 @@ class SecurityHardeningRegressionTest extends TestCase
         ]);
     }
 
-    public function test_whatsapp_rsvp_simulator_does_not_mutate_on_unrecognized_message(): void
+    public function test_whatsapp_rsvp_simulator_previews_replies_without_mutating_guest_or_sending(): void
     {
         $phone = '+92 300 8887767';
         $hall = Hall::query()->firstOrFail();
@@ -282,15 +282,33 @@ class SecurityHardeningRegressionTest extends TestCase
             'rsvp_status' => 'TENTATIVE',
         ]);
 
-        Livewire::actingAs($this->ownerFor($booking))
-            ->test(WhatsAppRsvpManager::class)
-            ->set('selectedBookingId', $booking->id)
-            ->set('simPhone', $phone)
-            ->set('simMessage', 'Can I bring children?')
-            ->call('simulateWhatsAppReply')
-            ->assertSee('RSVP unchanged');
+        $original = $rsvp->fresh()->getAttributes();
 
-        $this->assertSame('TENTATIVE', $rsvp->fresh()->rsvp_status);
-        $this->assertSame(3, $rsvp->fresh()->attending_count);
+        $preview = Livewire::actingAs($this->ownerFor($booking))
+            ->test(WhatsAppRsvpManager::class)
+            ->set('selectedBookingId', $booking->id);
+
+        foreach ([
+            'Can I bring children?' => 'Reply is unclear',
+            'Attending: 4' => 'Predicted RSVP: ATTENDING (4 attendees)',
+            'NO' => 'Predicted RSVP: DECLINED (0 attendees)',
+            'YES 99' => 'Predicted RSVP: ATTENDING (20 attendees)',
+        ] as $reply => $expected) {
+            $preview->set('simMessage', $reply)
+                ->call('simulateWhatsAppReply')
+                ->assertHasNoErrors()
+                ->assertSee($expected)
+                ->assertSee('RSVP unchanged')
+                ->assertSee('No message sent');
+
+            $this->assertSame($original, $rsvp->fresh()->getAttributes());
+        }
+
+        $preview->assertSee('Recorded attending headcount')
+            ->assertDontSee('Guests confirmed via WhatsApp');
+        $this->assertDatabaseMissing('audit_logs', [
+            'action' => 'WHATSAPP_RSVP_UPDATED',
+            'entity_id' => $rsvp->id,
+        ]);
     }
 }

@@ -10,13 +10,13 @@
                 <span class="text-stone-400 dark:text-stone-600">/</span>
                 <span>Guest Communications</span>
                 <span class="text-stone-400 dark:text-stone-600">•</span>
-                <span class="text-[#8F7239] dark:text-[#C6A15B] font-mono">Meta Cloud 2-Way Webhook Active</span>
+                <span class="text-[#8F7239] dark:text-[#C6A15B] font-mono">RSVP Registry</span>
             </div>
             <h1 class="font-serif-luxury text-2xl sm:text-4xl text-[#171513] dark:text-white font-bold tracking-tight">
-                WhatsApp Smart RSVP Automation
+                Guest RSVP Management
             </h1>
             <p class="text-xs text-stone-600 dark:text-stone-300 font-sans max-w-2xl leading-relaxed">
-                Automated guest attendance confirmation webhook with natural text parser, door headcount checklists, and instant status synchronizations.
+                Manage guest attendance, view recorded replies and preview how RSVP text would be interpreted. Provider delivery depends on configuration.
             </p>
         </div>
 
@@ -38,7 +38,7 @@
             <div class="w-full h-0.5 bg-gradient-to-r from-transparent via-[#C6A15B] to-transparent absolute top-0 left-0 opacity-0 group-hover:opacity-100 dark:opacity-60 transition duration-300"></div>
             <span class="text-[10px] uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-bold block">Confirmed Attending</span>
             <span class="font-cinzel text-4xl text-[#8F7239] dark:text-[#C6A15B] font-bold block">{{ $attendingCount }}</span>
-            <span class="text-[11px] text-stone-500 dark:text-stone-400 block font-sans">Guests confirmed via WhatsApp</span>
+            <span class="text-[11px] text-stone-500 dark:text-stone-400 block font-sans">Recorded attending headcount</span>
         </div>
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 p-5 shadow-sm dark:shadow-xl text-center space-y-1 relative overflow-hidden group hover:border-[#C6A15B] transition duration-300">
             <div class="w-full h-0.5 bg-gradient-to-r from-transparent via-[#C6A15B] to-transparent absolute top-0 left-0 opacity-0 group-hover:opacity-100 dark:opacity-60 transition duration-300"></div>
@@ -62,28 +62,24 @@
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 p-6 space-y-5 shadow-sm dark:shadow-xl transition-colors">
             <div class="border-b border-[#E7E5E4] dark:border-white/10 pb-3">
                 <span class="text-[10px] tracking-wider text-[#8F7239] dark:text-[#C6A15B] uppercase font-mono font-bold block">Diagnostic Sandbox</span>
-                <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Webhook Simulator</h3>
-                <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">Test incoming guest responses and view database parsing.</p>
+                <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Reply Parser Preview</h3>
+                <p class="text-xs text-stone-500 dark:text-stone-400 font-sans">Try sample replies without changing the guest registry or sending any message. No phone number is needed.</p>
             </div>
 
             <div class="space-y-3 font-mono">
                 <div>
-                    <label class="block text-[11px] uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1 font-bold font-sans">Guest Mobile Phone</label>
-                    <input type="text" wire:model="simPhone" placeholder="03001234567" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-[#171513] dark:text-white px-3 py-2 text-xs focus:border-[#C6A15B] outline-none font-bold">
+                    <label class="block text-[11px] uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1 font-bold font-sans">Sample Reply Text</label>
+                    <input type="text" wire:model="simMessage" maxlength="1000" placeholder="e.g. Attending: 4 or Regret" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-[#171513] dark:text-white px-3 py-2 text-xs focus:border-[#C6A15B] outline-none">
                 </div>
 
-                <div>
-                    <label class="block text-[11px] uppercase tracking-wider text-stone-700 dark:text-stone-300 mb-1 font-bold font-sans">Incoming Message Text</label>
-                    <input type="text" wire:model="simMessage" placeholder="e.g. Attending: 4 or Regret" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/15 text-[#171513] dark:text-white px-3 py-2 text-xs focus:border-[#C6A15B] outline-none">
-                </div>
-
-                <button wire:click="simulateWhatsAppReply" class="w-full py-2 bg-[#F8F5EF] dark:bg-[#171513] border border-[#C6A15B]/60 text-[#8F7239] dark:text-[#C6A15B] hover:bg-[#C6A15B]/15 dark:hover:bg-[#171513]/85 text-xs font-bold uppercase tracking-wider transition">
-                    Simulate Incoming Webhook &rarr;
+                @error('simMessage') <p class="text-xs text-rose-600" role="alert">{{ $message }}</p> @enderror
+                <button type="button" wire:click="simulateWhatsAppReply" class="w-full py-2 bg-[#F8F5EF] dark:bg-[#171513] border border-[#C6A15B]/60 text-[#8F7239] dark:text-[#C6A15B] hover:bg-[#C6A15B]/15 dark:hover:bg-[#171513]/85 text-xs font-bold uppercase tracking-wider transition">
+                    Preview Reply &rarr;
                 </button>
             </div>
 
             @if($simBotReply)
-                <div class="p-3.5 bg-[#C6A15B]/15 dark:bg-[#171513]/85 border border-[#C6A15B]/60 dark:border-[#C6A15B]/50 text-xs font-mono font-bold text-[#8F7239] dark:text-[#C6A15B] shadow-xs">
+                <div role="status" class="p-3.5 bg-[#C6A15B]/15 dark:bg-[#171513]/85 border border-[#C6A15B]/60 dark:border-[#C6A15B]/50 text-xs font-mono font-bold text-[#8F7239] dark:text-[#C6A15B] shadow-xs">
                     {{ $simBotReply }}
                 </div>
             @endif
@@ -103,13 +99,13 @@
         <div class="lg:col-span-2 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 shadow-sm dark:shadow-xl overflow-hidden transition-colors">
             <div class="p-6 border-b border-[#E7E5E4] dark:border-white/10">
                 <span class="text-[10px] tracking-wider text-[#8F7239] dark:text-[#C6A15B] uppercase font-mono font-bold block">Guest Attendance Registry</span>
-                <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Door Verification &amp; WhatsApp Log</h3>
+                <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Door Verification &amp; Recorded Replies</h3>
             </div>
             <div class="table-wrapper-enterprise" tabindex="0" role="region" aria-label="Guest Attendance Registry"><table class="table-enterprise">
                     <thead>
                         <tr class="bg-[#F8F5EF] dark:bg-[#171513] border-b border-[#E7E5E4] dark:border-white/10 text-[10px] uppercase font-bold tracking-wider text-stone-600 dark:text-[#C6A15B] font-mono">
                             <th>Guest Name</th>
-                            <th>WhatsApp</th>
+                            <th>Guest Phone</th>
                             <th class="text-center">Heads</th>
                             <th>Status</th>
                             <th>Last Message</th>
