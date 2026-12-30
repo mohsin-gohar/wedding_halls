@@ -6,14 +6,16 @@ return [
         'PUBLIC_BUSINESS_DESCRIPTION',
         'Pakistan-focused wedding venue marketplace and venue-management platform for discovering wedding banquets, marquees, vendors, packages, and event services.'
     ),
-    'email' => env('PUBLIC_BUSINESS_EMAIL', 'inquiries@riwajgrand.com'),
-    'telephone' => env('PUBLIC_BUSINESS_PHONE', '+92 42 35789000'),
+    // Enable only after the owner verifies these public business contacts.
+    'contact_verified' => env('PUBLIC_BUSINESS_CONTACT_VERIFIED', false),
+    'email' => env('PUBLIC_BUSINESS_EMAIL'),
+    'telephone' => env('PUBLIC_BUSINESS_PHONE'),
     'address' => [
-        'streetAddress' => env('PUBLIC_BUSINESS_STREET', 'Plot 42, Main Boulevard, Gulberg III'),
-        'addressLocality' => env('PUBLIC_BUSINESS_CITY', 'Lahore'),
-        'addressRegion' => env('PUBLIC_BUSINESS_REGION', 'Punjab'),
+        'streetAddress' => env('PUBLIC_BUSINESS_STREET'),
+        'addressLocality' => env('PUBLIC_BUSINESS_CITY'),
+        'addressRegion' => env('PUBLIC_BUSINESS_REGION'),
         'postalCode' => env('PUBLIC_BUSINESS_POSTAL_CODE', ''),
-        'addressCountry' => env('PUBLIC_BUSINESS_COUNTRY', 'PK'),
+        'addressCountry' => env('PUBLIC_BUSINESS_COUNTRY'),
     ],
     // Comma-separated official social or directory profile URLs.
     // Keep empty until the owner supplies verified profiles; never guess.

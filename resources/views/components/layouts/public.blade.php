@@ -65,16 +65,6 @@
             'url' => url('/'),
             'description' => config('agent.description'),
             'logo' => asset('images/riwaj-grand-mark.png'),
-            'email' => config('agent.email'),
-            'telephone' => config('agent.telephone'),
-            'address' => [
-                '@type' => 'PostalAddress',
-                'streetAddress' => config('agent.address.streetAddress'),
-                'addressLocality' => config('agent.address.addressLocality'),
-                'addressRegion' => config('agent.address.addressRegion'),
-                'postalCode' => config('agent.address.postalCode') ?: null,
-                'addressCountry' => config('agent.address.addressCountry'),
-            ],
             'areaServed' => [
                 ['@type' => 'City', 'name' => 'Lahore'],
                 ['@type' => 'City', 'name' => 'Karachi'],
@@ -86,19 +76,25 @@
             'contactPoint' => [[
                 '@type' => 'ContactPoint',
                 'contactType' => 'customer service',
-                'email' => config('agent.email'),
-                'telephone' => config('agent.telephone'),
-                'availableLanguage' => ['English', 'Urdu'],
+                'url' => route('public.contact'),
             ]],
         ];
         $sameAsProfiles = config('agent.same_as', []);
         if (! empty($sameAsProfiles)) {
             $organizationSchema['sameAs'] = $sameAsProfiles;
         }
-        $organizationSchema['address'] = array_filter(
-            $organizationSchema['address'],
-            static fn ($value) => $value !== null && $value !== ''
-        );
+        if (config('agent.contact_verified')) {
+            foreach (['email', 'telephone'] as $field) {
+                if (filled(config('agent.'.$field))) {
+                    $organizationSchema[$field] = config('agent.'.$field);
+                    $organizationSchema['contactPoint'][0][$field] = config('agent.'.$field);
+                }
+            }
+            $address = array_filter(config('agent.address', []), static fn ($value) => filled($value));
+            if (filled($address['streetAddress'] ?? null)) {
+                $organizationSchema['address'] = ['@type' => 'PostalAddress'] + $address;
+            }
+        }
         $schemaGraph = [
             $organizationSchema,
             [
@@ -350,9 +346,7 @@
                         Pakistan's premier commercial marketplace and management SaaS for luxury wedding banquets, royal marquees, and convention centres. Dedicated to authentic hospitality, zero double-booking reliability, and transparent pricing.
                     </p>
                     <div class="pt-2 text-xs text-stone-400 space-y-1">
-                        <p><strong class="text-white">Headquarters:</strong> Plot 42, Main Boulevard, Gulberg III, Lahore, Pakistan</p>
-                        <p><strong class="text-white">Direct Phone:</strong> <a href="tel:+924235789000" class="hover:text-[#C6A15B] underline underline-offset-2">+92 42 35789000</a> (UAN Helpline)</p>
-                        <p><strong class="text-white">Inquiries:</strong> <a href="mailto:inquiries@riwajgrand.com" class="hover:text-[#C6A15B] underline underline-offset-2">inquiries@riwajgrand.com</a></p>
+                        <p><strong class="text-white">Inquiries:</strong> <a href="{{ route('public.contact') }}" class="hover:text-[#C6A15B] underline underline-offset-2">Contact inquiry form</a></p>
                     </div>
                 </div>
 
@@ -404,10 +398,9 @@
 
             <!-- Bottom Disclaimer & Copyright -->
             <div class="flex flex-col md:flex-row items-center justify-between text-xs text-stone-500 gap-4">
-                <span>&copy; {{ date('Y') }} Riwaj Grand Technologies (Pvt) Ltd. All rights reserved. Registered under SECP Pakistan.</span>
+                <span>&copy; {{ date('Y') }} Riwaj Grand. All rights reserved.</span>
                 <div class="flex items-center gap-6">
                     <span class="text-stone-400">Currency: <strong>Pakistani Rupee (PKR)</strong></span>
-                    <span class="text-stone-400">Tax Compliance: <strong>PRA / SRB / FBR</strong></span>
                 </div>
             </div>
 

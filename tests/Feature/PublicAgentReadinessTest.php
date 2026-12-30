@@ -105,8 +105,9 @@ class PublicAgentReadinessTest extends TestCase
         $response->assertSee('<meta name="description"', false)
             ->assertSee('<link rel="canonical"', false)
             ->assertSee('application/ld+json', false)
-            ->assertSee('mailto:inquiries@riwajgrand.com', false)
-            ->assertSee('tel:+924235789000', false)
+            ->assertDontSee('inquiries@riwajgrand.com', false)
+            ->assertDontSee('35789000', false)
+            ->assertDontSee('Registered under SECP Pakistan')
             ->assertSee(route('public.about'), false)
             ->assertSee(route('public.contact'), false)
             ->assertSee(route('public.policies.terms'), false)
@@ -128,9 +129,30 @@ class PublicAgentReadinessTest extends TestCase
         $this->assertContains('CollectionPage', $types);
 
         $organization = collect($schema['@graph'])->firstWhere('@type', 'Organization');
-        $this->assertSame('inquiries@riwajgrand.com', $organization['email'] ?? null);
-        $this->assertSame('+92 42 35789000', $organization['telephone'] ?? null);
-        $this->assertSame('PK', $organization['address']['addressCountry'] ?? null);
+        $this->assertArrayNotHasKey('email', $organization);
+        $this->assertArrayNotHasKey('telephone', $organization);
+        $this->assertArrayNotHasKey('address', $organization);
+        $this->assertSame(route('public.contact'), $organization['contactPoint'][0]['url'] ?? null);
+    }
+
+    public function test_unverified_business_contacts_are_not_published(): void
+    {
+        config(['agent.contact_verified' => false, 'agent.email' => 'private@example.test', 'agent.telephone' => '+923001234567']);
+        foreach (['/', '/contact', '/index.md', '/llms.txt', '/policies/privacy'] as $url) {
+            $this->get($url)->assertOk()
+                ->assertDontSee('private@example.test')
+                ->assertDontSee('35789000')
+                ->assertDontSee('Plot 42, Main Boulevard')
+                ->assertDontSee('Office 402, Beverly Centre');
+        }
+    }
+
+    public function test_verified_contact_configuration_is_explicitly_published(): void
+    {
+        config(['agent.contact_verified' => true, 'agent.email' => 'business@example.test', 'agent.telephone' => '+923001234567']);
+        $this->get('/contact')->assertOk()->assertSee('business@example.test')->assertSee('+923001234567');
+        $this->get('/services')->assertOk()->assertSee('Approval of venue verification is separate from marketplace publication')
+            ->assertDontSee('your wedding hall goes LIVE immediately');
     }
 
     public function test_mcp_server_card_is_published_with_read_only_tools(): void
@@ -188,7 +210,8 @@ class PublicAgentReadinessTest extends TestCase
             'params' => ['name' => 'get_site_info', 'arguments' => (object) []],
         ])->assertOk()
             ->assertJsonPath('result.structuredContent.name', 'Riwaj Grand')
-            ->assertJsonPath('result.structuredContent.email', 'inquiries@riwajgrand.com')
+            ->assertJsonMissingPath('result.structuredContent.email')
+            ->assertJsonPath('result.structuredContent.contactUrl', route('public.contact'))
             ->assertJsonPath('result.structuredContent.paymentPolicy', 'Cash-only; do not claim online card or payment-gateway support.');
 
         $this->postJson('/mcp', [

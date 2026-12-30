@@ -41,7 +41,7 @@
                 <div class="space-y-4">
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">1. Information Collection and Privacy</h3>
                     <p>
-                        Riwaj Grand Technologies (Pvt) Ltd ("Riwaj Grand" — "Riwayat bhi, Jiddat bhi") respects the privacy of our customers and partner wedding venues. We collect personal contact details (name, CNIC number, phone number, email address) solely for the purpose of booking confirmation, legal contract generation, guest RSVP checklists, and payment ledger maintenance.
+                        Riwaj Grand ("Riwayat bhi, Jiddat bhi") respects the privacy of our customers and partner wedding venues. We collect personal contact details (name, CNIC number, phone number, email address) solely for the purpose of booking confirmation, legal contract generation, guest RSVP checklists, and payment ledger maintenance.
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">2. CNIC &amp; Guest Privacy</h3>
                     <p>
@@ -67,6 +67,7 @@
                         &bull; <strong>Notice given 45+ days prior:</strong> 70% of advance deposit is refundable or fully creditable to an alternative available date within 6 calendar months.
                         <br>&bull; <strong>Notice given 15 to 44 days prior:</strong> 40% of advance deposit is refundable.
                         <br>&bull; <strong>Notice given under 14 days prior:</strong> Token advance is forfeited to cover reserved culinary ingredients and blocked marquee opportunity costs.
+                        <br>&bull; <strong>Notice given exactly 14 days prior:</strong> This schedule does not specify a percentage for that day; consult the applicable venue booking agreement for its terms.
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">3. Force Majeure &amp; Weather Contingencies</h3>
                     <p>
@@ -85,7 +86,7 @@
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">3. Agreement to Platform Terms</h3>
                     <p>
-                        By using the Riwaj Grand marketplace or SaaS platform, clients and venue operators agree to adhere to these Terms of Service. All monetary amounts are quoted authoritatively in Pakistani Rupees (PKR) and are subject to applicable provincial sales tax on services (PRA in Punjab, SRB in Sindh, ICT in Islamabad).
+                        By using the Riwaj Grand marketplace or SaaS platform, clients and venue operators agree to adhere to these Terms of Service. All monetary amounts are quoted in Pakistani Rupees (PKR). Applicable taxes are governed by law and the relevant booking agreement.
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">4. Concurrency &amp; Booking Validity</h3>
                     <p>

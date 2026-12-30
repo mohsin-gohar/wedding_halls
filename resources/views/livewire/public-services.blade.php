@@ -17,11 +17,11 @@
             </div>
 
             <h1 class="font-serif-luxury text-4xl sm:text-6xl text-white font-normal max-w-4xl mx-auto leading-tight">
-                Register Your Hall For Free — Goes Live Upon Admin Approval
+                Register Your Hall For Free — Choose Marketplace Publication
             </h1>
 
             <p class="text-sm sm:text-base text-stone-300 max-w-2xl mx-auto font-light leading-relaxed">
-                Riwaj Grand is currently 100% complimentary for wedding hall and marquee owners across Pakistan — Riwayat bhi, Jiddat bhi. Register in under 2 minutes with zero platform rent. The moment our administration team approves your venue, your hall goes LIVE on our public marketplace for thousands of prospective clients to explore and book.
+                Riwaj Grand is currently 100% complimentary for wedding hall and marquee owners across Pakistan — Riwayat bhi, Jiddat bhi. Register in under 2 minutes with zero platform rent. After verification, give permission in Listing Settings and request administrator publication approval to appear in marketplace browsing.
             </p>
 
             <div class="flex flex-wrap items-center justify-center gap-4 pt-4">
@@ -264,7 +264,7 @@
                     Zero Listing Fee &bull; No Setup Cost &bull; Instant Marketplace Launch
                 </span>
                 <h3 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
-                    How Free Hall Registration &amp; Live Approval Works
+                    How Free Hall Registration &amp; Marketplace Publication Works
                 </h3>
                 <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed max-w-2xl mx-auto">
                     During this launch period, listing your banquet is 100% complimentary. Here is the seamless 3-step pathway to bringing your hall live in front of wedding couples:
@@ -304,7 +304,7 @@
                     </div>
                     <h4 class="font-serif-luxury text-lg text-[#171513] dark:text-white font-semibold">Live on Public Website!</h4>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
-                        The moment admin clicks approve, your wedding hall goes LIVE immediately on Riwaj Grand! Couples can browse your photos, check dates, and send booking requests.
+                        Approval of venue verification is separate from marketplace publication. Give permission in Listing Settings; once an administrator approves publication, eligible halls can appear in marketplace browsing.
                     </p>
                 </div>
             </div>

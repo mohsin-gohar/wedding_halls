@@ -84,9 +84,7 @@ class PublicAgentController extends Controller
 
 - Name: Riwaj Grand
 - Description: Wedding venue marketplace and venue-management platform.
-- Headquarters: Plot 42, Main Boulevard, Gulberg III, Lahore, Punjab, Pakistan.
-- Public inquiry email: inquiries@riwajgrand.com
-- Public phone: +92 42 35789000
+- Public inquiries: [Contact form]({$base}/contact).
 - Service-area pages currently describe Lahore, Karachi, Islamabad, Rawalpindi, Faisalabad, and Multan.
 
 ## Guidance for agents
@@ -141,9 +139,7 @@ Riwaj Grand helps visitors discover publicly listed wedding venues, browse vendo
 
 ## Public contact
 
-- Email: inquiries@riwajgrand.com
-- Phone: +92 42 35789000
-- Headquarters: Plot 42, Main Boulevard, Gulberg III, Lahore, Punjab, Pakistan
+- [Contact inquiry form]({$base}/contact)
 
 ## Agent usage
 
@@ -436,16 +432,27 @@ TEXT;
 
     private function siteInformation(): array
     {
-        return [
+        $info = [
             'name' => config('agent.name'),
             'description' => config('agent.description'),
             'url' => url('/'),
-            'email' => config('agent.email'),
-            'telephone' => config('agent.telephone'),
-            'address' => config('agent.address'),
+            'contactUrl' => route('public.contact'),
             'sameAs' => config('agent.same_as', []),
             'paymentPolicy' => 'Cash-only; do not claim online card or payment-gateway support.',
         ];
+        if (config('agent.contact_verified')) {
+            foreach (['email', 'telephone'] as $field) {
+                if (filled(config('agent.'.$field))) {
+                    $info[$field] = config('agent.'.$field);
+                }
+            }
+            $address = array_filter(config('agent.address', []), static fn ($value) => filled($value));
+            if (filled($address['streetAddress'] ?? null)) {
+                $info['address'] = $address;
+            }
+        }
+
+        return $info;
     }
 
     private function publicPages(): array

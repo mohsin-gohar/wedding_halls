@@ -6,13 +6,13 @@
             <div class="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#8F7239] dark:text-[#C6A15B]">
                 <span>Concierge &amp; Direct Support</span>
                 <span>•</span>
-                <span>Immediate Assistance</span>
+                <span>Online inquiries</span>
             </div>
             <h1 class="font-serif-luxury text-4xl sm:text-5xl text-[#171513] dark:text-white font-normal">
                 Contact Riwaj Grand
             </h1>
             <p class="text-stone-600 dark:text-stone-300 text-sm max-w-2xl font-normal leading-relaxed">
-                Whether you are planning a high-profile wedding celebration or require enterprise hall management SaaS solutions, our dedicated team is at your service.
+                Use the inquiry form to ask about wedding venues, event planning, or venue management. Response times are not guaranteed.
             </p>
         </div>
 
@@ -100,32 +100,23 @@
                     </a>
                 </div>
 
-                <!-- Office Locations -->
-                <div class="bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-sm">
-                    <h4 class="text-xs font-bold uppercase tracking-wider text-stone-800 dark:text-white border-b border-[#E7E5E4] dark:border-white/10 pb-2.5 font-sans">
-                        Regional Offices in Pakistan
-                    </h4>
-
-                    <div class="space-y-4 text-xs text-stone-600 dark:text-stone-300">
-                        <div>
-                            <strong class="text-stone-900 dark:text-[#C6A15B] block font-semibold">Lahore Flagship (Headquarters):</strong>
-                            <span>Plot 42, Main Boulevard, Gulberg III, Lahore, Punjab</span>
-                            <span class="block text-stone-500 dark:text-stone-400 text-[11px] font-sans mt-0.5">Phone: +92 42 35789000</span>
+                @if(config('agent.contact_verified'))
+                    @php($address = array_filter(config('agent.address', []), static fn ($value) => filled($value)))
+                    @if(filled(config('agent.email')) || filled(config('agent.telephone')) || filled($address['streetAddress'] ?? null))
+                        <div class="bg-white dark:bg-[#1a1714] border border-[#E7E5E4] dark:border-white/10 rounded-2xl p-6 space-y-4 shadow-sm">
+                            <h4 class="text-xs font-bold uppercase tracking-wider">Verified business contact</h4>
+                            @if(filled(config('agent.email')))
+                                <p>Email: {{ config('agent.email') }}</p>
+                            @endif
+                            @if(filled(config('agent.telephone')))
+                                <p>Phone: {{ config('agent.telephone') }}</p>
+                            @endif
+                            @if(filled($address['streetAddress'] ?? null))
+                                <p>Address: {{ implode(', ', $address) }}</p>
+                            @endif
                         </div>
-
-                        <div>
-                            <strong class="text-stone-900 dark:text-[#C6A15B] block font-semibold">Islamabad Regional Office:</strong>
-                            <span>Office 402, Beverly Centre, Blue Area, Islamabad</span>
-                            <span class="block text-stone-500 dark:text-stone-400 text-[11px] font-sans mt-0.5">Phone: +92 51 2800112</span>
-                        </div>
-
-                        <div>
-                            <strong class="text-stone-900 dark:text-[#C6A15B] block font-semibold">Karachi Corporate Desk:</strong>
-                            <span>Executive Tower, Clifton Block 4, Karachi, Sindh</span>
-                            <span class="block text-stone-500 dark:text-stone-400 text-[11px] font-sans mt-0.5">Phone: +92 21 35899000</span>
-                        </div>
-                    </div>
-                </div>
+                    @endif
+                @endif
             </div>
 
         </div>
