@@ -338,6 +338,62 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
         $this->assertEquals('CONFIRMED', $booking->fresh()->status);
     }
 
+    public function test_crm_board_uses_reservation_status_and_rejects_stale_label_moves(): void
+    {
+        $bookings = [];
+        foreach ([
+            ['CONFIRMED', 'QUOTATION'],
+            ['CONFIRMED', 'SITE_VISIT'],
+            ['HOLD', 'NEW_INQUIRY'],
+            ['HOLD', 'CANCELLED'],
+            ['INQUIRY', 'CONFIRMED'],
+            ['CANCELLED', 'QUOTATION'],
+            ['COMPLETED', 'CONFIRMED'],
+        ] as $index => [$status, $stage]) {
+            $bookings[] = Booking::create([
+                'tenant_id' => $this->tenantA->id,
+                'hall_id' => $this->hallA->id,
+                'customer_name' => 'Synthetic CRM '.$index,
+                'customer_phone' => '03001234567',
+                'event_type' => 'MEHNDI',
+                'event_date' => now()->addDays(20 + $index),
+                'slot_type' => 'EVENING',
+                'guest_count' => 300,
+                'grand_total' => 600000,
+                'status' => $status,
+                'crm_stage' => $stage,
+            ]);
+        }
+
+        $this->actingAs($this->vendorA);
+        $screen = Livewire::test(Dashboard::class)
+            ->assertViewHas('kanbanColumns', function ($columns) use ($bookings): bool {
+                $expected = [
+                    'NEW_INQUIRY' => [$bookings[2]->id, $bookings[4]->id],
+                    'SITE_VISIT' => [$bookings[3]->id],
+                    'QUOTATION' => [],
+                    'CONFIRMED' => [$bookings[0]->id, $bookings[1]->id],
+                ];
+
+                foreach ($expected as $stage => $ids) {
+                    $this->assertEqualsCanonicalizing($ids, $columns[$stage]->pluck('id')->all());
+                }
+
+                return true;
+            });
+
+        foreach (['NEW_INQUIRY', 'SITE_VISIT', 'QUOTATION'] as $stage) {
+            $screen->call('updateLeadStage', $bookings[0]->id, $stage)
+                ->assertSee('This reservation is no longer an active prospect.');
+            $this->assertSame('CONFIRMED', $bookings[0]->fresh()->status);
+            $this->assertSame('QUOTATION', $bookings[0]->fresh()->crm_stage);
+        }
+
+        $screen->call('updateLeadStage', $bookings[5]->id, 'NEW_INQUIRY')
+            ->assertSee('This reservation is no longer an active prospect.');
+        $this->assertSame('CANCELLED', $bookings[5]->fresh()->status);
+    }
+
     public function test_vendor_dashboard_customer_details_and_interaction_notes(): void
     {
         $booking = Booking::create([

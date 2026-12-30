@@ -486,17 +486,45 @@ class Dashboard extends Component
 
         $booking = Booking::where('tenant_id', $tenantId)->findOrFail($bookingId);
 
-        if (in_array($newStage, ['CONFIRMED', 'CANCELLED'], true) && $booking->status !== $newStage) {
-            try {
-                $booking = app(BookingService::class)->transitionStatus($booking, $newStage);
-            } catch (SlotAlreadyBookedException|\InvalidArgumentException $exception) {
-                $this->crmFeedback = $exception->getMessage();
+        if (in_array($newStage, ['NEW_INQUIRY', 'SITE_VISIT', 'QUOTATION'], true)) {
+            // Lock the reservation row for label-only moves. A stale drawer
+            // cannot rewind a booking while another operator confirms it.
+            $updated = DB::transaction(function () use ($booking, $tenantId, $newStage): bool {
+                $locked = Booking::where('tenant_id', $tenantId)->lockForUpdate()->findOrFail($booking->id);
+                if (! in_array($locked->status, ['INQUIRY', 'HOLD'], true)) {
+                    return false;
+                }
+
+                return $locked->update(['crm_stage' => $newStage]);
+            });
+            if (! $updated) {
+                $this->crmFeedback = 'This reservation is no longer an active prospect. Use the booking workflow for reservation changes.';
+
+                return;
+            }
+        } else {
+            if ($booking->status !== $newStage) {
+                try {
+                    $booking = app(BookingService::class)->transitionStatus($booking, $newStage);
+                } catch (SlotAlreadyBookedException|\InvalidArgumentException $exception) {
+                    $this->crmFeedback = $exception->getMessage();
+
+                    return;
+                }
+            }
+
+            // The booking service owns reservation transitions and slot locks.
+            // Do not overwrite a later status with a stale label.
+            $updated = Booking::where('tenant_id', $tenantId)
+                ->whereKey($booking->id)
+                ->where('status', $newStage)
+                ->update(['crm_stage' => $newStage]);
+            if (! $updated && $booking->fresh()?->status !== $newStage) {
+                $this->crmFeedback = 'The reservation changed. Refresh the booking before continuing.';
 
                 return;
             }
         }
-
-        $booking->update(['crm_stage' => $newStage]);
 
         $this->crmFeedback = "Lead [{$booking->customer_name}] moved to ".str_replace('_', ' ', $newStage).'.';
     }
@@ -893,11 +921,12 @@ class Dashboard extends Component
 
         $allLeads = $crmLeadsQuery->take(60)->get();
 
+        $byStage = $allLeads->groupBy(fn (Booking $booking) => $booking->activeCrmStage() ?? 'INACTIVE');
         $kanbanColumns = [
-            'NEW_INQUIRY' => $allLeads->filter(fn ($b) => ($b->crm_stage === 'NEW_INQUIRY' || empty($b->crm_stage)) && $b->status !== 'CONFIRMED'),
-            'SITE_VISIT' => $allLeads->filter(fn ($b) => $b->crm_stage === 'SITE_VISIT' || ($b->status === 'HOLD' && $b->crm_stage !== 'CONFIRMED' && $b->crm_stage !== 'QUOTATION')),
-            'QUOTATION' => $allLeads->filter(fn ($b) => $b->crm_stage === 'QUOTATION'),
-            'CONFIRMED' => $allLeads->filter(fn ($b) => $b->crm_stage === 'CONFIRMED' || $b->status === 'CONFIRMED'),
+            'NEW_INQUIRY' => $byStage->get('NEW_INQUIRY', collect()),
+            'SITE_VISIT' => $byStage->get('SITE_VISIT', collect()),
+            'QUOTATION' => $byStage->get('QUOTATION', collect()),
+            'CONFIRMED' => $byStage->get('CONFIRMED', collect()),
         ];
 
         // 14. Live Guest Concierge Chat Inquiries (Strictly Scoped to Tenant's Halls)
