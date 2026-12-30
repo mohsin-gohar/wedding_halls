@@ -77,8 +77,9 @@
 
                     <div>
                         <label for="quote-event-date" class="block text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-600 dark:text-stone-400 mb-1.5">Event date <span class="text-[#8F7239]">*</span></label>
-                        <input id="quote-event-date" type="date" wire:model="eventDate" min="{{ now()->toDateString() }}"
+                        <input id="quote-event-date" type="date" wire:model="eventDate" min="{{ $this->minimumEventDate }}"
                                class="input-luxury w-full text-sm dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
+                        <p class="mt-1 text-xs text-stone-500 dark:text-stone-400">Dates use the vendor's local timezone.</p>
                         @error('eventDate') <p class="mt-1 text-xs text-red-600 dark:text-red-400">{{ $message }}</p> @enderror
                     </div>
 

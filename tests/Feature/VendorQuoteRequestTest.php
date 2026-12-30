@@ -3,14 +3,19 @@
 namespace Tests\Feature;
 
 use App\Livewire\VendorQuoteRequest;
+use App\Exceptions\ServiceBookingException;
 use App\Models\RFQ;
+use App\Models\RFQBid;
 use App\Models\RfqTarget;
+use App\Models\ServiceBooking;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\VendorCategory;
 use App\Models\VendorService;
 use App\Policies\RFQPolicy;
+use App\Services\ServiceBookingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -201,6 +206,71 @@ class VendorQuoteRequestTest extends TestCase
             ->assertHasErrors(['eventDate']);
 
         $this->assertSame(0, RFQ::query()->where('client_id', $customer->id)->count());
+    }
+
+    public function test_quote_and_award_use_vendor_civil_day_across_year_rollover(): void
+    {
+        $customer = $this->customer();
+        $vendor = $this->marketplaceVendor('catering');
+        $vendor->update([
+            'timezone' => 'Asia/Karachi',
+            'subscription_status' => 'ACTIVE',
+            'subscription_expires_at' => '2028-01-01',
+        ]);
+        $owner = User::factory()->create(['tenant_id' => $vendor->id, 'role' => 'ROLE_TENANT_OWNER', 'status' => 'ACTIVE']);
+        $this->travelTo(Carbon::parse('2026-12-31 18:59:00', 'UTC'));
+
+        try {
+            Livewire::actingAs($customer)
+                ->test(VendorQuoteRequest::class, ['slug' => $vendor->slug])
+                ->assertSeeHtml('min="2026-12-31"')
+                ->set('eventName', 'Year rollover catering')
+                ->set('eventDate', '2026-12-31')
+                ->set('guestCount', 100)
+                ->call('save')
+                ->assertHasNoErrors()
+                ->assertSet('submitted', true);
+
+            $rfq = RFQ::query()->where('client_id', $customer->id)->firstOrFail();
+            $bid = RFQBid::create([
+                'rfq_id' => $rfq->id,
+                'vendor_id' => $owner->id,
+                'bid_amount' => 10000,
+                'proposal' => 'Synthetic catering quote',
+                'status' => 'PENDING',
+            ]);
+
+            $this->travelTo(Carbon::parse('2026-12-31 20:00:00', 'UTC'));
+
+            Livewire::actingAs($customer)
+                ->test(VendorQuoteRequest::class, ['slug' => $vendor->slug])
+                ->assertSeeHtml('min="2027-01-01"')
+                ->set('eventName', 'Stale catering date')
+                ->set('eventDate', '2026-12-31')
+                ->set('guestCount', 100)
+                ->call('save')
+                ->assertHasErrors(['eventDate'])
+                ->assertSet('submitted', false);
+
+            try {
+                app(ServiceBookingService::class)->acceptQuote($bid->id, $customer->id);
+                $this->fail('A past vendor-local event day was awarded.');
+            } catch (ServiceBookingException $exception) {
+                $this->assertStringContainsString('already passed', $exception->getMessage());
+            }
+
+            $this->assertSame('OPEN', $rfq->fresh()->status);
+            $this->assertSame('PENDING', $bid->fresh()->status);
+            $this->assertFalse(ServiceBooking::query()->where('rfq_bid_id', $bid->id)->exists());
+
+            $rfq->update(['event_date' => '2027-01-02']);
+            $booking = app(ServiceBookingService::class)->acceptQuote($bid->id, $customer->id);
+            $this->assertSame('ACCEPTED', $booking->status);
+            $this->assertSame('UNPAID', $booking->payment_status);
+            $this->assertSame(0.0, (float) $booking->paid_amount);
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_tampered_service_id_from_another_vendor_is_ignored(): void

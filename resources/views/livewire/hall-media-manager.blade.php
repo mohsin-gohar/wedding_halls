@@ -42,6 +42,13 @@
         </div>
     @endif
 
+    @if(auth()->user()?->isTenantOwner())
+        <p class="text-xs text-stone-600 dark:text-stone-300">
+            Marketplace discovery needs your permission and administrator publication approval.
+            <a href="{{ route('vendor.marketplace-listing') }}" class="font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2">Open Listing Settings</a>
+        </p>
+    @endif
+
     @if(session('error'))
         <div class="p-4 bg-[#171513]/85 border border-[#C6A15B]/45 text-[#F8F5EF] text-xs font-mono flex items-center gap-3">
             <span class="text-[#171513] font-bold">⚠️</span>
@@ -134,11 +141,12 @@
 
                         <div>
                             <label class="block text-xs font-mono uppercase tracking-wider text-white/80 mb-1">
-                                Direct Phone / WhatsApp
+                                Public hall phone / WhatsApp (optional)
                             </label>
                             <input type="text" wire:model="phone"
                                    placeholder="+92 300 1234567"
                                    class="w-full bg-[#171513] border border-white/15 text-white text-sm px-3.5 py-2.5 focus:border-[#C6A15B] outline-none">
+                            <p class="mt-1 text-xs text-white/70">Enter only a business number you wish to publish for this hall. Clear it to hide the public hotline without changing other halls or account contacts.</p>
                         </div>
                     </div>
 

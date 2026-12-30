@@ -229,7 +229,7 @@ class Register extends Component
         session()->flash(
             'message',
             'Congratulations! Your hall has been registered and is now under platform review. '
-            .'The moment Riwaj Grand approves it, your hall goes live publicly. Meanwhile you can complete your images & videos.'
+            .'Complete your venue details; photos are optional. To appear in marketplace browsing, give permission in Listing Settings. Marketplace publication requires administrator approval.'
         );
 
         return redirect()->route('hall.media');

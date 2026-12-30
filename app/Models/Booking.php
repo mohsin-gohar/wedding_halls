@@ -92,6 +92,29 @@ class Booking extends Model
         'addons_json' => 'array',
     ];
 
+    /**
+     * Active CRM placement. Reservation status is authoritative: stale CRM
+     * labels cannot show confirmed/completed/cancelled bookings as prospects.
+     */
+    public function activeCrmStage(): ?string
+    {
+        $status = strtoupper((string) $this->status);
+
+        if ($status === 'CONFIRMED') {
+            return 'CONFIRMED';
+        }
+
+        if (! in_array($status, ['INQUIRY', 'HOLD'], true)) {
+            return null;
+        }
+
+        if (in_array($this->crm_stage, ['NEW_INQUIRY', 'SITE_VISIT', 'QUOTATION'], true)) {
+            return $this->crm_stage;
+        }
+
+        return $status === 'HOLD' ? 'SITE_VISIT' : 'NEW_INQUIRY';
+    }
+
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);

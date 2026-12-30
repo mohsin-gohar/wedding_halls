@@ -159,7 +159,7 @@ class PublicHallDetails extends Component
         );
 
         $this->reset('inquiryName', 'inquiryPhone', 'inquiryEmail', 'inquiryMessage');
-        $this->inquiryFeedback = 'Your inquiry was sent to '.$this->hall->tenant->name.'.';
+        $this->inquiryFeedback = 'Your inquiry has been saved for venue staff to review. This is not a confirmed booking.';
     }
 
     public string $calendarMonth = '';

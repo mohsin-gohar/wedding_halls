@@ -1873,13 +1873,16 @@
                     </label>
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         @foreach(['NEW_INQUIRY' => '1. New Inquiry', 'SITE_VISIT' => '2. Site Visit', 'QUOTATION' => '3. Quotation', 'CONFIRMED' => '4. Confirmed'] as $stageKey => $stageLabel)
-                            @if($canManageLeads)
+                            @if($canManageLeads && in_array($selectedLead->status, ['INQUIRY', 'HOLD'], true))
 <button wire:click="updateLeadStage('{{ $selectedLead->id }}', '{{ $stageKey }}')"
-                                    class="px-3 py-2 rounded-lg text-xs font-sans font-bold uppercase transition border {{ ($selectedLead->crm_stage === $stageKey || ($stageKey === 'NEW_INQUIRY' && empty($selectedLead->crm_stage) && $selectedLead->status !== 'CONFIRMED')) ? 'bg-[#C6A15B] text-[#171513] border-[#C6A15B]' : 'bg-white/5 text-stone-300 border-white/10 hover:border-[#C6A15B]' }}">
+                                    class="px-3 py-2 rounded-lg text-xs font-sans font-bold uppercase transition border {{ ($selectedLead->activeCrmStage() === $stageKey) ? 'bg-[#C6A15B] text-[#171513] border-[#C6A15B]' : 'bg-white/5 text-stone-300 border-white/10 hover:border-[#C6A15B]' }}">
                                 {{ $stageLabel }}
                             </button>
 @endif
                         @endforeach
+                        @if(! in_array($selectedLead->status, ['INQUIRY', 'HOLD'], true))
+                            <p class="col-span-full text-xs text-stone-300">Reservation status: {{ $selectedLead->status }}. Use the booking workflow for reservation changes.</p>
+                        @endif
                     </div>
                 </div>
 

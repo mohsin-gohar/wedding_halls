@@ -16,6 +16,7 @@ use App\Models\VendorPayout;
 use App\Models\VendorService;
 use App\Models\VendorWallet;
 use App\Models\WalletTransaction;
+use App\Support\CalendarWindow;
 use App\Support\CashOnlyPayments;
 use App\Support\PermissionMatrix;
 use Carbon\Carbon;
@@ -93,6 +94,12 @@ class ServiceBookingService
 
             if ($bid->status !== 'PENDING') {
                 throw ServiceBookingException::notAwardable('This quotation has already been answered.');
+            }
+
+            // An OPEN request may outlive its event date. Check the civil date
+            // before any award writes; the vendor response deadline is separate.
+            if ($rfq->event_date && $rfq->event_date->format('Y-m-d') < now(CalendarWindow::timezone($tenant->timezone))->toDateString()) {
+                throw ServiceBookingException::notAwardable('This quotation is for an event date that has already passed in the vendor’s timezone.');
             }
 
             $preferences = (array) ($rfq->preferences ?? []);

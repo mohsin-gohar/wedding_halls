@@ -423,6 +423,10 @@
                     </a>
                     @endif
 
+                    @if(\App\Http\Controllers\ListingInquiryInboxController::canAccess(auth()->user()))
+                    <a href="{{ route('vendor.listing-inquiries') }}" @if(request()->routeIs('vendor.listing-inquiries')) aria-current="page" @endif class="flex rounded-lg px-3 py-2.5 text-stone-600 hover:bg-black/5 dark:text-stone-300 dark:hover:bg-white/5">Hall page inquiries</a>
+                    @endif
+
                     @if(auth()->user()->tenant_id && \App\Support\PermissionMatrix::userCan(auth()->user(), 'bookings.view'))
                     <a href="{{ route('calendar') }}" 
                        class="flex items-center gap-3 px-3 py-2.5 rounded-lg border transition-all duration-200 {{ request()->routeIs('calendar') ? 'bg-[#C6A15B]/15 text-[#171513] border-[#C6A15B]/50 dark:bg-[#C6A15B]/20 dark:text-white dark:border-[#C6A15B]/50' : 'text-stone-600 dark:text-stone-300 border-transparent hover:bg-black/5 dark:hover:bg-white/5 hover:text-[#171513] dark:hover:text-[#C6A15B]' }}">
@@ -709,6 +713,9 @@
                     @else
                         @if(auth()->user()->isTenantOwner() || auth()->user()->isManager() || auth()->user()->isAccountant())
                             <a href="{{ route('dashboard') }}" class="py-2 hover:text-[#C6A15B]">Analytics</a>
+                        @endif
+                        @if(\App\Http\Controllers\ListingInquiryInboxController::canAccess(auth()->user()))
+                            <a href="{{ route('vendor.listing-inquiries') }}" class="py-2 hover:text-[#C6A15B]">Hall page inquiries</a>
                         @endif
                         @if(auth()->user()->tenant_id && \App\Support\PermissionMatrix::userCan(auth()->user(), 'bookings.view'))
                             <a href="{{ route('calendar') }}" class="py-2 hover:text-[#C6A15B]">Shift Matrix</a>

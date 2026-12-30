@@ -57,10 +57,14 @@
                         Request Free Quote
                     </a>
                     @php
-                        $whatsapp = $vendor->website_settings['whatsapp_number'] ?? $vendor->phone;
+                        $settings = $vendor->website_settings ?? [];
+                        $whatsapp = \App\Support\PublicContactNumber::whatsappDigits(
+                            array_key_exists('whatsapp_number', $settings) ? $settings['whatsapp_number'] : $vendor->phone,
+                            $vendor->country
+                        );
                     @endphp
                     @if($whatsapp)
-                        <a href="https://wa.me/{{ preg_replace('/[^0-9]/', '', $whatsapp) }}" target="_blank" rel="noopener noreferrer"
+                        <a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener noreferrer"
                            class="px-6 py-3 text-sm font-semibold uppercase tracking-wider text-center rounded-xl border border-white/25 text-white hover:bg-white/10 transition-colors">
                             WhatsApp {{ $vendor->name }}
                         </a>

@@ -17,9 +17,7 @@ class WhatsAppRsvpManager extends Component
 
     public string $phone = '';
 
-    // Interactive WhatsApp Bot Simulator
-    public string $simPhone = '';
-
+    // Read-only WhatsApp reply parser preview (no recipient required).
     public string $simMessage = 'Attending: 4';
 
     public ?string $simBotReply = null;
@@ -48,27 +46,13 @@ class WhatsAppRsvpManager extends Component
 
         if ($firstBooking) {
             $this->selectedBookingId = $firstBooking->id;
-            $firstRsvp = GuestRsvp::where('booking_id', $firstBooking->id)->first();
-            if ($firstRsvp) {
-                $this->simPhone = $firstRsvp->phone;
-            }
         }
     }
 
     public function updatedSelectedBookingId($val)
     {
         $this->authorizeRsvpAction('rsvps.view');
-        $user = Auth::user();
-        $query = GuestRsvp::where('booking_id', $val);
-        if ($user && $user->tenant_id && ! $user->isSuperAdmin()) {
-            $query->where('tenant_id', $user->tenant_id);
-        }
-        $firstRsvp = $query->first();
-        if ($firstRsvp) {
-            $this->simPhone = $firstRsvp->phone;
-        } else {
-            $this->simPhone = '';
-        }
+        $this->simBotReply = null;
     }
 
     public function addGuest()
@@ -100,7 +84,6 @@ class WhatsAppRsvpManager extends Component
             'rsvp_status' => 'TENTATIVE',
         ]);
 
-        $this->simPhone = $this->phone;
         $this->guest_name = '';
         $this->phone = '';
     }
@@ -108,88 +91,31 @@ class WhatsAppRsvpManager extends Component
     public function simulateWhatsAppReply()
     {
         $this->authorizeRsvpAction('rsvps.manage');
-        $user = Auth::user();
-        $canonical = $this->normalizePhone($this->simPhone);
+        $this->validate(['simMessage' => 'required|string|max:1000']);
 
-        if (strlen($canonical) < 10) {
-            $this->simBotReply = '❌ Enter a complete mobile number to locate the invitation.';
-
-            return;
-        }
-
-        // Candidate narrowing only; exact full-number filtering below is the
-        // authority even when stored numbers contain spaces or dashes.
-        $query = GuestRsvp::where('phone', 'like', '%'.substr($canonical, -7));
-        if ($user && $user->tenant_id && ! $user->isSuperAdmin()) {
-            $query->where('tenant_id', $user->tenant_id);
-        }
-        if ($this->selectedBookingId) {
-            $query->where('booking_id', $this->selectedBookingId);
-        }
-
-        $matches = $query->limit(50)->get()
-            ->filter(fn (GuestRsvp $rsvp): bool => $this->normalizePhone($rsvp->phone) === $canonical)
-            ->values();
-
-        if ($matches->count() !== 1) {
-            $this->simBotReply = "❌ Number [{$this->simPhone}] did not match exactly one invitation in this event.";
-
-            return;
-        }
-
-        $rsvp = $matches->first();
-
-        if (! $rsvp) {
-            $this->simBotReply = "❌ Number [{$this->simPhone}] not found in guest invitation registry.";
-
-            return;
-        }
-
+        // Match the webhook parser's supported replies, but never query a
+        // guest invitation, mutate attendance, or send a message.
         $body = trim($this->simMessage);
-        $status = null;
-        $count = null;
-        $reply = 'Please reply YES, YES followed by your guest count, or NO to decline.';
+        $suffix = ' Preview only. RSVP unchanged. No message sent.';
 
-        if (preg_match('/(?:\\bdecline\\b|\\bno\\b|\\bnahi\\b|\\bcannot\\b|\\bcancel\\b)/i', $body)) {
-            $status = 'DECLINED';
-            $count = 0;
-            $reply = "Thank you {$rsvp->guest_name}. We have updated your status to Declined.";
-        } elseif (preg_match('/(?:\\b(?:attending|yes|aunga|haan)\\b(?:[\\s:]*(\\d+))?|\\b(?:persons?|people|guests?|head)\\b[\\s:]*(\\d+))/i', $body, $matches)
-            || preg_match('/^(\\d+)$/', $body, $matches)) {
-            $status = 'ATTENDING';
+        if (preg_match('/(?:\bdecline\b|\bnahi\b|\bcannot\b|\bcancel\b|\bno\b)/i', $body)) {
+            $this->simBotReply = 'Predicted RSVP: DECLINED (0 attendees).'.$suffix;
+
+            return;
+        }
+
+        if (preg_match('/(?:\b(?:attending|yes|aunga|haan)\b(?:[\s:]*(\d+))?|\b(?:persons?|people|guests?|head)\b[\s:]*(\d+))/i', $body, $matches)
+            || preg_match('/^(\d+)$/', $body, $matches)) {
             $guestCount = $matches[1] ?? $matches[2] ?? null;
             $count = $guestCount !== null && $guestCount !== ''
                 ? max(1, min(20, (int) $guestCount))
                 : 1;
-            $reply = "Confirmed! Thank you {$rsvp->guest_name}, {$count} attendee(s) registered on the hall door checklist.";
-        } else {
-            $this->simBotReply = "🤖 Bot Response to {$rsvp->guest_name}: \"{$reply}\" (RSVP unchanged)";
+            $this->simBotReply = "Predicted RSVP: ATTENDING ({$count} attendees).".$suffix;
 
             return;
         }
 
-        $rsvp->update([
-            'rsvp_status' => $status,
-            'attending_count' => $count,
-            'last_reply_message' => $body,
-        ]);
-
-        $this->simBotReply = "🤖 Bot Response to {$rsvp->guest_name}: \"{$reply}\" (DB Attendance Updated: {$count})";
-    }
-
-    /** Normalize local (03XX) and international (+923XX) numbers to one form. */
-    private function normalizePhone(?string $phone): string
-    {
-        $digits = preg_replace('/\D/', '', (string) $phone) ?? '';
-
-        if (strlen($digits) === 11 && str_starts_with($digits, '0')) {
-            return substr($digits, 1);
-        }
-        if (strlen($digits) === 12 && str_starts_with($digits, '92')) {
-            return substr($digits, 2);
-        }
-
-        return $digits;
+        $this->simBotReply = 'Reply is unclear. Please use YES, YES followed by a guest count, or NO.'.$suffix;
     }
 
     public function render()
