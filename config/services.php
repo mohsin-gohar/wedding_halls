@@ -128,11 +128,13 @@ return [
     'clamav' => [
         'enabled' => env('CLAMAV_ENABLED', false),
         'fail_closed' => env('CLAMAV_FAIL_CLOSED', true),
-        'mode' => env('CLAMAV_MODE', 'daemon'), // daemon, socket, binary, mock
+        'mode' => env('CLAMAV_MODE', 'daemon'), // daemon, socket, binary, https, mock
         'host' => env('CLAMAV_HOST', '127.0.0.1'),
         'port' => (int) env('CLAMAV_PORT', 3310),
         'socket' => env('CLAMAV_SOCKET', '/var/run/clamav/clamd.ctl'),
         'binary' => env('CLAMAV_BINARY', 'clamdscan'),
+        'https_url' => env('CLAMAV_HTTPS_URL'),
+        'https_token' => env('CLAMAV_HTTPS_TOKEN'),
         'max_file_size' => (int) env('CLAMAV_MAX_FILE_SIZE', 25165824), // 24MB default
         'quarantine_dir' => env('CLAMAV_QUARANTINE_DIR', storage_path('app/quarantine')),
     ],
