@@ -39,7 +39,7 @@
                     </tr>
                     <tr>
                         <td style="padding:16px 28px;border-top:1px solid #E7E5E4;font-size:11px;line-height:1.5;color:#8F7239;">
-                            &copy; {{ date('Y') }} Riwaj Grand Technologies (Pvt) Ltd. All rights reserved. &bull; Riwayat bhi, Jiddat bhi
+                            &copy; {{ date('Y') }} Riwaj Grand All rights reserved. &bull; Riwayat bhi, Jiddat bhi
                         </td>
                     </tr>
                 </table>

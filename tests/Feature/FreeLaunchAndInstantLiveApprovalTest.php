@@ -16,20 +16,23 @@ class FreeLaunchAndInstantLiveApprovalTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_services_and_policies_pages_display_free_launch_and_instant_live_terms(): void
+    public function test_services_and_policies_pages_display_free_launch_and_owner_approved_publication(): void
     {
         // 1. Services page
         $this->get(route('public.services'))
             ->assertStatus(200)
             ->assertSee('100% Free Launch Access')
             ->assertSee('Register Your Hall For Free')
-            ->assertSee('Live on Public Website!');
+            ->assertSee('Request Marketplace Publication')
+            ->assertSee('Approval of venue verification is separate from marketplace publication')
+            ->assertDontSee('Instantly Live');
 
         // 2. Terms page
         $this->get(route('public.policies.terms'))
             ->assertStatus(200)
             ->assertSee('100% Free Launch Onboarding &amp; Zero Platform Rent', false)
-            ->assertSee('Admin Verification &amp; Instant Live Publication', false);
+            ->assertSee('Admin Verification &amp; Marketplace Publication', false)
+            ->assertSee('Marketplace discovery requires owner permission in Listing Settings and separate administrator publication approval');
 
         // 3. Privacy page
         $this->get(route('public.policies.privacy'))
@@ -39,7 +42,9 @@ class FreeLaunchAndInstantLiveApprovalTest extends TestCase
         // 4. FAQs page
         $this->get(route('public.faqs'))
             ->assertStatus(200)
-            ->assertSee('Is listing my hall on Riwaj Grand free? When does it go live?');
+            ->assertSee('Is listing my hall on Riwaj Grand free? When does it go live?')
+            ->assertSee('Venue verification is separate from marketplace publication')
+            ->assertDontSee('go LIVE on our public marketplace immediately');
 
         // 5. Register page
         $this->get(route('register'))

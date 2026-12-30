@@ -78,7 +78,7 @@
                     6. Is listing my hall on Riwaj Grand free? When does it go live?
                 </h3>
                 <p class="text-xs sm:text-sm text-stone-600 dark:text-stone-300 leading-relaxed font-normal" style="text-wrap: pretty;">
-                    Yes! During our current nationwide launch phase across Pakistan, registering and listing your hall on Riwaj Grand is <strong>100% free of cost</strong> — with zero monthly rent, zero subscription fees, and zero listing commission ("Riwayat bhi, Jiddat bhi"). Once you submit your registration, our administration team reviews your details. <strong>The moment your account is approved by admin, your hall profile and availability calendar go LIVE on our public marketplace immediately</strong> for couples to explore, check available dates, and submit booking inquiries.
+                    Yes! During our current nationwide launch phase across Pakistan, registering and listing your hall on Riwaj Grand is <strong>100% free of cost</strong> — with zero monthly rent, zero subscription fees, and zero listing commission ("Riwayat bhi, Jiddat bhi"). Once you submit your registration, our administration team reviews your details. <strong>Venue verification is separate from marketplace publication. Give permission in Listing Settings and request administrator publication approval.</strong> After publication, eligible halls can appear in marketplace browsing. Individual public hall links follow their own listing settings.
                 </p>
             </div>
         </div>

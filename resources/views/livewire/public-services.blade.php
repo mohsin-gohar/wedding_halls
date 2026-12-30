@@ -255,13 +255,13 @@
 
 
     <!-- ===================================================================
-         SECTION 5: 3-STEP FREE ONBOARDING & INSTANT LIVE ACTIVATION
+         SECTION 5: 3-STEP FREE ONBOARDING & MARKETPLACE PUBLICATION
          =================================================================== -->
     <section class="py-16 bg-[#F8F5EF] dark:bg-[#171513] border-t border-[#E7E5E4] dark:border-white/10">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 text-center">
             <div class="space-y-2">
                 <span class="text-[11px] font-sans uppercase tracking-[0.16em] text-[#8F7239] dark:text-[#C6A15B] font-semibold block">
-                    Zero Listing Fee &bull; No Setup Cost &bull; Instant Marketplace Launch
+                    Zero Listing Fee &bull; No Setup Cost &bull; Owner-Controlled Marketplace Listing
                 </span>
                 <h3 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">
                     How Free Hall Registration &amp; Marketplace Publication Works
@@ -300,9 +300,9 @@
                 <div class="p-6 rounded-2xl bg-white dark:bg-[#1a1714] border border-[#C6A15B]/40 shadow-md space-y-3 relative hover:border-[#C6A15B] transition bg-gradient-to-br from-white dark:from-[#1a1714] to-[#C6A15B]/5">
                     <div class="flex items-center justify-between">
                         <span class="w-10 h-10 rounded-xl bg-[#C6A15B] text-[#171513] flex items-center justify-center font-cinzel font-bold text-base shadow-sm">03</span>
-                        <span class="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">Instantly Live</span>
+                        <span class="text-[10px] uppercase font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">Owner Consent</span>
                     </div>
-                    <h4 class="font-serif-luxury text-lg text-[#171513] dark:text-white font-semibold">Live on Public Website!</h4>
+                    <h4 class="font-serif-luxury text-lg text-[#171513] dark:text-white font-semibold">Request Marketplace Publication</h4>
                     <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed">
                         Approval of venue verification is separate from marketplace publication. Give permission in Listing Settings; once an administrator approves publication, eligible halls can appear in marketplace browsing.
                     </p>

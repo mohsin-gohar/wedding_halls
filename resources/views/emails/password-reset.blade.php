@@ -22,7 +22,7 @@ Reset Password
 @endcomponent
 
 @component('components::footer')
-© {{ date('Y') }} Riwaj Grand Technologies (Pvt) Ltd. All rights reserved. • Riwayat bhi, Jiddat bhi
+© {{ date('Y') }} Riwaj Grand All rights reserved. • Riwayat bhi, Jiddat bhi
 @endcomponent
 
 @endcomponent
