@@ -3,6 +3,7 @@
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\HallChatVoiceController;
+use App\Http\Controllers\ListingInquiryInboxController;
 use App\Http\Controllers\PrintProofDownloadController;
 use App\Http\Controllers\PublicAgentController;
 use App\Http\Controllers\PublicLegalDocumentController;
@@ -354,7 +355,7 @@ Route::get('/hall-chat/voice/{message}', HallChatVoiceController::class)
 // Middleware is referenced as an FQCN string with a permission parameter so
 // Laravel can resolve it without a bootstrap alias registration.
 Route::middleware(['auth', 'tenant.staff'])->group(function () {
-    Route::get('/vendor/listing-inquiries', \App\Http\Controllers\ListingInquiryInboxController::class)
+    Route::get('/vendor/listing-inquiries', ListingInquiryInboxController::class)
         ->middleware(RequirePortalPermission::class.':leads.view')
         ->name('vendor.listing-inquiries');
     Route::get('/vendor/fleet', VendorFleetRoster::class)

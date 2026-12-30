@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\PublicContactNumber;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -201,7 +202,7 @@ class Hall extends Model
      */
     public function getCleanWhatsappNumber(): ?string
     {
-        return \App\Support\PublicContactNumber::whatsappDigits(
+        return PublicContactNumber::whatsappDigits(
             $this->getWhatsappNumber(),
             $this->tenant?->country
         );
