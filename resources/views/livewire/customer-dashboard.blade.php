@@ -869,7 +869,13 @@
                         <div class="space-y-2 w-full sm:w-auto">
                             <input type="text" wire:model="cancellationReason" placeholder="Reason for reschedule or cancellation..." 
                                    class="input-luxury text-xs w-full sm:w-72 dark:bg-[#171513] dark:text-white dark:border-white/15 rounded-lg">
-                            <button type="button" wire:click="requestCancellation('{{ $viewingBooking->id }}')" 
+                            @error('cancellationReason')
+                                <p class="text-xs text-red-600" role="alert">{{ $message }}</p>
+                            @enderror
+                            @if($feedbackMessage)
+                                <p class="text-xs text-stone-600 dark:text-stone-300" role="status">{{ $feedbackMessage }}</p>
+                            @endif
+                            <button type="button" wire:loading.attr="disabled" wire:target="requestCancellation" wire:click="requestCancellation('{{ $viewingBooking->id }}')" 
                                     class="text-xs text-stone-600 dark:text-stone-400 hover:text-red-500 dark:hover:text-red-400 block font-semibold transition">
                                 Request Reschedule or Cancellation
                             </button>

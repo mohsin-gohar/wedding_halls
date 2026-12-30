@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\AdminDashboard;
+use App\Livewire\CustomerDashboard;
 use App\Livewire\Dashboard;
 use App\Livewire\PublicHallDetails;
 use App\Models\AuditLog;
@@ -392,6 +393,54 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
         $screen->call('updateLeadStage', $bookings[5]->id, 'NEW_INQUIRY')
             ->assertSee('This reservation is no longer an active prospect.');
         $this->assertSame('CANCELLED', $bookings[5]->fresh()->status);
+    }
+
+    public function test_customer_cancellation_notice_has_dated_durable_receipt_without_changing_reservation(): void
+    {
+        $booking = Booking::create([
+            'tenant_id' => $this->tenantA->id,
+            'hall_id' => $this->hallA->id,
+            'customer_id' => $this->customer->id,
+            'customer_name' => 'Synthetic cancellation request',
+            'customer_phone' => '+92 300 5554433',
+            'event_type' => 'BARAAT',
+            'event_date' => now()->addDays(14),
+            'slot_type' => 'EVENING',
+            'guest_count' => 300,
+            'grand_total' => 600000,
+            'advance_paid' => 120000,
+            'balance_due' => 480000,
+            'status' => 'CONFIRMED',
+            'crm_stage' => 'CONFIRMED',
+        ]);
+
+        $screen = Livewire::actingAs($this->customer)->test(CustomerDashboard::class)
+            ->set('cancellationReason', 'Please discuss a new date')
+            ->call('requestCancellation', $booking->id)
+            ->assertHasNoErrors()
+            ->assertSee('This is not a cancellation, refund or reschedule confirmation.');
+
+        $receipt = AuditLog::where('action', 'CUSTOMER_BOOKING_CANCELLATION_REQUESTED')->sole();
+        $screen->assertSee($receipt->id);
+        $this->assertSame($booking->id, $receipt->entity_id);
+        $this->assertSame($booking->tenant_id, $receipt->tenant_id);
+        $this->assertSame($this->customer->id, $receipt->user_id);
+        $this->assertStringContainsString('UTC', $receipt->description);
+        $this->assertStringContainsString('Please discuss a new date', $receipt->description);
+        $this->assertStringContainsString($receipt->id, $booking->fresh()->notes);
+        $this->assertSame('CONFIRMED', $booking->fresh()->status);
+        $this->assertSame('120000.00', $booking->fresh()->advance_paid);
+        $this->assertSame('480000.00', $booking->fresh()->balance_due);
+        $this->assertSame(0, $booking->payments()->count());
+
+        $booking->update(['notes' => 'Later unrelated note']);
+        $this->assertStringContainsString('Please discuss a new date', $receipt->fresh()->description);
+
+        $stranger = User::factory()->create(['role' => 'ROLE_CUSTOMER']);
+        Livewire::actingAs($stranger)->test(CustomerDashboard::class)
+            ->call('requestCancellation', $booking->id)
+            ->assertNotFound();
+        $this->assertSame(1, AuditLog::where('action', 'CUSTOMER_BOOKING_CANCELLATION_REQUESTED')->count());
     }
 
     public function test_vendor_dashboard_customer_details_and_interaction_notes(): void

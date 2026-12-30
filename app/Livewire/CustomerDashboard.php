@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Exceptions\ServiceBookingException;
+use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\RFQ;
 use App\Models\RFQBid;
@@ -10,6 +11,7 @@ use App\Models\ServiceBooking;
 use App\Services\ServiceBookingService;
 use App\Support\CashOnlyPayments;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -141,18 +143,42 @@ class CustomerDashboard extends Component
         $this->feedbackMessage = null;
     }
 
-    public function requestCancellation(string $bookingId)
+    public function requestCancellation(string $bookingId): void
     {
         $user = Auth::user();
-        $booking = Booking::where('customer_id', $user->id)
-            ->findOrFail($bookingId);
+        abort_unless($user, 403);
+        $this->validate(['cancellationReason' => 'nullable|string|max:1000']);
 
-        $booking->update([
-            'notes' => ($booking->notes ? $booking->notes.' | ' : '').'Customer requested cancellation: '.($this->cancellationReason ?: 'Personal reasons'),
-        ]);
+        $reason = trim($this->cancellationReason) ?: 'Personal reasons';
+        $receipt = DB::transaction(function () use ($bookingId, $user, $reason): AuditLog {
+            $booking = Booking::where('customer_id', $user->id)
+                ->lockForUpdate()
+                ->findOrFail($bookingId);
+            $receivedAt = now()->utc()->format('Y-m-d H:i:s').' UTC';
 
-        $this->feedbackMessage = 'Your cancellation/reschedule inquiry has been registered. The venue concierge will contact you.';
+            // Preserve a durable, dated notice independent of mutable booking
+            // notes. The concierge must still review it; no slot or money moves.
+            $receipt = AuditLog::log(
+                'CUSTOMER_BOOKING_CANCELLATION_REQUESTED',
+                "Request received {$receivedAt} for booking {$booking->booking_reference}. Reason: {$reason}",
+                $booking->tenant_id,
+                'Booking',
+                (string) $booking->id
+            );
+
+            $booking->update([
+                'notes' => ($booking->notes ? $booking->notes."\n" : '')
+                    ."Customer requested cancellation/reschedule [{$receivedAt}; receipt {$receipt->id}]: {$reason}",
+            ]);
+
+            return $receipt;
+        });
+
+        $this->feedbackMessage = 'Cancellation/reschedule request recorded (receipt '.$receipt->id.', '.$receipt->created_at->utc()->format('Y-m-d H:i:s').' UTC). This is not a cancellation, refund or reschedule confirmation.';
         $this->cancellationReason = '';
+        if ($this->viewingBooking && (string) $this->viewingBooking->id === $bookingId) {
+            $this->viewingBooking->refresh();
+        }
     }
 
     /**
