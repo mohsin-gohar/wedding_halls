@@ -8,8 +8,10 @@ use App\Models\Tenant;
 use App\Models\VendorCategory;
 use App\Models\VendorPackage;
 use App\Models\VendorService;
+use App\Support\CalendarWindow;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -111,6 +113,12 @@ class VendorQuoteRequest extends Component
         return $this->selectedService ?? $this->selectedPackage;
     }
 
+    /** The vendor's configured civil day is the quote date boundary. */
+    public function getMinimumEventDateProperty(): string
+    {
+        return now(CalendarWindow::timezone($this->vendor->timezone))->toDateString();
+    }
+
     public function rules(): array
     {
         $mode = $this->category?->booking_mode ?? 'DATE_EVENT';
@@ -118,7 +126,7 @@ class VendorQuoteRequest extends Component
         // Base rules for every category…
         $rules = [
             'eventName' => ['required', 'string', 'max:150'],
-            'eventDate' => ['required', 'date', 'after_or_equal:today'],
+            'eventDate' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$this->minimumEventDate],
             'city' => ['nullable', 'string', 'max:80'],
             'budgetRange' => ['nullable', 'in:under-50k,50k-150k,150k-300k,300k-plus,not-sure'],
             'requirements' => ['nullable', 'string', 'max:5000'],
@@ -196,6 +204,14 @@ class VendorQuoteRequest extends Component
             $requesterTenantId = auth()->user()?->tenant_id;
             if ($requesterTenantId !== null && (string) $vendor->id === (string) $requesterTenantId) {
                 return null; // self-requests are never created
+            }
+
+            // Recheck the current vendor-local day under the same lock, in case
+            // midnight or a timezone setting change occurred after validation.
+            if ($validated['eventDate'] < now(CalendarWindow::timezone($vendor->timezone))->toDateString()) {
+                throw ValidationException::withMessages([
+                    'eventDate' => 'The event date must be today or later in the vendor’s timezone.',
+                ]);
             }
 
             $rfq = RFQ::create([
