@@ -187,32 +187,12 @@ class Hall extends Model
      */
     public function getWhatsappNumber(): ?string
     {
-        // 1. Direct hall-level WhatsApp or phone in website_settings
-        if (! empty($this->website_settings['whatsapp_number'])) {
-            return $this->website_settings['whatsapp_number'];
-        }
-        if (! empty($this->website_settings['phone'])) {
-            return $this->website_settings['phone'];
-        }
+        // Only a deliberately entered hall-level public line is eligible. An
+        // account, tenant, or shared venue phone is not consent to publish it.
+        $settings = $this->website_settings ?? [];
+        $phone = trim((string) ($settings['whatsapp_number'] ?? $settings['phone'] ?? ''));
 
-        // 2. Parent Venue phone
-        if (! empty($this->venue?->phone)) {
-            return $this->venue->phone;
-        }
-
-        // 3. Parent Tenant phone
-        if (! empty($this->tenant?->phone)) {
-            return $this->tenant->phone;
-        }
-
-        // 4. Hall Owner User phone
-        $owner = $this->tenant?->users?->whereIn('role', ['ROLE_TENANT_OWNER', 'VENDOR', 'HALL_OWNER'])->first()
-            ?? $this->tenant?->users?->first();
-        if ($owner && ! empty($owner->phone)) {
-            return $owner->phone;
-        }
-
-        return null;
+        return $phone !== '' ? $phone : null;
     }
 
     /**
@@ -221,22 +201,10 @@ class Hall extends Model
      */
     public function getCleanWhatsappNumber(): ?string
     {
-        $phone = $this->getWhatsappNumber();
-        if (! $phone) {
-            return null;
-        }
-
-        $clean = preg_replace('/[^0-9]/', '', $phone);
-        if (empty($clean)) {
-            return null;
-        }
-
-        // Convert domestic Pakistani 03XX... to 923XX...
-        if (str_starts_with($clean, '03') && strlen($clean) === 11) {
-            $clean = '92'.substr($clean, 1);
-        }
-
-        return $clean;
+        return \App\Support\PublicContactNumber::whatsappDigits(
+            $this->getWhatsappNumber(),
+            $this->tenant?->country
+        );
     }
 
     /**

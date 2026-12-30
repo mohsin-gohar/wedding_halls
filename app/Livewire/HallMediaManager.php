@@ -324,7 +324,7 @@ class HallMediaManager extends Component
             $this->venue_name = $venue->name ?? '';
             $this->city = $venue->city ?? 'Lahore';
             $this->address = $venue->address ?? '';
-            $this->phone = $hall->getWhatsappNumber() ?? $venue->phone ?? '';
+            $this->phone = $hall->getWhatsappNumber() ?? '';
             $this->latitude = (string) ($venue->latitude ?? '');
             $this->longitude = (string) ($venue->longitude ?? '');
             $this->google_maps_url = $venue->google_maps_url ?? '';
@@ -332,7 +332,7 @@ class HallMediaManager extends Component
             $this->venue_name = Auth::user()->tenant->name ?? 'Venue Complex';
             $this->city = Auth::user()->tenant->city ?? 'Lahore';
             $this->address = Auth::user()->tenant->address ?? '';
-            $this->phone = $hall->getWhatsappNumber() ?? Auth::user()->tenant->phone ?? '';
+            $this->phone = $hall->getWhatsappNumber() ?? '';
             $this->latitude = '';
             $this->longitude = '';
             $this->google_maps_url = '';
@@ -648,9 +648,13 @@ class HallMediaManager extends Component
             }
 
             $settings = is_array($this->website_settings) ? $this->website_settings : [];
-            if (! empty($this->phone)) {
-                $settings['whatsapp_number'] = $this->phone;
-                $settings['phone'] = $this->phone;
+            // This is a public contact for this hall only. Clearing it also
+            // removes legacy keys rather than falling back to account phones.
+            unset($settings['whatsapp_number'], $settings['phone']);
+            $publicPhone = trim($this->phone);
+            if ($publicPhone !== '') {
+                $settings['whatsapp_number'] = $publicPhone;
+                $settings['phone'] = $publicPhone;
             }
 
             $this->hall->update([
@@ -679,7 +683,6 @@ class HallMediaManager extends Component
                     'name' => ! empty($this->venue_name) ? $this->venue_name : $this->name,
                     'city' => $this->city,
                     'address' => $this->address,
-                    'phone' => $this->phone,
                     'latitude' => $this->latitude ?: null,
                     'longitude' => $this->longitude ?: null,
                     'google_maps_url' => $this->google_maps_url ?: null,
@@ -693,7 +696,6 @@ class HallMediaManager extends Component
                     'name' => trim($this->venue_name) !== '' ? $this->venue_name : $this->name,
                     'city' => $this->city,
                     'address' => $this->address,
-                    'phone' => $this->phone,
                 ]);
             }
 

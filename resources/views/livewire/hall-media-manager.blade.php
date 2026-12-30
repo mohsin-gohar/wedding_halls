@@ -134,11 +134,12 @@
 
                         <div>
                             <label class="block text-xs font-mono uppercase tracking-wider text-white/80 mb-1">
-                                Direct Phone / WhatsApp
+                                Public hall phone / WhatsApp (optional)
                             </label>
                             <input type="text" wire:model="phone"
                                    placeholder="+92 300 1234567"
                                    class="w-full bg-[#171513] border border-white/15 text-white text-sm px-3.5 py-2.5 focus:border-[#C6A15B] outline-none">
+                            <p class="mt-1 text-xs text-white/70">Enter only a business number you wish to publish for this hall. Clear it to hide the public hotline without changing other halls or account contacts.</p>
                         </div>
                     </div>
 
