@@ -42,6 +42,13 @@
         </div>
     @endif
 
+    @if(auth()->user()?->isTenantOwner())
+        <p class="text-xs text-stone-600 dark:text-stone-300">
+            Marketplace discovery needs your permission and administrator publication approval.
+            <a href="{{ route('vendor.marketplace-listing') }}" class="font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2">Open Listing Settings</a>
+        </p>
+    @endif
+
     @if(session('error'))
         <div class="p-4 bg-[#171513]/85 border border-[#C6A15B]/45 text-[#F8F5EF] text-xs font-mono flex items-center gap-3">
             <span class="text-[#171513] font-bold">⚠️</span>

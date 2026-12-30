@@ -16,13 +16,13 @@ class VendorMarketplaceListing extends Component
     public function requestPublication(): void
     {
         app(MarketplaceListingService::class)->requestPublication($this->owner());
-        $this->feedback = 'Listing consent saved. Only an administrator can publish your directory profile.';
+        $this->feedback = 'Listing consent saved. Only an administrator can approve marketplace discovery of your profile and eligible halls.';
     }
 
     public function withdrawPublication(): void
     {
         app(MarketplaceListingService::class)->withdrawPublication($this->owner());
-        $this->feedback = 'Your directory listing is hidden and any pending request was withdrawn.';
+        $this->feedback = 'Your directory listing is hidden from marketplace discovery and any pending request was withdrawn. Individually published hall pages remain public.';
     }
 
     public function render()

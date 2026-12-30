@@ -53,7 +53,7 @@
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">4. Free Registration Data &amp; Public Showcase Notice</h3>
                     <p>
-                        Hall profiles, hall capacity, addresses, photos, and shift pricing submitted during free vendor registration are used strictly to showcase your venue on Riwaj Grand's public discovery marketplace once approved by administration. No hidden listing fees or rent are charged for public listing.
+                        Hall profiles, hall capacity, addresses, photos, and shift pricing submitted during free vendor registration support venue management and public publication. Marketplace discovery requires owner permission and administrator publication approval. Owners may withdraw marketplace permission; individually published hall pages remain public via direct links. No hidden listing fees or rent are charged for public listing.
                     </p>
                 </div>
             @elseif($section === 'cancellation')
@@ -79,9 +79,9 @@
                     <p>
                         During this launch phase across Pakistan, <strong>Riwaj Grand is completely 100% free of charge for banquet, marquee, and wedding hall owners</strong>. We charge <strong>zero platform rent, zero monthly subscription fees, and zero listing charges</strong>. Any venue owner can sign up and utilize the complete management suite without any payment obligation.
                     </p>
-                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">2. Admin Verification &amp; Instant Live Publication</h3>
+                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">2. Admin Verification &amp; Marketplace Publication</h3>
                     <p>
-                        When a wedding hall completes free registration, its credentials undergo rapid verification by our administrative moderation team. <strong>The moment the Super Admin approves the venue, the hall profile, high-resolution photo galleries, availability calendar, and instant booking inquiry channels go LIVE immediately on the public website and nationwide marketplace</strong>, making it directly accessible to thousands of wedding couples and families across Pakistan.
+                        When a wedding hall completes free registration, its credentials undergo administrative verification. <strong>Marketplace discovery requires owner permission in Listing Settings and separate administrator publication approval.</strong> Individual hall pages have their own public eligibility settings. Photos are optional. Owners may withdraw marketplace permission without changing existing bookings.
                     </p>
                     <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold">3. Agreement to Platform Terms</h3>
                     <p>

@@ -43,6 +43,16 @@ class HallOwnerAuthAndMediaTest extends TestCase
             ->assertRedirect(route('hall.media'));
 
         $this->assertAuthenticated();
+        $this->get(route('hall.media'))->assertOk()
+            ->assertSee('photos are optional')
+            ->assertSee('give permission in Listing Settings')
+            ->assertSee('Marketplace publication requires administrator approval')
+            ->assertSee(route('vendor.marketplace-listing'), false)
+            ->assertDontSee('your hall goes live publicly');
+        $this->get(route('vendor.marketplace-listing'))->assertOk()
+            ->assertSee('eligible halls')
+            ->assertSee('does not cancel bookings')
+            ->assertSee('remain public via direct links');
 
         // Verify database records
         $this->assertDatabaseHas('tenants', [
@@ -60,6 +70,17 @@ class HallOwnerAuthAndMediaTest extends TestCase
             'email' => 'akram@grandpearl.pk',
             'role' => 'ROLE_TENANT_OWNER',
         ]);
+    }
+
+    public function test_public_policy_copy_distinguishes_verification_and_marketplace_consent(): void
+    {
+        $this->get(route('public.policies.privacy'))->assertOk()
+            ->assertSee('Marketplace discovery requires owner permission and administrator publication approval')
+            ->assertSee('individually published hall pages remain public via direct links');
+        $this->get(route('public.policies.terms'))->assertOk()
+            ->assertSee('Marketplace discovery requires owner permission in Listing Settings and separate administrator publication approval')
+            ->assertSee('Photos are optional')
+            ->assertDontSee('go LIVE immediately');
     }
 
     public function test_hall_owner_can_login_and_logout(): void
