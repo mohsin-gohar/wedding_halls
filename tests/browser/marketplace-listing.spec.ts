@@ -29,6 +29,7 @@ test('owner requests and hides a directory listing; administrator publishes it',
     await login(owner, fixtures.owner);
     await owner.goto('/vendor/settings/listing');
     await expect(owner.getByRole('heading', { name: 'Not listed' })).toBeVisible();
+    owner.once('dialog', dialog => dialog.accept());
     await owner.getByRole('button', { name: 'Give permission and request publication' }).press('Enter');
     await expect(owner.getByRole('heading', { name: 'Pending admin review' })).toBeVisible();
     expect((await page.request.get(profile)).status()).toBe(404);
@@ -45,6 +46,7 @@ test('owner requests and hides a directory listing; administrator publishes it',
 
     await owner.reload();
     await expect(owner.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
+    owner.once('dialog', dialog => dialog.accept());
     await owner.getByRole('button', { name: 'Hide directory listing' }).press('Enter');
     await expect(owner.getByRole('heading', { name: 'Not listed' })).toBeVisible();
     expect((await page.request.get(profile)).status()).toBe(404);
