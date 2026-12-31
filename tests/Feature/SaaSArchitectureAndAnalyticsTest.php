@@ -9,11 +9,11 @@ use App\Livewire\PublicHallDetails;
 use App\Models\AuditLog;
 use App\Models\Booking;
 use App\Models\Expense;
-use App\Models\Payment;
 use App\Models\Hall;
 use App\Models\HallView;
 use App\Models\HallWishlist;
 use App\Models\PageVisit;
+use App\Models\Payment;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
@@ -241,7 +241,7 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
             ->assertViewHas('todayCashInflow', 0.0)
             ->assertViewHas('todayCashRefunds', 0.0)
             ->assertViewHas('shiftPercentages', fn ($shares) => array_sum($shares) == 0)
-            ->assertViewHas('chartData', fn ($points) => collect($points)->every(fn ($p) => $p['percentage'] == 0 && $p['secondaryPercentage'] == 0 && ! $p['isPeak']));
+            ->assertViewHas('chartData', fn ($points) => collect($points)->every(fn ($p) => $p['percentage'] == 0 && $p['secondaryPercentage'] == 0 && $p['isPeak'] === false));
 
         $this->assertSame('HOLD', $hold->fresh()->status);
         $this->assertEquals(10000, (float) $confirmed->fresh()->advance_paid);
