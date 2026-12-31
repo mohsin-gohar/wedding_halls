@@ -36,8 +36,8 @@ class DashboardAuthorizationTest extends TestCase
             ->test(Dashboard::class)
             ->assertOk()
             ->assertSee('Operations Dashboard')
-            ->assertDontSee('Earning / Gross')
-            ->assertDontSee('Net Profit')
+            ->assertDontSee('Gross Booking Value')
+            ->assertDontSee('Indicative Booking Margin')
             ->assertDontSee('PKR');
     }
 
@@ -68,7 +68,7 @@ class DashboardAuthorizationTest extends TestCase
         Livewire::actingAs($accountant)
             ->test(Dashboard::class)
             ->assertOk()
-            ->assertSee('Earning / Gross')
+            ->assertSee('Gross Booking Value')
             ->assertDontSee('Lead Management CRM')
             ->assertDontSee('Live Guest Inquiries')
             ->assertDontSee('Kitchen KOTs')

@@ -658,9 +658,9 @@ class Dashboard extends Component
                 break;
 
             case 'QUARTERLY':
-                $startDate = $now->copy()->subDays(90)->format('Y-m-d');
+                $startDate = $now->copy()->subDays(89)->format('Y-m-d');
                 $endDate = $now->copy()->format('Y-m-d');
-                $previousStartDate = $now->copy()->subDays(180)->format('Y-m-d');
+                $previousStartDate = $now->copy()->subDays(179)->format('Y-m-d');
                 $previousEndDate = $now->copy()->subDays(90)->format('Y-m-d');
                 $periodLabel = 'Last 90 Days';
                 break;
@@ -723,17 +723,17 @@ class Dashboard extends Component
         $totalBalanceDue = (float) $allPeriodBookings->sum('balance_due');
         $totalGuestsServed = (int) $allPeriodBookings->sum('guest_count');
 
-        // Growth percentages (Safely calculated: zero when both are zero, never misleading 100%)
+        // Growth is undefined when the prior period is zero and the current period is nonzero.
         if ($prevProgramsCount > 0) {
             $programsGrowth = round((($totalPrograms - $prevProgramsCount) / $prevProgramsCount) * 100, 1);
         } else {
-            $programsGrowth = $totalPrograms > 0 ? 100.0 : 0.0;
+            $programsGrowth = $totalPrograms > 0 ? null : 0.0;
         }
 
         if ($prevSalesTurnover > 0) {
             $salesGrowth = round((($grossSalesTurnover - $prevSalesTurnover) / $prevSalesTurnover) * 100, 1);
         } else {
-            $salesGrowth = $grossSalesTurnover > 0 ? 100.0 : 0.0;
+            $salesGrowth = $grossSalesTurnover > 0 ? null : 0.0;
         }
 
         // 4. Actual Recorded Overheads vs Benchmark Cost Estimation
@@ -762,7 +762,7 @@ class Dashboard extends Component
         $dieselLiters = (float) UtilityLog::whereIn('booking_id', $periodBookingIds)->sum('diesel_liters_consumed');
         $totalUtilityCost = (float) UtilityLog::whereIn('booking_id', $periodBookingIds)->sum('total_utility_cost');
 
-        // Net Operating Profit: uses actual recorded expenses if available, otherwise baseline overhead
+        // Indicative booking value less recorded expenses, or estimated food and utility costs. Not accounting profit.
         $totalOperationalCost = $actualRecordedExpenses > 0 ? $actualRecordedExpenses : ($estimatedFoodCost + $totalUtilityCost);
         $netOwnerProfit = $grossSalesTurnover - $totalOperationalCost;
         $profitMarginPercent = $grossSalesTurnover > 0
@@ -779,7 +779,7 @@ class Dashboard extends Component
             ];
         })->sortByDesc('sales');
 
-        // 6. Shift Occupancy Rate (Afternoon, Evening, Night)
+        // 6. Share of bookings by shift, not capacity utilization.
         $shiftCounts = [
             'AFTERNOON' => $allPeriodBookings->where('slot_type', 'AFTERNOON')->count(),
             'EVENING' => $allPeriodBookings->where('slot_type', 'EVENING')->count(),
@@ -971,11 +971,12 @@ class Dashboard extends Component
             ->where('category', 'CLEANING_HYGIENE')
             ->sum('amount');
 
-        $todayCashInflow = (float) Payment::where('tenant_id', $tenantId)
-            ->whereDate('created_at', $today)
-            ->sum('amount');
-
-        $todayNetBalance = $todayCashInflow - $todayExpensesSum;
+        $todayPaymentsQuery = Payment::where($tenantScope)
+            ->where('payment_method', 'CASH')
+            ->whereDate('created_at', $today);
+        $todayCashInflow = (float) (clone $todayPaymentsQuery)->where('payment_type', '!=', 'REFUND')->sum('amount');
+        $todayCashRefunds = (float) (clone $todayPaymentsQuery)->where('payment_type', 'REFUND')->sum('amount');
+        $todayNetBalance = $todayCashInflow - $todayCashRefunds - $todayExpensesSum;
 
         $operationsMonthStart = $this->normalizedOperationsMonth();
         $operationsMonthEnd = $operationsMonthStart->copy()->endOfMonth();
@@ -993,13 +994,15 @@ class Dashboard extends Component
         $operationsWagesCost = (float) (clone $monthExpensesQuery)->whereIn('category', ['STAFF_DAILY_WAGES', 'STAFF_WAGES'])->sum('amount');
         $operationsCleaningCost = (float) (clone $monthExpensesQuery)->where('category', 'CLEANING_HYGIENE')->sum('amount');
 
-        $operationsPaymentsQuery = Payment::where('tenant_id', $tenantId)
+        $operationsPaymentsQuery = Payment::where($tenantScope)
+            ->where('payment_method', 'CASH')
             ->whereBetween('created_at', [$operationsMonthStart->copy()->startOfDay(), $operationsMonthEnd->copy()->endOfDay()]);
         if ($this->selectedHallId !== 'ALL' && in_array($this->selectedHallId, $tenantHallIds, true)) {
             $operationsPaymentsQuery->whereHas('booking', fn ($query) => $query->where('hall_id', $this->selectedHallId));
         }
-        $operationsCashInflow = (float) $operationsPaymentsQuery->sum('amount');
-        $operationsNetBalance = $operationsCashInflow - $operationsExpensesTotal;
+        $operationsCashInflow = (float) (clone $operationsPaymentsQuery)->where('payment_type', '!=', 'REFUND')->sum('amount');
+        $operationsCashRefunds = (float) (clone $operationsPaymentsQuery)->where('payment_type', 'REFUND')->sum('amount');
+        $operationsNetBalance = $operationsCashInflow - $operationsCashRefunds - $operationsExpensesTotal;
 
         $operationsExpensePages = max(1, (int) ceil($operationsExpenseCount / 15));
         $this->operationsPage = min(max(1, $this->operationsPage), $operationsExpensePages);
@@ -1123,6 +1126,7 @@ class Dashboard extends Component
             'todayWagesCost' => $todayWagesCost,
             'todayCleaningCost' => $todayCleaningCost,
             'todayCashInflow' => $todayCashInflow,
+            'todayCashRefunds' => $todayCashRefunds,
             'todayNetBalance' => $todayNetBalance,
             'recentExpenses' => $recentExpenses,
             'operationsMonthTitle' => $operationsMonthStart->format('F Y'),
@@ -1132,6 +1136,7 @@ class Dashboard extends Component
             'operationsWagesCost' => $operationsWagesCost,
             'operationsCleaningCost' => $operationsCleaningCost,
             'operationsCashInflow' => $operationsCashInflow,
+            'operationsCashRefunds' => $operationsCashRefunds,
             'operationsNetBalance' => $operationsNetBalance,
             'operationsExpensePages' => $operationsExpensePages,
             'waveData' => $this->buildWaveData($this->timeframe, $this->selectedHallId, $tenantHallIds, $tenantId),
@@ -1139,120 +1144,70 @@ class Dashboard extends Component
         ]);
     }
 
-    private function buildChartData(string $timeframe, string $hallId, string $metric, array $allowedHallIds = [], ?string $tenantId = null): array
+    private function chartBuckets(string $timeframe): array
     {
         $now = Carbon::now();
-        $points = [];
+        $buckets = [];
 
         if ($timeframe === 'WEEKLY') {
             $start = $now->copy()->startOfWeek();
             for ($i = 0; $i < 7; $i++) {
                 $day = $start->copy()->addDays($i);
-                $baseQ = Booking::whereDate('event_date', $day->format('Y-m-d'))
-                    ->whereIn('status', ['CONFIRMED', 'COMPLETED', 'HOLD']);
-
-                if ($tenantId) {
-                    $baseQ->where('tenant_id', $tenantId);
-                } else {
-                    $baseQ->whereRaw('1 = 0');
-                }
-
-                if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds)) {
-                    $baseQ->where('hall_id', $hallId);
-                } elseif (! empty($allowedHallIds)) {
-                    $baseQ->whereIn('hall_id', $allowedHallIds);
-                }
-
-                $eveningQ = (clone $baseQ)->where('slot_type', 'EVENING');
-                $afternoonQ = (clone $baseQ)->where('slot_type', 'AFTERNOON');
-
-                $val = ($metric === 'sales') ? (float) $eveningQ->sum('grand_total') : (int) $eveningQ->count();
-                $secVal = ($metric === 'sales') ? (float) $afternoonQ->sum('grand_total') : (int) $afternoonQ->count();
-                $totalVal = ($metric === 'sales') ? (float) $baseQ->sum('grand_total') : (int) $baseQ->count();
-
-                $points[] = [
-                    'label' => $day->format('D'),
-                    'fullLabel' => $day->format('D, d M'),
-                    'value' => $val,
-                    'secondaryValue' => $secVal,
-                    'totalValue' => $totalVal,
-                    'formatted' => ($metric === 'sales') ? 'PKR '.number_format($val) : $val.' Eve',
-                    'secondaryFormatted' => ($metric === 'sales') ? 'PKR '.number_format($secVal) : $secVal.' Aft',
-                ];
+                $buckets[] = ['label' => $day->format('D'), 'start' => $day->toDateString(), 'end' => $day->toDateString()];
             }
         } elseif ($timeframe === 'YEARLY') {
             for ($m = 1; $m <= 12; $m++) {
-                $mDate = Carbon::create($now->year, $m, 1);
-                $baseQ = Booking::whereBetween('event_date', [$mDate->copy()->startOfMonth()->format('Y-m-d'), $mDate->copy()->endOfMonth()->format('Y-m-d')])
-                    ->whereIn('status', ['CONFIRMED', 'COMPLETED', 'HOLD']);
-
-                if ($tenantId) {
-                    $baseQ->where('tenant_id', $tenantId);
-                } else {
-                    $baseQ->whereRaw('1 = 0');
-                }
-
-                if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds)) {
-                    $baseQ->where('hall_id', $hallId);
-                } elseif (! empty($allowedHallIds)) {
-                    $baseQ->whereIn('hall_id', $allowedHallIds);
-                }
-
-                $eveningQ = (clone $baseQ)->where('slot_type', 'EVENING');
-                $afternoonQ = (clone $baseQ)->where('slot_type', 'AFTERNOON');
-
-                $val = ($metric === 'sales') ? (float) $eveningQ->sum('grand_total') : (int) $eveningQ->count();
-                $secVal = ($metric === 'sales') ? (float) $afternoonQ->sum('grand_total') : (int) $afternoonQ->count();
-                $totalVal = ($metric === 'sales') ? (float) $baseQ->sum('grand_total') : (int) $baseQ->count();
-
-                $points[] = [
-                    'label' => $mDate->format('M'),
-                    'fullLabel' => $mDate->format('F Y'),
-                    'value' => $val,
-                    'secondaryValue' => $secVal,
-                    'totalValue' => $totalVal,
-                    'formatted' => ($metric === 'sales') ? 'PKR '.number_format($val) : $val.' Eve',
-                    'secondaryFormatted' => ($metric === 'sales') ? 'PKR '.number_format($secVal) : $secVal.' Aft',
-                ];
+                $month = Carbon::create($now->year, $m, 1);
+                $buckets[] = ['label' => $month->format('M'), 'start' => $month->toDateString(), 'end' => $month->copy()->endOfMonth()->toDateString()];
+            }
+        } elseif ($timeframe === 'QUARTERLY') {
+            $start = $now->copy()->subDays(89);
+            for ($i = 0; $i < 3; $i++) {
+                $bucketStart = $start->copy()->addDays($i * 30);
+                $bucketEnd = $bucketStart->copy()->addDays(29);
+                $buckets[] = ['label' => 'Days '.($i * 30 + 1).'–'.(($i + 1) * 30), 'start' => $bucketStart->toDateString(), 'end' => $bucketEnd->toDateString()];
             }
         } else {
             $start = $now->copy()->startOfMonth();
             for ($w = 1; $w <= 4; $w++) {
-                $wStart = $start->copy()->addDays(($w - 1) * 7);
-                $wEnd = ($w === 4) ? $now->copy()->endOfMonth() : $wStart->copy()->addDays(6);
-
-                $baseQ = Booking::whereBetween('event_date', [$wStart->format('Y-m-d'), $wEnd->format('Y-m-d')])
-                    ->whereIn('status', ['CONFIRMED', 'COMPLETED', 'HOLD']);
-
-                if ($tenantId) {
-                    $baseQ->where('tenant_id', $tenantId);
-                } else {
-                    $baseQ->whereRaw('1 = 0');
-                }
-
-                if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds)) {
-                    $baseQ->where('hall_id', $hallId);
-                } elseif (! empty($allowedHallIds)) {
-                    $baseQ->whereIn('hall_id', $allowedHallIds);
-                }
-
-                $eveningQ = (clone $baseQ)->where('slot_type', 'EVENING');
-                $afternoonQ = (clone $baseQ)->where('slot_type', 'AFTERNOON');
-
-                $val = ($metric === 'sales') ? (float) $eveningQ->sum('grand_total') : (int) $eveningQ->count();
-                $secVal = ($metric === 'sales') ? (float) $afternoonQ->sum('grand_total') : (int) $afternoonQ->count();
-                $totalVal = ($metric === 'sales') ? (float) $baseQ->sum('grand_total') : (int) $baseQ->count();
-
-                $points[] = [
-                    'label' => 'Wk '.$w,
-                    'fullLabel' => 'Week '.$w.' ('.$wStart->format('d M').' - '.$wEnd->format('d M').')',
-                    'value' => $val,
-                    'secondaryValue' => $secVal,
-                    'totalValue' => $totalVal,
-                    'formatted' => ($metric === 'sales') ? 'PKR '.number_format($val) : $val.' Eve',
-                    'secondaryFormatted' => ($metric === 'sales') ? 'PKR '.number_format($secVal) : $secVal.' Aft',
-                ];
+                $bucketStart = $start->copy()->addDays(($w - 1) * 7);
+                $bucketEnd = $w === 4 ? $now->copy()->endOfMonth() : $bucketStart->copy()->addDays(6);
+                $buckets[] = ['label' => 'Wk '.$w, 'start' => $bucketStart->toDateString(), 'end' => $bucketEnd->toDateString()];
             }
+        }
+
+        return $buckets;
+    }
+
+    private function buildChartData(string $timeframe, string $hallId, string $metric, array $allowedHallIds = [], ?string $tenantId = null): array
+    {
+        $points = [];
+        foreach ($this->chartBuckets($timeframe) as $bucket) {
+            $baseQ = Booking::whereBetween('event_date', [$bucket['start'], $bucket['end']])
+                ->whereIn('status', ['CONFIRMED', 'COMPLETED', 'HOLD']);
+            if ($tenantId) {
+                $baseQ->where('tenant_id', $tenantId);
+            } else {
+                $baseQ->whereRaw('1 = 0');
+            }
+            if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds, true)) {
+                $baseQ->where('hall_id', $hallId);
+            }
+
+            $eveningQ = (clone $baseQ)->where('slot_type', 'EVENING');
+            $afternoonQ = (clone $baseQ)->where('slot_type', 'AFTERNOON');
+            $val = $metric === 'sales' ? (float) $eveningQ->sum('grand_total') : $eveningQ->count();
+            $secVal = $metric === 'sales' ? (float) $afternoonQ->sum('grand_total') : $afternoonQ->count();
+
+            $points[] = [
+                'label' => $bucket['label'],
+                'fullLabel' => Carbon::parse($bucket['start'])->format('d M Y').' - '.Carbon::parse($bucket['end'])->format('d M Y'),
+                'value' => $val,
+                'secondaryValue' => $secVal,
+                'totalValue' => $val + $secVal,
+                'formatted' => $metric === 'sales' ? 'PKR '.number_format($val) : $val.' Eve',
+                'secondaryFormatted' => $metric === 'sales' ? 'PKR '.number_format($secVal) : $secVal.' Aft',
+            ];
         }
 
         $allValues = [];
@@ -1288,41 +1243,7 @@ class Dashboard extends Component
 
     private function buildWaveData(string $timeframe, string $hallId, array $allowedHallIds = [], ?string $tenantId = null): array
     {
-        $now = Carbon::now();
-        $buckets = [];
-
-        if ($timeframe === 'WEEKLY') {
-            $start = $now->copy()->startOfWeek();
-            for ($i = 0; $i < 7; $i++) {
-                $day = $start->copy()->addDays($i);
-                $dStr = $day->format('Y-m-d');
-                $buckets[] = [
-                    'label' => $day->format('D'),
-                    'start' => $dStr,
-                    'end' => $dStr,
-                ];
-            }
-        } elseif ($timeframe === 'YEARLY') {
-            for ($m = 1; $m <= 12; $m++) {
-                $mDate = Carbon::create($now->year, $m, 1);
-                $buckets[] = [
-                    'label' => $mDate->format('M'),
-                    'start' => $mDate->copy()->startOfMonth()->format('Y-m-d'),
-                    'end' => $mDate->copy()->endOfMonth()->format('Y-m-d'),
-                ];
-            }
-        } else {
-            $start = $now->copy()->startOfMonth();
-            for ($w = 1; $w <= 4; $w++) {
-                $wStart = $start->copy()->addDays(($w - 1) * 7);
-                $wEnd = ($w === 4) ? $now->copy()->endOfMonth() : $wStart->copy()->addDays(6);
-                $buckets[] = [
-                    'label' => 'Wk '.$w,
-                    'start' => $wStart->format('Y-m-d'),
-                    'end' => $wEnd->format('Y-m-d'),
-                ];
-            }
-        }
+        $buckets = $this->chartBuckets($timeframe);
 
         $inflowVals = [];
         $expenseVals = [];
@@ -1338,8 +1259,6 @@ class Dashboard extends Component
             }
             if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds)) {
                 $bQ->where('hall_id', $hallId);
-            } elseif (! empty($allowedHallIds)) {
-                $bQ->whereIn('hall_id', $allowedHallIds);
             }
             $inf = (float) $bQ->sum('grand_total');
 
@@ -1350,9 +1269,9 @@ class Dashboard extends Component
                 $eQ->whereRaw('1 = 0');
             }
             if ($hallId !== 'ALL' && in_array($hallId, $allowedHallIds)) {
-                $eQ->where('hall_id', $hallId);
-            } elseif (! empty($allowedHallIds)) {
-                $eQ->whereIn('hall_id', $allowedHallIds);
+                $eQ->where(function ($query) use ($hallId) {
+                    $query->where('hall_id', $hallId)->orWhereNull('hall_id');
+                });
             }
             $exp = (float) $eQ->sum('amount');
 

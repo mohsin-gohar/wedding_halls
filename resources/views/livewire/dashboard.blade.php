@@ -17,7 +17,7 @@
                     Banquet Operations &amp; Financial Analytics
                 </h1>
                 <p class="text-xs text-stone-600 dark:text-stone-300 font-sans mt-2 max-w-2xl leading-relaxed">
-                    Real-time booking volume, PKR gross revenue realization, operational utility costs, and shift occupancy.
+                    Booking value by event date (including holds), recorded cash transactions, costs and booking shift mix.
                 </p>
             </div>
 
@@ -456,25 +456,25 @@
             <!-- 3. Cash Inflow Today -->
             <div class="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-1">
                 <div class="flex items-center justify-between text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
-                    <span>Token Advance Inflow</span>
+                    <span>Recorded Cash Receipts</span>
                     <span class="text-emerald-500 font-bold">Inflow</span>
                 </div>
                 <div class="text-2xl font-cinzel font-bold text-emerald-600 dark:text-emerald-400">
                     Rs {{ number_format($todayCashInflow) }}
                 </div>
-                <span class="text-[10px] text-stone-500 font-sans block">Shift booking deposits</span>
+                <span class="text-[10px] text-stone-500 font-sans block">Booking receipts today, excluding refunds</span>
             </div>
 
             <!-- 4. Net Daily Balance -->
             <div class="p-4 rounded-xl bg-[#F8F5EF] dark:bg-[#171513] border border-[#E7E5E4] dark:border-white/10 space-y-1">
                 <div class="flex items-center justify-between text-[10px] font-sans uppercase tracking-wider text-stone-500 dark:text-stone-400 font-bold">
-                    <span>Net Daily Drawer Balance</span>
+                    <span>Daily Recorded Net Movement</span>
                     <span class="font-sans">{{ $todayNetBalance >= 0 ? '+' : '' }}</span>
                 </div>
                 <div class="text-2xl font-cinzel font-bold {{ $todayNetBalance >= 0 ? 'text-[#8F7239] dark:text-[#C6A15B]' : 'text-rose-500' }}">
                     Rs {{ number_format($todayNetBalance) }}
                 </div>
-                <span class="text-[10px] text-stone-500 font-sans block">Cash in drawer minus kharcha</span>
+                <span class="text-[10px] text-stone-500 font-sans block">Less refunds Rs {{ number_format($todayCashRefunds) }} and recorded expenses</span>
             </div>
         </div>
 
@@ -495,9 +495,9 @@
                 <div class="mt-1 text-[10px] text-stone-400">Wages Rs {{ number_format($operationsWagesCost) }} · Cleaning Rs {{ number_format($operationsCleaningCost) }}</div>
             </div>
             <div class="p-4 rounded-xl bg-[#211e1a] border border-[#C6A15B]/25">
-                <div class="text-[10px] uppercase tracking-wider text-stone-400">Monthly cash movement</div>
+                <div class="text-[10px] uppercase tracking-wider text-stone-400">Monthly recorded net movement</div>
                 <div class="mt-1 text-xl font-cinzel font-bold {{ $operationsNetBalance >= 0 ? 'text-emerald-400' : 'text-rose-400' }}">Rs {{ number_format($operationsNetBalance) }}</div>
-                <div class="mt-1 text-[10px] text-stone-400">Received Rs {{ number_format($operationsCashInflow) }} · spent Rs {{ number_format($operationsExpensesTotal) }}</div>
+                <div class="mt-1 text-[10px] text-stone-400">Received Rs {{ number_format($operationsCashInflow) }} · refunded Rs {{ number_format($operationsCashRefunds) }} · expenses Rs {{ number_format($operationsExpensesTotal) }}</div>
             </div>
         </div>
 
@@ -604,7 +604,7 @@
             
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#F2DE9A]">
-                    Earning / Gross
+                    Gross Booking Value
                 </span>
                 <span class="w-8 h-8 rounded-lg bg-[#C6A15B]/20 border border-[#C6A15B]/50 flex items-center justify-center text-[#F2DE9A]">
                     <svg class="w-4 h-4 text-[#C6A15B]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -618,10 +618,10 @@
             </div>
 
             <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-stone-300 font-sans">
-                <span class="text-stone-400">Advance Paid:</span>
+                <span class="text-stone-400">Net advance recorded:</span>
                 <span class="text-[#F2DE9A] font-semibold">PKR {{ number_format($advanceCollected / 1000) }}k</span>
                 <span class="px-2 py-0.5 rounded bg-[#C6A15B]/25 text-[#F2DE9A] text-[10px] font-bold">
-                    {{ $salesGrowth >= 0 ? '+' : '' }}{{ $salesGrowth }}%
+                    {{ $salesGrowth === null ? 'N/A' : ($salesGrowth >= 0 ? '+' : '').$salesGrowth.'%' }}
                 </span>
             </div>
         </div>
@@ -656,7 +656,7 @@
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 rounded-2xl p-6 shadow-md hover:border-[#C6A15B]/70 transition-all duration-200 space-y-3 relative overflow-hidden group">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400">
-                    Confirmed Sales
+                    Confirmed Bookings
                 </span>
                 <span class="w-8 h-8 rounded-lg bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 flex items-center justify-center text-[#8F7239] dark:text-[#C6A15B]">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -685,7 +685,7 @@
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 rounded-2xl p-6 shadow-md hover:border-[#C6A15B]/70 transition-all duration-200 space-y-3 relative overflow-hidden group">
             <div class="flex items-center justify-between">
                 <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400">
-                    Margin &amp; Rating
+                    Indicative Booking Margin
                 </span>
                 <span class="w-8 h-8 rounded-lg bg-stone-100 dark:bg-white/5 border border-stone-200 dark:border-white/10 flex items-center justify-center text-[#8F7239] dark:text-[#C6A15B]">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
@@ -694,20 +694,20 @@
 
             <div class="mt-4 flex items-baseline gap-2">
                 <span class="font-cinzel text-2xl sm:text-3xl text-[#171513] dark:text-white font-bold tracking-tight">
-                    {{ $profitMarginPercent }}%
-                </span>
-                <span class="text-xs font-sans text-[#8F7239] dark:text-[#C6A15B] font-bold">
-                    ★ 8.9 / 10
+                    {{ $grossSalesTurnover > 0 ? $profitMarginPercent.'%' : 'N/A' }}
                 </span>
             </div>
 
             <div class="mt-3 pt-3 border-t border-stone-100 dark:border-white/10 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400 font-sans">
-                <span>Net Profit:</span>
+                <span>Value less costs:</span>
                 <strong class="text-[#8F7239] dark:text-[#C6A15B] font-bold">PKR {{ number_format($netOwnerProfit / 1000) }}k</strong>
                 <span class="px-2 py-0.5 rounded bg-[#C6A15B]/15 text-[#8F7239] dark:text-[#C6A15B] text-[10px] font-bold">
-                    Op Margin
+                    Not net profit
                 </span>
             </div>
+            <p class="text-[10px] text-stone-500 dark:text-stone-400">
+                Includes holds. {{ $actualRecordedExpenses > 0 ? 'Recorded expenses only.' : 'Estimated food cost (52% of food value) plus recorded utilities.' }} Not an accounting profit or cash balance.
+            </p>
         </div>
     </div>
 
@@ -723,7 +723,7 @@
                         Performance Dynamics
                     </span>
                     <h3 class="font-serif-luxury text-xl sm:text-2xl text-[#171513] dark:text-white font-bold mt-0.5">
-                        {{ $timeframe === 'WEEKLY' ? 'Weekly Shift & Revenue Activity' : ($timeframe === 'YEARLY' ? 'Annual Month-by-Month Distribution' : 'Monthly 4-Week Shift Cadence') }}
+                        {{ $periodLabel }} · Afternoon &amp; evening bookings
                     </h3>
                 </div>
 
@@ -732,7 +732,7 @@
                     <div class="inline-flex rounded-lg bg-[#F8F5EF] dark:bg-white/5 border border-[#E7E5E4] dark:border-white/10 p-1">
                         <button wire:click="setChartMetric('sales')" 
                                 class="px-3 py-1 rounded-md text-[11px] font-sans uppercase tracking-wider transition {{ $chartMetric === 'sales' ? 'bg-[#171513] dark:bg-[#C6A15B] text-[#C6A15B] dark:text-[#171513] font-bold shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white' }}">
-                            Sales (PKR)
+                            Value (PKR)
                         </button>
                         <button wire:click="setChartMetric('programs')" 
                                 class="px-3 py-1 rounded-md text-[11px] font-sans uppercase tracking-wider transition {{ $chartMetric === 'programs' ? 'bg-[#171513] dark:bg-[#C6A15B] text-[#C6A15B] dark:text-[#171513] font-bold shadow-sm' : 'text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white' }}">
@@ -787,12 +787,12 @@
                             <div class="flex items-end gap-1 sm:gap-1.5 w-full justify-center h-full pb-1">
                                 <!-- Evening Bar (Champagne Gold) -->
                                 <div class="w-full max-w-[14px] sm:max-w-[20px] rounded-t-sm transition-all duration-300 ease-out bg-[#C6A15B] group-hover:brightness-110 shadow-sm"
-                                     style="height: {{ max(8, $point['percentage']) }}%;">
+                                     style="height: {{ $point['percentage'] }}%;">
                                 </div>
 
                                 <!-- Afternoon Bar (Slate/Obsidian) -->
                                 <div class="w-full max-w-[14px] sm:max-w-[20px] rounded-t-sm transition-all duration-300 ease-out bg-slate-700 dark:bg-stone-600 group-hover:brightness-125 shadow-sm"
-                                     style="height: {{ max(6, $point['secondaryPercentage'] ?? 10) }}%;">
+                                     style="height: {{ $point['secondaryPercentage'] }}%;">
                                 </div>
                             </div>
 
@@ -807,8 +807,8 @@
 
             <!-- Footer Meta -->
             <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex flex-wrap items-center justify-between text-xs text-stone-500 dark:text-stone-400 font-sans">
-                <span>Peak Shift: <strong class="text-[#8F7239] dark:text-[#C6A15B] font-bold">Evening Slots (78% Utilization)</strong></span>
-                <span>Realized Cashflow: <strong class="text-[#171513] dark:text-white font-bold">PKR {{ number_format($grossSalesTurnover, 0) }}</strong></span>
+                <span>Chart covers afternoon and evening shifts; night bookings appear in the shift mix.</span>
+                <span>All-shift booking value: <strong class="text-[#171513] dark:text-white font-bold">PKR {{ number_format($grossSalesTurnover, 0) }}</strong></span>
             </div>
         </div>
 
@@ -816,17 +816,17 @@
         <div class="lg:col-span-4 bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/30 rounded-2xl p-6 sm:p-7 shadow-md flex flex-col justify-between space-y-5 transition-colors duration-200">
             <div>
                 <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B]">
-                    Shift Utilization
+                    Booking Shift Mix
                 </span>
                 <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">
-                    Banquet Occupancy
+                    Booking Distribution
                 </h3>
             </div>
 
             <!-- Circular SVG Ring Gauge (Exact Match to User Image's 45% Gauge) -->
             <div class="flex flex-col items-center justify-center relative py-2">
                 @php
-                    $gaugePct = $shiftPercentages['EVENING'] > 0 ? $shiftPercentages['EVENING'] : 45;
+                    $gaugePct = $shiftPercentages['EVENING'];
                     $circumference = 339.29; // 2 * pi * 54
                     $offset = $circumference * (1 - ($gaugePct / 100));
                 @endphp
@@ -843,19 +843,12 @@
                             class="text-stone-200 dark:text-white/10" 
                             stroke-width="12" 
                             fill="none" />
-                    <!-- Afternoon Segment -->
-                    <circle cx="70" cy="70" r="54" 
-                            stroke="#334155" 
-                            stroke-width="12" 
-                            fill="none" 
-                            stroke-dasharray="{{ $circumference }}" 
-                            stroke-dashoffset="{{ $circumference * (1 - (($shiftPercentages['AFTERNOON'] ?? 25) / 100)) }}" />
                     <!-- Primary Evening Segment (Gold) -->
                     <circle cx="70" cy="70" r="54" 
                             stroke="url(#goldDonutGrad)" 
                             stroke-width="12" 
                             fill="none" 
-                            stroke-linecap="round"
+                            stroke-linecap="butt"
                             stroke-dasharray="{{ $circumference }}" 
                             stroke-dashoffset="{{ $offset }}" />
                 </svg>
@@ -866,7 +859,7 @@
                         {{ $gaugePct }}%
                     </span>
                     <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] mt-1">
-                        Utilized
+                        Evening share
                     </span>
                 </div>
             </div>
@@ -876,7 +869,7 @@
                 <div class="flex items-center justify-between">
                     <span class="flex items-center gap-2 text-stone-700 dark:text-stone-300">
                         <span class="w-2.5 h-2.5 rounded-full bg-[#C6A15B]"></span>
-                        <span>Evening Shift (7 PM - 11 PM)</span>
+                        <span>Evening Shift</span>
                     </span>
                     <strong class="text-[#8F7239] dark:text-[#C6A15B] font-bold">{{ $shiftCounts['EVENING'] }} ({{ $shiftPercentages['EVENING'] }}%)</strong>
                 </div>
@@ -884,7 +877,7 @@
                 <div class="flex items-center justify-between">
                     <span class="flex items-center gap-2 text-stone-700 dark:text-stone-300">
                         <span class="w-2.5 h-2.5 rounded-full bg-slate-700 dark:bg-stone-500"></span>
-                        <span>Afternoon Shift (12 PM - 4 PM)</span>
+                        <span>Afternoon Shift</span>
                     </span>
                     <strong class="text-stone-800 dark:text-stone-200 font-bold">{{ $shiftCounts['AFTERNOON'] }} ({{ $shiftPercentages['AFTERNOON'] }}%)</strong>
                 </div>
@@ -892,9 +885,9 @@
                 <div class="flex items-center justify-between">
                     <span class="flex items-center gap-2 text-stone-500 dark:text-stone-400">
                         <span class="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-white/20"></span>
-                        <span>Open Booking Slots</span>
+                        <span>Night Shift</span>
                     </span>
-                    <strong class="text-stone-500 dark:text-stone-400 font-medium">{{ max(0, 100 - $shiftPercentages['EVENING'] - $shiftPercentages['AFTERNOON']) }}%</strong>
+                    <strong class="text-stone-500 dark:text-stone-400 font-medium">{{ $shiftCounts['NIGHT'] }} ({{ $shiftPercentages['NIGHT'] }}%)</strong>
                 </div>
             </div>
 
@@ -914,21 +907,21 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E7E5E4] dark:border-white/10 pb-4">
                 <div>
                     <span class="text-[10px] font-sans font-bold uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B]">
-                        Financial Liquidity &amp; Burn
+                        Booking Value &amp; Recorded Costs
                     </span>
                     <h3 class="font-serif-luxury text-xl sm:text-2xl text-[#171513] dark:text-white font-bold mt-0.5">
-                        Operating Cashflow &amp; Kharcha Dynamics
+                        Event-date Booking Value vs Dated Expenses
                     </h3>
                 </div>
 
                 <div class="flex items-center gap-4 text-xs font-sans">
                     <span class="inline-flex items-center gap-1.5 text-stone-700 dark:text-stone-300">
                         <span class="w-3 h-3 rounded-sm bg-[#C6A15B]"></span>
-                        <span>Gross Inflow (PKR {{ number_format(($waveData['totalInflow'] ?? 0) / 1000) }}k)</span>
+                        <span>Booking Value (PKR {{ number_format(($waveData['totalInflow'] ?? 0) / 1000) }}k)</span>
                     </span>
                     <span class="inline-flex items-center gap-1.5 text-stone-500 dark:text-stone-400">
                         <span class="w-3 h-3 rounded-sm bg-slate-700 dark:bg-stone-600"></span>
-                        <span>Operating Kharcha (PKR {{ number_format(($waveData['totalExpense'] ?? 0) / 1000) }}k)</span>
+                        <span>Recorded Expenses (PKR {{ number_format(($waveData['totalExpense'] ?? 0) / 1000) }}k)</span>
                     </span>
                 </div>
             </div>
@@ -978,7 +971,7 @@
 
             <!-- Wave Summary Ticker -->
             <div class="pt-3 border-t border-[#E7E5E4] dark:border-white/10 flex flex-wrap items-center justify-between text-xs text-stone-600 dark:text-stone-400 font-sans">
-                <span>Net Retention: <strong class="text-[#8F7239] dark:text-[#C6A15B] font-bold">PKR {{ number_format((($waveData['totalInflow'] ?? 0) - ($waveData['totalExpense'] ?? 0)), 0) }}</strong></span>
+                <span>Value less recorded expenses: <strong class="text-[#8F7239] dark:text-[#C6A15B] font-bold">PKR {{ number_format((($waveData['totalInflow'] ?? 0) - ($waveData['totalExpense'] ?? 0)), 0) }}</strong></span>
                 <span>Fuel &amp; Utility Cost: <strong class="text-stone-800 dark:text-stone-200 font-semibold">PKR {{ number_format($totalUtilityCost, 0) }}</strong></span>
             </div>
         </div>
@@ -1067,7 +1060,7 @@
             <div class="flex items-center justify-between border-b border-[#E7E5E4] dark:border-white/10 pb-4">
                 <div>
                     <span class="text-[10px] font-sans uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] font-bold">Venue Distribution</span>
-                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Hall-by-Hall Revenue Share</h3>
+                    <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Active Hall Booking Value</h3>
                 </div>
                 <span class="text-xs text-stone-500 dark:text-stone-400 font-sans">{{ $halls->count() }} Venues</span>
             </div>
@@ -1105,14 +1098,14 @@
         <!-- Shift Slot Occupancy & Categories (1 col) -->
         <div class="bg-white dark:bg-[#171513] border border-[#E7E5E4] dark:border-[#C6A15B]/25 rounded-2xl p-6 shadow-sm space-y-6 transition-colors duration-200">
             <div class="border-b border-[#E7E5E4] dark:border-white/10 pb-4">
-                <span class="text-[10px] font-sans uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] font-bold">Shift Utilization</span>
+                <span class="text-[10px] font-sans uppercase tracking-widest text-[#8F7239] dark:text-[#C6A15B] font-bold">Booking Shift Mix</span>
                 <h3 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-bold mt-0.5">Operating Shift Rhythms</h3>
             </div>
 
             <div class="space-y-4 font-sans text-xs">
                 <div>
                     <div class="flex justify-between text-stone-800 dark:text-stone-200 mb-1">
-                        <span>Evening (07:00 PM – 11:00 PM)</span>
+                        <span>Evening</span>
                         <strong class="text-[#8F7239] dark:text-[#C6A15B]">{{ $shiftCounts['EVENING'] }} ({{ $shiftPercentages['EVENING'] }}%)</strong>
                     </div>
                     <div class="w-full h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
@@ -1122,7 +1115,7 @@
 
                 <div>
                     <div class="flex justify-between text-stone-800 dark:text-stone-200 mb-1">
-                        <span>Afternoon (12:00 PM – 04:00 PM)</span>
+                        <span>Afternoon</span>
                         <strong class="text-[#171513] dark:text-white">{{ $shiftCounts['AFTERNOON'] }} ({{ $shiftPercentages['AFTERNOON'] }}%)</strong>
                     </div>
                     <div class="w-full h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
@@ -1132,7 +1125,7 @@
 
                 <div>
                     <div class="flex justify-between text-stone-800 dark:text-stone-200 mb-1">
-                        <span>Late Night (11:30 PM – 03:30 AM)</span>
+                        <span>Night</span>
                         <strong class="text-stone-800 dark:text-stone-300">{{ $shiftCounts['NIGHT'] }} ({{ $shiftPercentages['NIGHT'] }}%)</strong>
                     </div>
                     <div class="w-full h-1.5 rounded-full bg-stone-200 dark:bg-stone-800 overflow-hidden">
@@ -1746,7 +1739,7 @@
                         <th class="p-4 font-bold text-right">Wishlists</th>
                         <th class="p-4 font-bold text-right">Total Bookings</th>
                         <th class="p-4 font-bold text-right">Confirmed</th>
-                        <th class="p-4 font-bold text-right">Revenue (PKR)</th>
+                        <th class="p-4 font-bold text-right">Confirmed/completed booking value (PKR)</th>
                         <th class="p-4 font-bold text-right">Action</th>
                     </tr>
                 </thead>

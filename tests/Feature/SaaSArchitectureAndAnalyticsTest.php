@@ -8,6 +8,8 @@ use App\Livewire\Dashboard;
 use App\Livewire\PublicHallDetails;
 use App\Models\AuditLog;
 use App\Models\Booking;
+use App\Models\Expense;
+use App\Models\Payment;
 use App\Models\Hall;
 use App\Models\HallView;
 use App\Models\HallWishlist;
@@ -16,6 +18,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Venue;
+use App\Services\PaymentService;
 use App\Support\PlatformMetrics;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -182,6 +185,93 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
             ->assertViewHas('grossSalesTurnover', 200000.0)
             ->assertViewHas('programsGrowth', 0.0)
             ->assertViewHas('salesGrowth', 100.0);
+    }
+
+    public function test_dashboard_distinguishes_booking_value_receipts_refunds_and_shift_mix(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+        $base = [
+            'tenant_id' => $this->tenantA->id,
+            'hall_id' => $this->hallA->id,
+            'customer_name' => 'Synthetic finance client',
+            'customer_phone' => '03001234567',
+            'event_type' => 'BARAT',
+            'event_date' => '2026-12-31',
+            'guest_count' => 250,
+        ];
+        $hold = Booking::create($base + ['slot_type' => 'AFTERNOON', 'grand_total' => 100000, 'status' => 'HOLD']);
+        $confirmed = Booking::create($base + ['slot_type' => 'NIGHT', 'grand_total' => 50000, 'status' => 'CONFIRMED']);
+        $payments = app(PaymentService::class);
+        $payments->recordCashPayment($confirmed, 12000, 'TOKEN_ADVANCE', $this->vendorA, 'synthetic-receipt');
+        $payments->recordCashRefund($confirmed, 2000, $this->vendorA, 'synthetic-refund');
+        Expense::create([
+            'tenant_id' => $this->tenantA->id,
+            'hall_id' => $this->hallA->id,
+            'category' => 'MISC_OPERATIONAL',
+            'title' => 'Synthetic recorded expense',
+            'amount' => 3000,
+            'expense_date' => '2026-12-31',
+            'payment_method' => 'CASH',
+            'created_by_user_id' => $this->vendorA->id,
+        ]);
+
+        $component = Livewire::actingAs($this->vendorA)->test(Dashboard::class)
+            ->assertViewHas('grossSalesTurnover', 150000.0)
+            ->assertViewHas('holdPrograms', 1)
+            ->assertViewHas('salesGrowth', fn ($growth) => $growth === null)
+            ->assertViewHas('todayCashInflow', 12000.0)
+            ->assertViewHas('todayCashRefunds', 2000.0)
+            ->assertViewHas('todayNetBalance', 7000.0)
+            ->assertViewHas('operationsCashInflow', 12000.0)
+            ->assertViewHas('operationsCashRefunds', 2000.0)
+            ->assertViewHas('operationsNetBalance', 7000.0)
+            ->assertViewHas('shiftPercentages', fn ($shares) => $shares['EVENING'] == 0 && $shares['AFTERNOON'] == 50 && $shares['NIGHT'] == 50)
+            ->assertSee('Gross Booking Value')
+            ->assertSee('Indicative Booking Margin')
+            ->assertSee('Not an accounting profit or cash balance.')
+            ->assertDontSee('Realized Cashflow')
+            ->assertDontSee('78% Utilization')
+            ->assertDontSee('8.9 / 10');
+
+        $component->set('selectedHallId', $this->hallA->id)
+            ->assertViewHas('operationsNetBalance', 7000.0);
+
+        Livewire::actingAs($this->vendorB)->test(Dashboard::class)
+            ->assertViewHas('grossSalesTurnover', 0.0)
+            ->assertViewHas('todayCashInflow', 0.0)
+            ->assertViewHas('todayCashRefunds', 0.0)
+            ->assertViewHas('shiftPercentages', fn ($shares) => array_sum($shares) == 0)
+            ->assertViewHas('chartData', fn ($points) => collect($points)->every(fn ($p) => $p['percentage'] == 0 && $p['secondaryPercentage'] == 0 && ! $p['isPeak']));
+
+        $this->assertSame('HOLD', $hold->fresh()->status);
+        $this->assertEquals(10000, (float) $confirmed->fresh()->advance_paid);
+        $this->assertSame(2, Payment::where('booking_id', $confirmed->id)->count());
+    }
+
+    public function test_quarterly_dashboard_charts_use_the_same_nonoverlapping_ninety_day_period(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+        foreach (['2026-10-02' => 10000, '2026-10-03' => 20000, '2026-11-15' => 30000, '2026-12-31' => 40000] as $date => $amount) {
+            Booking::create([
+                'tenant_id' => $this->tenantA->id,
+                'hall_id' => $this->hallA->id,
+                'customer_name' => 'Synthetic period client',
+                'customer_phone' => '03001234567',
+                'event_type' => 'BARAT',
+                'event_date' => $date,
+                'slot_type' => 'EVENING',
+                'guest_count' => 250,
+                'grand_total' => $amount,
+                'status' => 'CONFIRMED',
+            ]);
+        }
+
+        Livewire::actingAs($this->vendorA)->test(Dashboard::class)
+            ->set('timeframe', 'QUARTERLY')
+            ->assertViewHas('grossSalesTurnover', 90000.0)
+            ->assertViewHas('salesGrowth', 800.0)
+            ->assertViewHas('chartData', fn ($points) => count($points) === 3 && array_sum(array_column($points, 'value')) == 90000)
+            ->assertViewHas('waveData', fn ($wave) => $wave['totalInflow'] == 90000);
     }
 
     public function test_platform_metrics_do_not_invent_visitors_when_no_page_visits_exist(): void
