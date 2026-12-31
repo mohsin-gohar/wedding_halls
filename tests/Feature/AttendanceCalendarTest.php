@@ -114,11 +114,14 @@ class AttendanceCalendarTest extends TestCase
 
     public function test_month_navigation_and_employee_filter(): void
     {
+        $this->travelTo(Carbon::parse('2027-01-31 12:00:00'));
+
         $component = Livewire::actingAs($this->owner)
             ->test(AttendanceCalendar::class)
             ->call('nextMonth')
-            ->assertSet('selectedMonth', Carbon::today()->addMonth()->format('Y-m'))
+            ->assertSet('selectedMonth', '2027-02')
             ->call('previousMonth')
+            ->assertSet('selectedMonth', '2027-01')
             ->call('goToToday')
             ->assertSet('selectedMonth', Carbon::today()->format('Y-m'))
             ->set('selectedStaffId', (string) $this->staff->id);

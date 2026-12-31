@@ -157,6 +157,33 @@ class SaaSArchitectureAndAnalyticsTest extends TestCase
         ]);
     }
 
+    public function test_dashboard_monthly_growth_uses_the_previous_calendar_month_on_the_last_day(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+
+        foreach (['2026-11-30' => 100000, '2026-12-31' => 200000] as $date => $amount) {
+            Booking::create([
+                'tenant_id' => $this->tenantA->id,
+                'hall_id' => $this->hallA->id,
+                'customer_name' => 'Monthly Growth Client',
+                'customer_phone' => '+92 300 1234567',
+                'event_type' => 'BARAT',
+                'event_date' => $date,
+                'slot_type' => 'EVENING',
+                'guest_count' => 250,
+                'grand_total' => $amount,
+                'status' => 'CONFIRMED',
+            ]);
+        }
+
+        Livewire::actingAs($this->vendorA)->test(Dashboard::class)
+            ->set('timeframe', 'MONTHLY')
+            ->assertViewHas('totalPrograms', 1)
+            ->assertViewHas('grossSalesTurnover', 200000.0)
+            ->assertViewHas('programsGrowth', 0.0)
+            ->assertViewHas('salesGrowth', 100.0);
+    }
+
     public function test_platform_metrics_do_not_invent_visitors_when_no_page_visits_exist(): void
     {
         PlatformMetrics::flush();

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Dashboard;
+use App\Livewire\ExpenseTracker;
 use App\Livewire\InventoryTracker;
 use App\Livewire\StaffAttendance;
 use App\Livewire\StaffManager;
@@ -93,6 +94,8 @@ class ErpStaffPayrollAndInventoryTest extends TestCase
 
     public function test_dashboard_daily_operations_ledger_can_browse_months_and_shows_full_month_totals(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+
         $tenant = Tenant::create([
             'name' => 'Monthly Ledger Banquets',
             'slug' => 'monthly-ledger-banquets',
@@ -137,13 +140,23 @@ class ErpStaffPayrollAndInventoryTest extends TestCase
                 && ! $records->contains('title', 'Previous month only'));
 
         $ledger->call('previousOperationsMonth')
-            ->assertSet('operationsMonth', Carbon::today()->subMonth()->format('Y-m'))
+            ->assertSet('operationsMonth', '2026-11')
             ->assertViewHas('operationsExpensesTotal', 50000.0)
             ->assertViewHas('recentExpenses', fn ($records) => $records->contains('title', 'Previous month only'));
+
+        Livewire::actingAs($owner)->test(ExpenseTracker::class)
+            ->set('period', 'LAST_MONTH')
+            ->assertViewHas('startDate', '2026-11-01')
+            ->assertViewHas('endDate', '2026-11-30')
+            ->assertViewHas('totalExpenses', 50000.0)
+            ->assertViewHas('expenses', fn ($records) => $records->count() === 1
+                && $records->contains('title', 'Previous month only'));
     }
 
     public function test_staff_attendance_monthly_summary_respects_selected_month(): void
     {
+        $this->travelTo(Carbon::parse('2026-12-31 12:00:00'));
+
         $tenant = Tenant::create([
             'name' => 'Attendance Month Banquets',
             'slug' => 'attendance-month-banquets',
@@ -191,7 +204,7 @@ class ErpStaffPayrollAndInventoryTest extends TestCase
                     && (float) $summary[$staff->id]['overtime_hours'] === 2.5;
             })
             ->call('previousMonth')
-            ->assertSet('selectedMonth', Carbon::today()->subMonth()->format('Y-m'))
+            ->assertSet('selectedMonth', '2026-11')
             ->assertViewHas('summary', fn ($summary) => $summary[$staff->id]['absent'] === 1
                 && $summary[$staff->id]['present'] === 0);
     }

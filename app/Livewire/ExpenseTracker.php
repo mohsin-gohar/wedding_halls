@@ -472,8 +472,9 @@ class ExpenseTracker extends Component
             $startDate = $now->copy()->startOfMonth()->format('Y-m-d');
             $endDate = $now->copy()->endOfMonth()->format('Y-m-d');
         } elseif ($this->period === 'LAST_MONTH') {
-            $startDate = $now->copy()->subMonth()->startOfMonth()->format('Y-m-d');
-            $endDate = $now->copy()->subMonth()->endOfMonth()->format('Y-m-d');
+            $previousMonth = $now->copy()->startOfMonth()->subMonth();
+            $startDate = $previousMonth->format('Y-m-d');
+            $endDate = $previousMonth->copy()->endOfMonth()->format('Y-m-d');
         } else {
             $startDate = '2000-01-01';
             $endDate = '2099-12-31';

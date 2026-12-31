@@ -198,6 +198,8 @@ class ReportExportTest extends TestCase
 
     public function test_date_filter_narrows_the_export(): void
     {
+        $this->travelTo(now()->setDate(2026, 12, 31)->startOfDay()->addHours(12));
+
         $tenant = Tenant::query()->firstOrFail();
         $owner = $this->user('ROLE_TENANT_OWNER', $tenant->id);
         $booking = $this->booking($tenant);
@@ -213,7 +215,16 @@ class ReportExportTest extends TestCase
         ]);
 
         // created_at is timestamp-managed, so backdate it explicitly.
-        $payment->forceFill(['created_at' => now()->subMonth()])->save();
+        $payment->forceFill(['created_at' => now()->startOfMonth()->subDay()->startOfDay()])->save();
+        Payment::create([
+            'tenant_id' => $tenant->id,
+            'booking_id' => $booking->id,
+            'amount' => 1000,
+            'payment_type' => 'TOKEN_ADVANCE',
+            'payment_method' => 'CASH',
+            'receipt_no' => 'RG-RCP-IN-RANGE',
+            'status' => 'VERIFIED',
+        ]);
 
         $csv = $this->actingAs($owner)
             ->get(route('reports.payments.export', [
@@ -224,6 +235,7 @@ class ReportExportTest extends TestCase
             ->streamedContent();
 
         $this->assertStringNotContainsString('RG-RCP-DATED', $csv);
+        $this->assertStringContainsString('RG-RCP-IN-RANGE', $csv);
     }
 
     /* -------------------------------------------------------------- PDF */
