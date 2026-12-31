@@ -358,7 +358,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
             ->assertSee('Save this reference for follow-up with the venue.')
             ->assertSeeHtml('id="booking-inquiry-reference" type="text" readonly')
             ->assertDontSee('You will be contacted shortly')
-            ->assertDontSee('View Contract');
+            ->assertDontSee('View Booking Summary');
 
         $booking = $component->get('createdBooking');
         $this->assertSame('INQUIRY', $booking->status);

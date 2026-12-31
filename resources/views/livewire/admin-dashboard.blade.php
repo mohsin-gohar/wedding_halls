@@ -53,17 +53,16 @@
             
             <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 bg-[#C6A15B] rounded-full"></span>
-                <span class="text-xs font-sans font-bold uppercase tracking-widest text-[#C6A15B]">Hall Account Provisioned — Handover Credentials</span>
+                <span class="text-xs font-sans font-bold uppercase tracking-widest text-[#C6A15B]">Hall Account Provisioned — Login Details</span>
             </div>
             
             <p class="text-xs text-stone-300 font-sans">
-                Share these login credentials with the hall owner. They will use them to sign in to their private Venue Admin portal and manage their hall's photos, videos, and services catalog.
+                Share the login URL and email with the hall owner. They will use them to sign in to their private Venue Admin portal and manage their hall's photos, videos, and services catalog.
             </p>
 
-            <div class="mb-4 p-4 rounded-xl bg-[#C6A15B]/10 border border-[#C6A15B]/60 text-[#C6A15B] text-xs font-semibold shadow-md">
-                <span class="block mb-1">✓ One-time password — copy it now. It is not shown again after you dismiss this card.</span>
-                <code class="select-all font-mono text-sm text-white break-all">{{ $provisionedCredentials['password'] ?? '' }}</code>
-            </div>
+            <p class="text-xs text-stone-300 font-sans">
+                The password you entered is stored as a hash and is not displayed again. Give the owner the login details and arrange the password handoff securely, separately from this message.
+            </p>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 bg-[#1E1A16] rounded-xl p-4 border border-white/10 font-sans text-xs">
                 <div>
@@ -93,7 +92,7 @@
                                 'Live Hall Website: ' + @js($provisionedCredentials['hall_url']),
                                 '',
                                 'Please sign in to customize your hall photos, services catalog, and shifts.'
-                            ].join('\\n'); navigator.clipboard.writeText(text); window.luxuryToast('WhatsApp credentials message copied to clipboard!', 'gold');"
+                            ].join('\\n'); navigator.clipboard.writeText(text); window.luxuryToast('WhatsApp handover message copied without a password!', 'gold');"
                             class="btn-gold !h-9 !px-4 text-xs font-bold font-sans tracking-wide rounded-lg shadow-sm transition-all duration-200">
                         <span>Copy WhatsApp Handover Message</span>
                     </button>
@@ -1790,7 +1789,7 @@
                                 <td class="text-right">
                                     <div class="flex flex-wrap items-center justify-end gap-2 font-sans">
                                         <a href="{{ route('documents.agreement', $b->id) }}" target="_blank" class="tbtn tbtn-outline">
-                                            <span>A4 Agreement</span>
+                                            <span>A4 Booking Summary</span>
                                             <span>↗</span>
                                         </a>
                                         <a href="{{ route('documents.invoice', $b->id) }}" target="_blank" class="tbtn tbtn-outline">
@@ -2078,10 +2077,20 @@
                                                     <span>Suspend</span>
                                                 </button>
                                             @endif
-                                            <button wire:click="resetUserPassword({{ $u->id }})" wire:confirm="Reset the password for {{ $u->name }}? A new random password will be generated and shown once." class="tbtn tbtn-outline" title="Reset User Password">
-                                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
-                                                <span>Reset Pwd</span>
-                                            </button>
+                                            <details x-data="{ password: '', confirmation: '' }" class="relative">
+                                                <summary class="tbtn tbtn-outline cursor-pointer" title="Reset User Password">Reset Pwd</summary>
+                                                <div class="absolute right-0 z-30 mt-2 w-72 max-w-[80vw] rounded-lg border border-stone-300 dark:border-white/20 bg-white dark:bg-[#171513] p-3 text-left shadow-lg">
+                                                    <p class="mb-2 text-xs text-stone-600 dark:text-stone-300">Set a new password for {{ $u->name }} privately. It will not be shown again.</p>
+                                                    <label class="block text-xs mb-1" for="reset-password-{{ $u->id }}">New password</label>
+                                                    <input id="reset-password-{{ $u->id }}" type="password" x-model="password" autocomplete="new-password" class="w-full rounded border border-stone-300 dark:border-white/20 bg-transparent p-2 mb-2 text-xs">
+                                                    <label class="block text-xs mb-1" for="reset-confirmation-{{ $u->id }}">Confirm password</label>
+                                                    <input id="reset-confirmation-{{ $u->id }}" type="password" x-model="confirmation" autocomplete="new-password" class="w-full rounded border border-stone-300 dark:border-white/20 bg-transparent p-2 mb-2 text-xs">
+                                                    <button type="button" class="tbtn tbtn-outline" wire:loading.attr="disabled" x-bind:disabled="password.length < 12 || password !== confirmation"
+                                                        x-on:click="if (confirm('Reset this account password?')) { $wire.resetUserPassword({{ $u->id }}, password, confirmation); password = ''; confirmation = ''; $el.closest('details').open = false; }">
+                                                        Confirm reset
+                                                    </button>
+                                                </div>
+                                            </details>
                                         @else
                                             <span class="text-[10px] text-stone-400 dark:text-stone-500 italic font-sans">Self Admin</span>
                                         @endif
@@ -2405,7 +2414,7 @@
                                 <label class="block text-[10px] font-mono uppercase tracking-wider text-stone-300 mb-1">
                                     Password to Set *
                                 </label>
-                                <input type="text" wire:model="newOwnerPassword" placeholder="e.g. Shehnai2026!"
+                                <input type="password" wire:model="newOwnerPassword" autocomplete="new-password" placeholder="Enter a strong password privately"
                                        class="w-full bg-[#171513] border border-white/15 text-white text-xs px-3 py-2 outline-none focus:border-[#C6A15B] font-mono">
                                 @error('newOwnerPassword') <span class="text-[#F8F5EF] text-[10px] font-mono mt-1 block">{{ $message }}</span> @enderror
                             </div>

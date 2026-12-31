@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Booking Agreement - {{ $booking->customer_name }} - Wedding_Hall</title>
+    <title>Booking Summary - {{ $booking->booking_reference }} - Riwaj Grand</title>
     <style>
         @page {
             size: A4 portrait;
@@ -164,9 +164,9 @@
 <body>
 
 <div class="no-print">
-    <button onclick="window.print()" class="btn btn-gold"> Print Agreement (A4)</button>
-    <a href="{{ url()->current() }}?pdf=1" class="btn"> Download Official PDF</a>
-    <a href="{{ route('calendar') }}" class="btn" style="background: #44403C;">â¬…ï¸ Return to Calendar</a>
+    <button onclick="window.print()" class="btn btn-gold"> Print Booking Summary (A4)</button>
+    <a href="{{ url()->current() }}?pdf=1" class="btn"> Download Summary PDF</a>
+    <button onclick="window.history.back()" class="btn" style="background: #44403C;">Back</button>
 </div>
 
 <div class="container">
@@ -186,11 +186,13 @@
             </div>
         </div>
         <div class="contract-badge">
-            OFFICIAL EVENT CONTRACT<br>
-            <span style="font-size: 11px; font-weight: normal; color: #fff;">Ref: #{{ substr($booking->id, 0, 8) }}</span>
+            BOOKING SUMMARY<br>
+            <span style="font-size: 11px; font-weight: normal; color: #fff;">Ref: {{ $booking->booking_reference }}</span>
         </div>
     </div>
 
+    <p><strong>Generated from current booking records on {{ now()->format('Y-m-d H:i') }} {{ config('app.timezone') }}.</strong>
+        This summary is not a signed agreement, proof of acceptance, or a payment receipt. It does not replace any agreement previously signed by the client and venue.</p>
     <div class="grid">
         <div class="col">
             <div class="section-title">Host & Client Information</div>
@@ -206,7 +208,9 @@
             <table class="info-table">
                 <tr><td class="label">Banquet Hall:</td><td><strong>{{ $booking->hall->name }}</strong></td></tr>
                 <tr><td class="label">Event Date:</td><td><strong>{{ \Carbon\Carbon::parse($booking->event_date)->format('l, d F Y') }}</strong></td></tr>
-                <tr><td class="label">Operational Shift:</td><td><strong style="color: #C6A15B;">{{ $booking->slot_type }} ({{ \App\Support\ShiftWindows::labelForSlot($booking->hall?->tenant?->shift_windows, $booking->slot_type) }})</strong></td></tr>
+                <tr><td class="label">Booking Status:</td><td><strong>{{ $booking->status }}</strong></td></tr>
+                <tr><td class="label">Recorded Shift:</td><td><strong style="color: #C6A15B;">{{ $booking->slot_type }}</strong></td></tr>
+                <tr><td class="label">Current Shift Schedule:</td><td>{{ \App\Support\ShiftWindows::labelForSlot($booking->hall?->tenant?->shift_windows, $booking->slot_type) }} (not a historical agreed time)</td></tr>
                 <tr><td class="label">Event Function:</td><td>{{ $booking->event_type }} ({{ $booking->guest_count }} Guests)</td></tr>
             </table>
         </div>
@@ -224,13 +228,13 @@
         </thead>
         <tbody>
             <tr>
-                <td>Catering Menu Package ({{ $booking->package->name ?? 'Custom Per-Head Feast' }})</td>
+                <td>Catering Menu Package ({{ $booking->package->name ?? 'No package recorded' }})</td>
                 <td style="text-align: center;">PKR {{ number_format($booking->per_head_rate, 2) }}</td>
                 <td style="text-align: center;">{{ $booking->guest_count }} Heads</td>
                 <td style="text-align: right;">{{ number_format($booking->per_head_rate * $booking->guest_count, 2) }}</td>
             </tr>
             <tr>
-                <td>Hall Space & Climate Conditioning Base Rent</td>
+                <td>Hall Base Rent</td>
                 <td style="text-align: center;">Standard</td>
                 <td style="text-align: center;">1 Shift</td>
                 <td style="text-align: right;">{{ number_format($booking->hall_rent, 2) }}</td>
@@ -245,7 +249,7 @@
             @endif
             @if($booking->discount_amount > 0)
             <tr style="color: #171513;">
-                <td>Special Approved Discount</td>
+                <td>Recorded Discount</td>
                 <td style="text-align: center;">Concession</td>
                 <td style="text-align: center;">-</td>
                 <td style="text-align: right;">- {{ number_format($booking->discount_amount, 2) }}</td>
@@ -253,47 +257,34 @@
             @endif
             @if($booking->tax_amount > 0)
             <tr>
-                <td>Provincial Sales Tax (SRB / PRA SST)</td>
+                <td>Recorded Tax</td>
                 <td style="text-align: center;">Tax</td>
                 <td style="text-align: center;">-</td>
                 <td style="text-align: right;">+ {{ number_format($booking->tax_amount, 2) }}</td>
             </tr>
             @endif
             <tr class="total-row" style="font-size: 13px; background: #F5F5F4;">
-                <td colspan="3"><strong>GRAND TOTAL PAYABLE</strong></td>
+                <td colspan="3"><strong>RECORDED BOOKING TOTAL</strong></td>
                 <td style="text-align: right; color: #171513;"><strong>PKR {{ number_format($booking->grand_total, 2) }}</strong></td>
             </tr>
             <tr style="color: #8F7239; font-weight: 600;">
-                <td colspan="3">Token Advance Received (Initial Deposit)</td>
+                <td colspan="3">Net Recorded Payment Amount</td>
                 <td style="text-align: right;">PKR {{ number_format($booking->advance_paid, 2) }}</td>
             </tr>
             <tr style="font-size: 13px; background: #E7E5E4; color: #171513; font-weight: bold;">
-                <td colspan="3">NET BALANCE DUE BEFORE EVENT COMMENCEMENT</td>
+                <td colspan="3">RECORDED BALANCE DUE</td>
                 <td style="text-align: right;">PKR {{ number_format($booking->balance_due, 2) }}</td>
             </tr>
         </tbody>
     </table>
 
-    <div class="section-title">Legal Terms & Hospitality Policies</div>
+    <div class="section-title">Venue Agreement & Refund Terms</div>
     <div class="terms">
-        <ol>
-            <li><strong>Shift Timing & Punctuality:</strong> The banquet slot is strictly defined for the allocated hours. Management reserves the right to dim main illumination 15 minutes post-cutoff.</li>
-            <li><strong>Guest Count Verification:</strong> The final guest count cannot be reduced within 72 hours of the event date. Additional attendees will be charged at the per-head contract rate.</li>
-            <li><strong>Uninterrupted Power Backup:</strong> In case of grid failure, automatic commercial generator backup is engaged within 45 seconds. Diesel fuel margins are included under standard operations.</li>
-            <li><strong>Government Regulations:</strong> Sound limits, fireworks prohibitions, and one-dish/multiple-dish provincial banquet ordinances must be strictly observed by the client and guests.</li>
-            <li><strong>Payment Milestones:</strong> 50% second installment is due 14 days before the event. The final balance settlement must be cleared 48 hours prior to function start time.</li>
-        </ol>
-    </div>
-
-    <div class="signatures">
-        <div class="sig-box">
-            Authorized Banquet Representative<br>
-            <span style="font-size: 10px; color: #78716C;">Wedding_Hall Management</span>
-        </div>
-        <div class="sig-box">
-            Client / Host Signature<br>
-            <span style="font-size: 10px; color: #78716C;">{{ $booking->customer_name }}</span>
-        </div>
+        <p>Payment deadlines, cancellation and refund terms (including notice exactly 14 days before the event),
+            guest-count rules and venue service commitments must be confirmed in the applicable signed venue agreement.
+            This generated summary does not specify those terms or verify an agreed version of them.</p>
+        <p>Keep the signed venue agreement separately. Check its agreed shift and terms before accepting a payment or
+            relying on this summary for a cancellation calculation. Any existing signed agreement is unchanged.</p>
     </div>
 </div>
 

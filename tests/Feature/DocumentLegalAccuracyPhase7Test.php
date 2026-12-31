@@ -190,6 +190,36 @@ class DocumentLegalAccuracyPhase7Test extends TestCase
             ->assertDontSee('WEDDING_HALL');
     }
 
+    public function test_printable_booking_summary_does_not_invent_signed_terms(): void
+    {
+        $owner = $this->owner();
+        $booking = $this->booking();
+
+        $this->actingAs($owner)
+            ->get(route('documents.agreement', $booking->id))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertSee('BOOKING SUMMARY')
+            ->assertSee($booking->booking_reference)
+            ->assertSee('This summary is not a signed agreement')
+            ->assertSee('notice exactly 14 days before the event')
+            ->assertSee('not a historical agreed time')
+            ->assertDontSee('OFFICIAL EVENT CONTRACT')
+            ->assertDontSee('45 seconds')
+            ->assertDontSee('50% second installment')
+            ->assertDontSee('48 hours prior');
+
+        $this->get(route('documents.agreement', ['id' => $booking->id, 'pdf' => 1]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertDownload("RiwajGrand_BookingSummary_{$booking->id}.pdf");
+
+        $this->assertSame('CONFIRMED', $booking->fresh()->status);
+        $this->assertEquals(0, (float) $booking->fresh()->advance_paid);
+        $this->assertEquals(500000, (float) $booking->fresh()->balance_due);
+    }
+
     /* ----------------------------------------------------------- quotation */
 
     public function test_quotation_never_invents_an_address(): void

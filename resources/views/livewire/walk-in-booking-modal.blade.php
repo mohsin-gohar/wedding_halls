@@ -387,7 +387,7 @@
                     <!-- Operational documents are for staff terminals only; guests cannot open them. -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-lg mx-auto pt-2 font-sans">
                         <a href="{{ route('documents.agreement', $createdBooking->id) }}" target="_blank" class="border border-[#E7E5E4] dark:border-white/20 bg-[#F8F5EF] dark:bg-white/10 hover:border-[#C6A15B] text-[#171513] dark:text-white py-2.5 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider transition block text-center">
-                            View Contract &rarr;
+                            View Booking Summary &rarr;
                         </a>
                         @if($createdBooking->payments->isNotEmpty())
                             <a href="{{ route('documents.receipt', $createdBooking->payments->first()->id) }}" target="_blank" class="btn-gold !h-auto py-2.5 px-3 rounded-xl text-xs font-semibold uppercase tracking-wider block text-center">

@@ -680,15 +680,13 @@ class AdminDashboard extends Component
             $hall->id
         );
 
-        // Show the plain password exactly once, in the handover card below.
-        // It is never flashed to the session or persisted in plain text.
+        // Return only non-secret login details; never retain a provisioned password in Livewire state.
         $this->provisionedCredentials = [
             'business_name' => $this->newBusinessName,
             'city' => $this->newCity,
             'owner_name' => $this->newOwnerName,
             'email' => $this->newOwnerEmail,
             'phone' => $this->newOwnerPhone,
-            'password' => $this->newOwnerPassword,
             'login_url' => url('/login'),
             'hall_id' => $hall->id,
             'hall_url' => route('hall.showcase', $hall->slug),
@@ -698,7 +696,7 @@ class AdminDashboard extends Component
         $this->newOwnerPassword = '';
 
         $this->showProvisionModal = false;
-        $this->feedbackMessage = "Hall [{$this->newBusinessName}] registered successfully! Hand over the credentials below to the hall owner.";
+        $this->feedbackMessage = "Hall [{$this->newBusinessName}] registered successfully! Share the login details below and handle the password separately.";
     }
 
     public function dismissCredentials()
@@ -1476,21 +1474,46 @@ class AdminDashboard extends Component
         $this->feedbackMessage = "User [{$user->name}] status changed to {$newStatus}.";
     }
 
-    public function resetUserPassword(int $userId): void
+    public function resetUserPassword(int $userId, string $password, string $confirmation): void
     {
+        $this->ensureSuperAdmin();
+        $this->feedbackMessage = null;
+        $this->errorMessage = null;
         $user = User::findOrFail($userId);
-        $tempPassword = Str::password(12);
-        $user->update(['password' => Hash::make($tempPassword)]);
 
-        AuditLog::log(
-            'USER_PASSWORD_RESET',
-            "Super Admin reset password for user [{$user->name}] ({$user->email}).",
-            $user->tenant_id,
-            'User',
-            (string) $user->id
-        );
+        if ((int) $user->id === (int) Auth::id()) {
+            $this->errorMessage = 'Use your own account security settings to change your password.';
 
-        $this->feedbackMessage = "Password for user [{$user->name}] reset to: {$tempPassword}";
+            return;
+        }
+
+        if (strlen($password) < 12 || strlen($password) > 72 || $password !== $confirmation) {
+            $this->errorMessage = 'Enter matching passwords between 12 and 72 bytes.';
+
+            return;
+        }
+
+        DB::transaction(function () use ($user, $password) {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+            if (config('session.driver') === 'database' && ! config('session.connection')) {
+                DB::table(config('session.table', 'sessions'))->where('user_id', $user->id)->delete();
+            }
+
+            AuditLog::log(
+                'USER_PASSWORD_RESET',
+                "Super Admin reset password for user [{$user->name}] ({$user->email}).",
+                $user->tenant_id,
+                'User',
+                (string) $user->id
+            );
+        });
+
+        $this->feedbackMessage = "Password for user [{$user->name}] was reset. The new password is not displayed.";
     }
 
     public function render()

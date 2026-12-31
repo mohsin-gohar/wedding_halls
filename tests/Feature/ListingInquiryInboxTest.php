@@ -7,6 +7,7 @@ use App\Models\Hall;
 use App\Models\ListingInquiry;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Models\VendorLocation;
 use App\Models\Venue;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -103,5 +104,22 @@ class ListingInquiryInboxTest extends TestCase
         $this->get(route('vendor.listing-inquiries', ['hall' => $other->id]))->assertNotFound();
         $this->actingAs($this->user($hall, 'ROLE_ACCOUNTANT'))
             ->get(route('vendor.listing-inquiries'))->assertForbidden();
+        $manager = $this->user($hall, 'ROLE_MANAGER');
+        $this->actingAs($manager)
+            ->get(route('vendor.listing-inquiries', ['hall' => $hall->id]))
+            ->assertOk()
+            ->assertSee('Synthetic wedding details only.')
+            ->assertDontSee('Private other tenant inquiry');
+        $branch = VendorLocation::create([
+            'tenant_id' => $hall->tenant_id,
+            'name' => 'Synthetic branch',
+            'slug' => 'synthetic-branch',
+            'city' => 'Lahore',
+            'address' => 'Synthetic address',
+        ]);
+        $manager->update(['vendor_location_id' => $branch->id]);
+        $this->actingAs($manager->fresh())
+            ->get(route('vendor.listing-inquiries'))
+            ->assertForbidden();
     }
 }

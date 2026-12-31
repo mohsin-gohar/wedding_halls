@@ -114,7 +114,7 @@ class DocumentController extends Controller
     }
 
     /**
-     * Generate A4 Legal Booking Agreement.
+     * Generate a current A4 booking summary (not a signed agreement).
      */
     public function bookingAgreement(string $id, Request $request)
     {
@@ -125,10 +125,12 @@ class DocumentController extends Controller
             $pdf = Pdf::loadView('documents.agreement', compact('booking'))
                 ->setPaper('a4', 'portrait');
 
-            return $pdf->download("RiwajGrand_Contract_{$booking->id}.pdf");
+            return $pdf->download("RiwajGrand_BookingSummary_{$booking->id}.pdf")
+                ->header('Cache-Control', 'private, no-store');
         }
 
-        return view('documents.agreement', compact('booking'));
+        return response()->view('documents.agreement', compact('booking'))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     /**

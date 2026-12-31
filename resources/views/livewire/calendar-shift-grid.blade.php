@@ -377,7 +377,7 @@
                 <div class="grid grid-cols-3 gap-3 pt-2 font-mono text-xs">
                     <a href="{{ route('documents.agreement', $viewingBooking->id) }}" target="_blank" 
                        class="px-3 py-2 bg-[#F8F5EF] dark:bg-white/10 border border-[#E7E5E4] dark:border-white/10 hover:border-[#171513] dark:hover:border-white text-stone-800 dark:text-stone-200 text-center font-bold transition">
-                        📜 Agreement
+                        📜 Booking Summary
                     </a>
                     @if($viewingBooking->payments && $viewingBooking->payments->isNotEmpty())
                         <a href="{{ route('documents.receipt', $viewingBooking->payments->first()->id) }}" target="_blank" 

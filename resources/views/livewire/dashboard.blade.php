@@ -1218,7 +1218,7 @@
                             </a>
                             @endif
                             <a href="{{ route('documents.agreement', $tb->id) }}" target="_blank" class="text-stone-600 dark:text-stone-300 hover:text-[#C6A15B] underline">
-                                Contract
+                                Booking Summary
                             </a>
 @if($tb->payments->isNotEmpty())
                                 <a href="{{ route('documents.receipt', $tb->payments->first()->id) }}" target="_blank" class="text-stone-600 dark:text-stone-300 hover:text-[#C6A15B] underline">
@@ -1278,7 +1278,7 @@
                     <div class="flex items-center justify-between text-xs font-sans pt-1">
                         <span class="text-stone-700 dark:text-stone-300 font-bold">Total: PKR {{ number_format($ub->grand_total, 0) }}</span>
                         <a href="{{ route('documents.agreement', $ub->id) }}" target="_blank" class="text-[#171513] dark:text-[#C6A15B] hover:text-[#C6A15B] underline font-bold text-[11px]">
-                            View Contract
+                            View Booking Summary
                         </a>
                     </div>
                 </div>
@@ -1636,9 +1636,9 @@
                             </td>
                             <td class="p-4 text-right whitespace-nowrap font-sans text-xs">
                                 <div class="inline-flex items-center justify-end gap-1.5">
-                                    <a href="{{ route('documents.agreement', $b->id) }}" target="_blank" class="tbtn tbtn-outline" title="Official Event Contract">
+                                    <a href="{{ route('documents.agreement', $b->id) }}" target="_blank" class="tbtn tbtn-outline" title="A4 Booking Summary">
                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                        <span>Contract</span>
+                                        <span>Booking Summary</span>
                                     </a>
                                     @if($b->payments->isNotEmpty())
                                         <a href="{{ route('documents.receipt', $b->payments->first()->id) }}" target="_blank" class="tbtn tbtn-gold" title="Payment Receipt">

@@ -76,7 +76,7 @@
                 </div>
                 <h3 class="font-serif-luxury text-2xl text-[#171513] dark:text-white font-medium">Private Venue Admin Dashboard</h3>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    A fully isolated back-office for your hall only: bookings &amp; CRM pipeline, sales charts, customer records, payments, printable A4 agreements, quotations, invoices and thermal receipts — with strict multi-tenant data privacy.
+                    A fully isolated back-office for your hall only: bookings &amp; CRM pipeline, sales charts, customer records, payments, printable A4 booking summaries, quotations, invoices and thermal receipts — with strict multi-tenant data privacy.
                 </p>
                 <div class="pt-4 border-t border-[#E7E5E4] dark:border-white/10 text-[11px] font-semibold uppercase tracking-wider text-[#8F7239] dark:text-[#C6A15B] font-sans">
                     Role-Based Staff Access
@@ -231,7 +231,7 @@
                 <span class="text-xs font-sans font-semibold text-[#8F7239] dark:text-[#C6A15B] uppercase tracking-wider">Printable Documents</span>
                 <h4 class="font-serif-luxury text-xl text-[#171513] dark:text-white">A4 Contracts, Invoices &amp; Receipts</h4>
                 <p class="text-xs text-stone-600 dark:text-stone-300 leading-relaxed font-normal">
-                    Generate official booking agreements, quotations, tax invoices, thermal payment receipts, chef KOT slips, and staff salary slips — printable or downloadable as PDF, always on your letterhead.
+                    Generate booking summaries, quotations, tax invoices, thermal payment receipts, chef KOT slips, and staff salary slips — printable or downloadable as PDF, always on your letterhead.
                 </p>
             </div>
 

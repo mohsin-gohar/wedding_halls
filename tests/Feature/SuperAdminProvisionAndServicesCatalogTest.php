@@ -50,6 +50,8 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
             ->assertSet('showProvisionModal', false);
 
         $this->assertNotNull($component->get('provisionedCredentials'));
+        $this->assertArrayNotHasKey('password', $component->get('provisionedCredentials'));
+        $component->assertSet('newOwnerPassword', '')->assertDontSee('SecretPass2026!');
 
         // Check user created with assigned password
         $owner = User::where('email', 'jahangir@shehnaipalace.pk')->first();
@@ -68,6 +70,32 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
         $this->assertEquals(280000, (float) $hall->base_rent);
         $this->assertIsArray($hall->services);
         $this->assertNotEmpty($hall->services);
+    }
+
+    public function test_admin_password_reset_requires_matching_input_and_never_echoes_it(): void
+    {
+        $superAdmin = User::where('role', 'ROLE_SUPER_ADMIN')->firstOrFail();
+        $owner = User::factory()->create(['role' => 'ROLE_CUSTOMER', 'status' => 'ACTIVE']);
+        $oldHash = $owner->password;
+        $secret = 'Synthetic-Reset-Password!';
+        $this->actingAs($superAdmin);
+
+        $component = Livewire::test(AdminDashboard::class)
+            ->call('resetUserPassword', $owner->id, $secret, 'Mismatch')
+            ->assertSee('Enter matching passwords')
+            ->assertDontSee($secret);
+        $this->assertSame($oldHash, $owner->fresh()->password);
+
+        $component->call('resetUserPassword', $owner->id, $secret, $secret)
+            ->assertSee('The new password is not displayed.')
+            ->assertDontSee($secret);
+        $this->assertTrue(Hash::check($secret, $owner->fresh()->password));
+
+        $adminHash = $superAdmin->password;
+        $component->call('resetUserPassword', $superAdmin->id, $secret, $secret)
+            ->assertSee('Use your own account security settings')
+            ->assertDontSee($secret);
+        $this->assertSame($adminHash, $superAdmin->fresh()->password);
     }
 
     public function test_rent_admin_can_login_with_provisioned_credentials(): void

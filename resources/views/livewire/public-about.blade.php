@@ -42,7 +42,7 @@
                     <ul class="text-xs text-stone-600 dark:text-stone-300 space-y-1.5 font-normal">
                         <li>✓ Dedicated hall website + private dashboard</li>
                         <li>✓ Kitchen, staff, inventory &amp; expense ERP modules</li>
-                        <li>✓ A4 agreements, invoices &amp; PDF receipts</li>
+                        <li>✓ A4 booking summaries, invoices &amp; PDF receipts</li>
                     </ul>
                 </div>
             </div>
