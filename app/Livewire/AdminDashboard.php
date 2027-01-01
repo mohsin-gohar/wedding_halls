@@ -595,17 +595,22 @@ class AdminDashboard extends Component
             $subdomain = $baseSubdomain.'-'.$subCounter++;
         }
 
+        // A missing street is not permission to invent a public location.
+        $address = trim($this->newAddress);
+        $address = $address !== '' ? $address : null;
+
         // 4. Default luxury services catalog from config
         $defaultServices = config('hall.default_services');
 
-        [$tenant, $hall] = DB::transaction(function () use ($plan, $slug, $subdomain, $defaultServices) {
+        [$tenant, $hall] = DB::transaction(function () use ($plan, $slug, $subdomain, $defaultServices, $address) {
             $tenant = Tenant::create([
                 'name' => $this->newBusinessName,
                 'slug' => $slug,
                 'subdomain' => $subdomain,
                 'email' => $this->newOwnerEmail,
                 'phone' => $this->newOwnerPhone,
-                'address' => $this->newAddress ?: "Main Boulevard, {$this->newCity}",
+                'city' => $this->newCity,
+                'address' => $address,
                 'subscription_plan_id' => $plan ? $plan->id : null,
                 'subscription_status' => 'ACTIVE',
                 'verification_status' => 'APPROVED',
@@ -642,8 +647,8 @@ class AdminDashboard extends Component
                 'name' => $this->newBusinessName.' Complex',
                 'slug' => $venueSlug.'-venue',
                 'city' => $this->newCity,
-                'area' => 'Prime District',
-                'address' => $this->newAddress ?: "Main Commercial Boulevard, {$this->newCity}",
+                'area' => null,
+                'address' => $address,
                 'phone' => $this->newOwnerPhone,
                 'email' => $this->newOwnerEmail,
                 'description' => "Premier hospitality venue hosting royal weddings, banquets, and executive functions in {$this->newCity}.",

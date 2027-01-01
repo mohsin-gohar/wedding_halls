@@ -72,7 +72,7 @@ class HallMediaManager extends Component
     // Venue / Complex Details (White-Label Branding)
     public string $venue_name = '';
 
-    public string $city = 'Lahore';
+    public string $city = '';
 
     public string $address = '';
 
@@ -251,9 +251,9 @@ class HallMediaManager extends Component
                     'tenant_id' => $user->tenant_id,
                     'name' => ($user->tenant->name ?? 'Venue Complex'),
                     'slug' => Str::slug(($user->tenant->name ?? 'venue').'-'.Str::random(4)),
-                    'city' => $user->tenant->city ?? 'Lahore',
-                    'address' => $user->tenant->address ?? 'Main Boulevard, Gulberg III, Lahore',
-                    'phone' => $user->tenant->phone ?? '+92 300 1234567',
+                    'city' => (string) $user->tenant->city,
+                    'address' => $user->tenant->address,
+                    'phone' => $user->tenant->phone,
                     'is_active' => true,
                 ]);
             }
@@ -323,7 +323,7 @@ class HallMediaManager extends Component
         $venue = $hall->venue;
         if ($venue) {
             $this->venue_name = $venue->name ?? '';
-            $this->city = $venue->city ?? 'Lahore';
+            $this->city = $venue->city ?? '';
             $this->address = $venue->address ?? '';
             $this->phone = $hall->getWhatsappNumber() ?? '';
             $this->latitude = (string) ($venue->latitude ?? '');
@@ -331,7 +331,7 @@ class HallMediaManager extends Component
             $this->google_maps_url = $venue->google_maps_url ?? '';
         } else {
             $this->venue_name = Auth::user()->tenant->name ?? 'Venue Complex';
-            $this->city = Auth::user()->tenant->city ?? 'Lahore';
+            $this->city = Auth::user()->tenant->city ?? '';
             $this->address = Auth::user()->tenant->address ?? '';
             $this->phone = $hall->getWhatsappNumber() ?? '';
             $this->latitude = '';
@@ -398,9 +398,9 @@ class HallMediaManager extends Component
                     'tenant_id' => $tenant->id,
                     'name' => $tenant->name ?: 'Venue Complex',
                     'slug' => Str::slug(($tenant->name ?: 'venue').'-'.Str::random(4)),
-                    'city' => $tenant->city ?: 'Lahore',
-                    'address' => $tenant->address ?: 'Main Boulevard, Gulberg III, Lahore',
-                    'phone' => $tenant->phone ?: '+92 300 1234567',
+                    'city' => (string) $tenant->city,
+                    'address' => $tenant->address,
+                    'phone' => $tenant->phone,
                     'is_active' => true,
                 ]);
             }

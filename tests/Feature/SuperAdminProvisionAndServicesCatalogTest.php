@@ -10,6 +10,7 @@ use App\Models\Hall;
 use App\Models\SubscriptionPlan;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\PublicVenueLocation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
@@ -68,8 +69,78 @@ class SuperAdminProvisionAndServicesCatalogTest extends TestCase
         $this->assertFalse($hall->has_bridal_room);
         $this->assertNull($hall->description);
         $this->assertEquals(280000, (float) $hall->base_rent);
+        $this->assertSame('Karachi', $hall->tenant->city);
+        $this->assertSame('Main Clifton Road, Block 4', $hall->tenant->address);
+        $this->assertSame('Main Clifton Road, Block 4', $hall->venue->address);
+        $this->assertNull($hall->venue->area);
         $this->assertIsArray($hall->services);
         $this->assertNotEmpty($hall->services);
+    }
+
+    public function test_manual_city_only_provisioning_does_not_invent_a_street_or_map(): void
+    {
+        $superAdmin = User::where('role', 'ROLE_SUPER_ADMIN')->firstOrFail();
+
+        Livewire::actingAs($superAdmin)
+            ->test(AdminDashboard::class)
+            ->set('newBusinessName', 'Synthetic City Only Venue')
+            ->set('newCity', 'Islamabad')
+            ->set('newAddress', '   ')
+            ->set('newOwnerName', 'Synthetic Owner')
+            ->set('newOwnerEmail', 'city-only@example.test')
+            ->set('newOwnerPassword', 'TestOnlyPassword123!')
+            ->set('newOwnerPhone', '03001234567')
+            ->call('provisionHallAccount')
+            ->assertHasNoErrors();
+
+        $hall = Hall::where('name', 'Synthetic City Only Venue')->firstOrFail();
+        $this->assertSame('Islamabad', $hall->tenant->city);
+        $this->assertSame('Islamabad', $hall->venue->city);
+        $this->assertNull($hall->tenant->address);
+        $this->assertNull($hall->venue->address);
+        $this->assertNull($hall->venue->area);
+        $location = PublicVenueLocation::details($hall->venue, $hall->tenant->country);
+        $this->assertArrayNotHasKey('streetAddress', $location['address']);
+        $this->assertNull($location['map_url']);
+        $this->assertNull($location['embed_url']);
+
+        $this->get(route('public.venue.details', $hall->slug))
+            ->assertOk()
+            ->assertSee('Exact location not provided')
+            ->assertDontSee('Main Commercial Boulevard')
+            ->assertDontSee('Prime District');
+    }
+
+    public function test_hall_media_bootstrap_preserves_unknown_venue_location(): void
+    {
+        $tenant = Tenant::create([
+            'name' => 'Synthetic Venue Without Address',
+            'slug' => 'synthetic-venue-without-address',
+            'city' => 'Karachi',
+            'address' => null,
+            'phone' => null,
+            'subscription_status' => 'ACTIVE',
+            'is_active' => true,
+        ]);
+        $owner = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'ROLE_TENANT_OWNER',
+            'status' => 'ACTIVE',
+        ]);
+
+        Livewire::actingAs($owner)
+            ->test(HallMediaManager::class)
+            ->assertSet('city', 'Karachi')
+            ->assertSet('address', '')
+            ->assertSet('phone', '');
+
+        $hall = Hall::where('tenant_id', $tenant->id)->firstOrFail();
+        $this->assertSame('Karachi', $hall->venue->city);
+        $this->assertNull($hall->venue->address);
+        $this->assertNull($hall->venue->phone);
+        $location = PublicVenueLocation::details($hall->venue, $tenant->country);
+        $this->assertArrayNotHasKey('streetAddress', $location['address']);
+        $this->assertNull($location['map_url']);
     }
 
     public function test_admin_password_reset_requires_matching_input_and_never_echoes_it(): void
