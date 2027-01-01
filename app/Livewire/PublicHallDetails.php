@@ -133,9 +133,20 @@ class PublicHallDetails extends Component
             'inquiryMessage' => 'required|string|min:10|max:1000',
         ]);
 
+        // A guest may have kept this page open while the venue's eligibility
+        // changed. Reapply the direct-link policy, not marketplace discovery.
+        $hall = Hall::publicVisible()->whereKey($this->hall->getKey())->first();
+
+        if (! $hall) {
+            $this->inquiryFeedback = null;
+            $this->addError('inquiryMessage', 'This venue is no longer available for inquiries.');
+
+            return;
+        }
+
         $inquiry = ListingInquiry::create([
-            'tenant_id' => $this->hall->tenant_id,
-            'hall_id' => $this->hall->id,
+            'tenant_id' => $hall->tenant_id,
+            'hall_id' => $hall->id,
             'name' => $this->inquiryName,
             'phone' => $this->inquiryPhone,
             'email' => $this->inquiryEmail ?: null,
@@ -146,16 +157,16 @@ class PublicHallDetails extends Component
 
         app(AttributionService::class)->recordLead('VENDOR_INQUIRY', (string) $inquiry->id, [
             'user_id' => auth()->id(),
-            'tenant_id' => $this->hall->tenant_id,
+            'tenant_id' => $hall->tenant_id,
             'converted_at' => now(),
         ]);
 
         AuditLog::log(
             'LISTING_INQUIRY',
-            "Inquiry for [{$this->hall->name}] from {$this->inquiryName}.",
-            $this->hall->tenant_id,
+            "Inquiry for [{$hall->name}] from {$this->inquiryName}.",
+            $hall->tenant_id,
             'Hall',
-            $this->hall->id
+            $hall->id
         );
 
         $this->reset('inquiryName', 'inquiryPhone', 'inquiryEmail', 'inquiryMessage');

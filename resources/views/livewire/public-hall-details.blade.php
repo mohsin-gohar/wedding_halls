@@ -14,6 +14,8 @@
 
     @php
         $settings = is_array($hall->website_settings) ? $hall->website_settings : [];
+        $venue = $hall->venue;
+        $location = \App\Support\PublicVenueLocation::details($venue, $hall->tenant?->country);
         $venueJsonLd = [
             '@context' => 'https://schema.org',
             '@type' => 'EventVenue',
@@ -23,13 +25,10 @@
             'image' => $activePhoto,
             'maximumAttendeeCapacity' => (int) $hall->max_capacity,
             'priceRange' => 'PKR ' . number_format((float) $hall->base_rent),
-            'address' => [
-                '@type' => 'PostalAddress',
-                'streetAddress' => $hall->venue->address ?? ($hall->venue->area ?? 'Main Boulevard'),
-                'addressLocality' => $hall->venue->city ?? 'Lahore',
-                'addressCountry' => 'PK',
-            ],
         ];
+        if ($location['address'] !== []) {
+            $venueJsonLd['address'] = $location['address'];
+        }
     @endphp
 
     <script type="application/ld+json">{!! json_encode($venueJsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}</script>
@@ -483,33 +482,34 @@
     <!-- ===================================================================
          SECTION 5.5: VENUE LOCATION & GOOGLE MAPS
          =================================================================== -->
-    @php
-        $venue = $hall->venue;
-        $latitude = $venue->latitude ?? null;
-        $longitude = $venue->longitude ?? null;
-        $googleMapsUrl = $venue->google_maps_url ?? null;
-        $hasLocation = !empty($latitude) && !empty($longitude);
-    @endphp
-
     @if($venue)
     <section class="py-16 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div class="border-b border-[#E7E5E4] dark:border-white/10 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
             <div>
                 <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-[#8F7239] font-bold block">Venue Location</span>
-                <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">Find Us on the Map</h2>
+                <h2 class="font-serif-luxury text-3xl sm:text-4xl text-[#171513] dark:text-white font-normal">Venue Location</h2>
             </div>
-            <p class="text-xs text-stone-600 dark:text-stone-400 font-mono">Get directions to {{ $hall->venue->name ?? $hall->name }} using Google Maps</p>
+            @if($location['map_url'] !== null)
+                <p class="text-xs text-stone-600 dark:text-stone-400 font-mono">View the venue's location in Google Maps</p>
+            @else
+                <p class="text-xs text-stone-600 dark:text-stone-400 font-mono">Exact location not provided. Contact the venue for directions.</p>
+            @endif
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
             <!-- Google Maps Embed -->
             <div class="aspect-[16/9] rounded-2xl overflow-hidden border border-[#E7E5E4] dark:border-white/10 shadow-xl bg-[#171513]">
-                @if(!empty($googleMapsUrl))
-                    <iframe class="w-full h-full" src="{{ $googleMapsUrl }}" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-                @elseif(!empty($latitude) && !empty($longitude))
-                    <iframe class="w-full h-full" src="https://www.google.com/maps?q={{ $latitude }},{{ $longitude }}&z=15&output=embed" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                @if($location['embed_url'] !== null)
+                    <iframe class="w-full h-full" src="{{ $location['embed_url'] }}" title="Venue map" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
                 @else
-                    <iframe class="w-full h-full" src="https://www.google.com/maps?q={{ urlencode($venue->city ?? 'Lahore') }},+{{ urlencode($venue->address ?? 'Pakistan') }}&output=embed" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                    <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white space-y-3">
+                        @if($location['map_url'] !== null)
+                            <p>Open the venue's Google Maps link for directions.</p>
+                        @else
+                            <p>Exact location not provided</p>
+                            <p class="text-sm text-stone-300">Send a venue inquiry for the precise address.</p>
+                        @endif
+                    </div>
                 @endif
             </div>
 
@@ -523,25 +523,25 @@
                             <h4 class="font-serif-luxury text-xl text-[#171513] dark:text-white font-medium">Venue Location</h4>
                             <p class="text-xs text-stone-600 dark:text-stone-400 font-mono">
                                 {{ $hall->venue->name ?? $hall->name }}<br>
-                                {{ $venue->city ?? 'Lahore' }}, {{ $venue->address ?? 'Pakistan' }}
+                                {{ $location['summary'] !== '' ? $location['summary'] : 'Location not provided' }}
                             </p>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
-                        @if($latitude && $longitude)
+                        @if($location['latitude'] !== null && $location['longitude'] !== null)
                             <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                                 <span class="text-[9px] font-mono uppercase text-[#8F7239] block">Latitude</span>
-                                <span class="text-xs font-mono text-white dark:text-stone-300">{{ number_format((float)$latitude, 6) }}</span>
+                                <span class="text-xs font-mono text-white dark:text-stone-300">{{ number_format((float) $location['latitude'], 6) }}</span>
                             </div>
                             <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                                 <span class="text-[9px] font-mono uppercase text-[#8F7239] block">Longitude</span>
-                                <span class="text-xs font-mono text-white dark:text-stone-300">{{ number_format((float)$longitude, 6) }}</span>
+                                <span class="text-xs font-mono text-white dark:text-stone-300">{{ number_format((float) $location['longitude'], 6) }}</span>
                             </div>
                         @endif
                         <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                             <span class="text-[9px] font-mono uppercase text-[#8F7239] block">City</span>
-                            <span class="text-xs font-mono text-white dark:text-stone-300">{{ $venue->city ?? 'Lahore' }}</span>
+                            <span class="text-xs font-mono text-white dark:text-stone-300">{{ $location['city'] ?? 'Not provided' }}</span>
                         </div>
                         <div class="p-3 bg-[#171513]/5 border border-[#C6A15B]/30 rounded-lg text-center">
                             <span class="text-[9px] font-mono uppercase text-[#8F7239] block">Capacity</span>
@@ -553,8 +553,8 @@
                         <a href="{{ route('public.venue.details', $hall->slug) }}" class="px-4 py-2 bg-[#171513] border border-white/10 text-white text-xs font-mono uppercase hover:bg-[#C6A15B] hover:text-[#171513] transition group relative overflow-hidden">
                             View Full Details
                         </a>
-                        @if(!empty($googleMapsUrl))
-                            <a href="{{ $googleMapsUrl }}" target="_blank" class="px-4 py-2 bg-[#C6A15B] text-[#171513] text-xs font-mono uppercase hover:bg-[#8F7239] transition">Open in Google Maps</a>
+                        @if($location['map_url'] !== null)
+                            <a href="{{ $location['map_url'] }}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 bg-[#C6A15B] text-[#171513] text-xs font-mono uppercase hover:bg-[#8F7239] transition">Open in Google Maps</a>
                         @endif
                     </div>
                 </div>
@@ -973,7 +973,7 @@
                     </div>
 
                     <div class="flex items-center gap-4 text-xs font-mono text-stone-400 pt-2">
-                        <span>📍 {{ $hall->venue->address ?? 'Main Commercial Boulevard, Lahore' }}</span>
+                        <span>📍 {{ $location['summary'] !== '' ? $location['summary'] : 'Location not provided' }}</span>
                         <span>•</span>
                         @if($hallPhone = $hall->getWhatsappNumber())<span>📞 {{ $hallPhone }}</span>@endif
                     </div>

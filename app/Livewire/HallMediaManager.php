@@ -8,6 +8,7 @@ use App\Models\Venue;
 use App\Rules\ClamAvClean;
 use App\Support\Media;
 use App\Support\PermissionMatrix;
+use App\Support\PublicVenueLocation;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -617,6 +618,13 @@ class HallMediaManager extends Component
         abort_unless($this->hall instanceof Hall, 404, 'No hall is selected.');
         $this->validate();
 
+        $mapUrl = PublicVenueLocation::safeGoogleMapsUrl($this->google_maps_url);
+        if (trim($this->google_maps_url) !== '' && $mapUrl === null) {
+            $this->addError('google_maps_url', 'Enter a valid HTTPS Google Maps location or share link.');
+
+            return;
+        }
+
         if (! $this->hallMediaWithinLimit()) {
             $this->hallMediaLimitError();
 
@@ -683,9 +691,9 @@ class HallMediaManager extends Component
                     'name' => ! empty($this->venue_name) ? $this->venue_name : $this->name,
                     'city' => $this->city,
                     'address' => $this->address,
-                    'latitude' => $this->latitude ?: null,
-                    'longitude' => $this->longitude ?: null,
-                    'google_maps_url' => $this->google_maps_url ?: null,
+                    'latitude' => trim($this->latitude) !== '' ? $this->latitude : null,
+                    'longitude' => trim($this->longitude) !== '' ? $this->longitude : null,
+                    'google_maps_url' => $mapUrl,
                 ]);
             }
 

@@ -18,7 +18,7 @@ use Tests\TestCase;
  * A photographer, caterer or car rental business must be able to register
  * without being forced through hall-specific fields (capacity / shift rent)
  * and without Venue + Hall records being created for their tenant. The
- * legacy venue flow must remain byte-for-byte compatible.
+ * legacy venue flow must still create a venue and hall.
  */
 class GenericVendorRegistrationTest extends TestCase
 {
@@ -106,8 +106,7 @@ class GenericVendorRegistrationTest extends TestCase
 
     public function test_legacy_venue_registration_still_creates_venue_and_hall(): void
     {
-        // No category set explicitly — mount() defaults to SHIFT_VENUE,
-        // reproducing the legacy behaviour byte-for-byte.
+        // No category set explicitly — mount() defaults to SHIFT_VENUE.
         Livewire::test(Register::class)
             ->set('hallName', 'Crystal Legacy Hall')
             ->set('ownerName', 'Legacy Owner')
@@ -125,8 +124,12 @@ class GenericVendorRegistrationTest extends TestCase
         $owner = User::query()->where('email', 'legacy.venue.owner@example.test')->firstOrFail();
         $tenant = Tenant::query()->findOrFail($owner->tenant_id);
 
-        $this->assertTrue(Venue::query()->where('tenant_id', $tenant->id)->exists());
+        $venue = Venue::query()->where('tenant_id', $tenant->id)->firstOrFail();
         $this->assertTrue(Hall::query()->where('tenant_id', $tenant->id)->exists());
+        $this->assertSame('Karachi', $venue->city);
+        $this->assertSame('Karachi', $tenant->city);
+        $this->assertNull($venue->address);
+        $this->assertNull($tenant->address);
         $this->assertSame($this->categoryId('wedding-halls'), (int) $tenant->vendor_category_id);
 
         $hall = Hall::query()->where('tenant_id', $tenant->id)->firstOrFail();

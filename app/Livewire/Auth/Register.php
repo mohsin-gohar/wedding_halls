@@ -258,7 +258,8 @@ class Register extends Component
                 'slug' => $slug,
                 'email' => $this->email,
                 'phone' => $this->phone,
-                'address' => $this->city.($this->country !== '' ? ', '.Localization::countryName($this->country) : ''),
+                // Registration collects a locality, not a street address.
+                'address' => null,
                 'city' => $this->city,
                 'country' => $this->country,
                 'vendor_category_id' => $selectedCategoryId,
@@ -281,7 +282,8 @@ class Register extends Component
                     'name' => $this->hallName.' Complex',
                     'slug' => Str::slug($this->hallName.'-complex'),
                     'city' => $this->city,
-                    'address' => $this->city.($this->country !== '' ? ', '.Localization::countryName($this->country) : ''),
+                    // Registration collects a locality, not a street address.
+                    'address' => null,
                     'phone' => $this->phone,
                     'email' => $this->email,
                     'is_active' => true,
