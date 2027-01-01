@@ -307,8 +307,9 @@
                 @if($isStaff)
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#C6A15B] mb-1.5 font-mono font-bold">Token Advance Deposit (PKR) *</label>
-                        <input type="number" wire:model.live="advance_paid" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border-2 border-[#C6A15B]/60 focus:border-[#C6A15B]/60 text-[#8F7239] dark:text-[#C6A15B] py-2.5 px-3.5 text-lg font-bold font-mono">
+                        <label for="walk-in-cash-advance" class="block text-[11px] uppercase tracking-[0.1em] text-[#8F7239] dark:text-[#C6A15B] mb-1.5 font-mono font-bold">Cash advance actually received (PKR)</label>
+                        <input id="walk-in-cash-advance" type="number" min="0" step="0.01" aria-describedby="walk-in-cash-help" wire:model.live="advance_paid" class="w-full bg-[#F8F5EF] dark:bg-[#171513] border-2 border-[#C6A15B]/60 focus:border-[#C6A15B]/60 text-[#8F7239] dark:text-[#C6A15B] py-2.5 px-3.5 text-lg font-bold font-mono">
+                        <p id="walk-in-cash-help" class="mt-1 text-xs text-stone-600 dark:text-stone-300">Leave at zero if no cash has been received. A receipt is created only for actual cash entered here.</p>
                     </div>
 
                     <div>

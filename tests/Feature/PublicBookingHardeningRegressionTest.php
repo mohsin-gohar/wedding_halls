@@ -309,7 +309,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $this->assertSame(KitchenKot::STATUS_PREPARING, $kot->fresh()->preparation_status);
     }
 
-    public function test_floor_staff_walk_in_creates_a_confirmed_booking(): void
+    public function test_front_desk_walk_in_without_cash_creates_confirmed_booking_without_payment(): void
     {
         [$tenant, , $hall] = $this->approvedVenue('floor');
 
@@ -326,17 +326,87 @@ class PublicBookingHardeningRegressionTest extends TestCase
 
         $this->actingAs($staff);
 
-        Livewire::test(WalkInBookingModal::class)
-            ->set('hall_id', $hall->id)
+        $component = Livewire::test(WalkInBookingModal::class)
+            ->assertSet('advance_paid', 0.00)
+            ->call('openModalWithData', ['hall_id' => $hall->id])
+            ->assertSet('advance_paid', 0.00)
             ->set('event_date', Carbon::tomorrow()->toDateString())
             ->set('slot_type', 'EVENING')
             ->set('customer_name', 'Walk In Host')
             ->set('customer_phone', '03001234567')
             ->set('guest_count', 250)
+            ->call('goToStep', 4)
+            ->assertSee('Leave at zero if no cash has been received.')
             ->call('confirmBooking')
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSet('step', 5)
+            ->assertDontSee('Print Receipt');
 
-        $this->assertSame('CONFIRMED', Booking::latest('id')->firstOrFail()->status);
+        $booking = $component->get('createdBooking')->fresh();
+        $this->assertSame('CONFIRMED', $booking->status);
+        $this->assertSame(0.0, (float) $booking->advance_paid);
+        $this->assertSame((float) $booking->grand_total, (float) $booking->balance_due);
+        $this->assertSame(0, $booking->payments()->count());
+    }
+
+    public function test_front_desk_records_only_explicit_cash_and_clears_it_on_reopening(): void
+    {
+        [$tenant, , $hall] = $this->approvedVenue('cash');
+        $staff = User::factory()->create([
+            'tenant_id' => $tenant->id,
+            'role' => 'ROLE_FRONT_DESK',
+            'status' => 'ACTIVE',
+        ]);
+
+        $component = Livewire::actingAs($staff)
+            ->test(WalkInBookingModal::class)
+            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->toDateString()])
+            ->set('customer_name', 'Synthetic Cash Guest')
+            ->set('customer_phone', '03001234567')
+            ->set('guest_count', 200)
+            ->call('goToStep', 4)
+            ->set('advance_paid', 12500.50)
+            ->set('transaction_reference', 'SYNTH-CASH-1')
+            ->call('confirmBooking')
+            ->assertHasNoErrors()
+            ->assertSet('step', 5)
+            ->assertSee('Print Receipt');
+
+        $first = $component->get('createdBooking')->fresh();
+        $this->assertSame(12500.50, (float) $first->advance_paid);
+        $this->assertSame(round((float) $first->grand_total - 12500.50, 2), (float) $first->balance_due);
+        $this->assertSame(1, $first->payments()->count());
+        $payment = $first->payments()->firstOrFail();
+        $this->assertSame(12500.50, (float) $payment->amount);
+        $this->assertSame('TOKEN_ADVANCE', $payment->payment_type);
+        $this->assertSame('CASH', $payment->payment_method);
+        $this->assertSame('SYNTH-CASH-1', $payment->transaction_reference);
+        $this->assertSame($staff->id, $payment->received_by_user_id);
+        $this->assertNotEmpty($payment->receipt_no);
+
+        $component->call('closeModal')
+            ->assertSet('advance_paid', 0.00)
+            ->assertSet('transaction_reference', null)
+            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->addDay()->toDateString()])
+            ->set('advance_paid', 500.00)
+            ->set('transaction_reference', 'ABANDONED')
+            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->addDay()->toDateString()])
+            ->assertSet('advance_paid', 0.00)
+            ->assertSet('transaction_reference', null)
+            ->set('customer_name', 'Synthetic No Cash Guest')
+            ->set('customer_phone', '03007654321')
+            ->call('goToStep', 4)
+            ->call('confirmBooking')
+            ->assertHasNoErrors()
+            ->assertSet('step', 5)
+            ->assertDontSee('Print Receipt');
+
+        $second = $component->get('createdBooking')->fresh();
+        $this->assertSame('CONFIRMED', $second->status);
+        $this->assertSame(0.0, (float) $second->advance_paid);
+        $this->assertSame((float) $second->grand_total, (float) $second->balance_due);
+        $this->assertSame(0, $second->payments()->count());
+        $this->assertSame(1, $first->payments()->count());
     }
 
     public function test_public_inquiry_success_hides_agreement_link_and_shows_reference(): void

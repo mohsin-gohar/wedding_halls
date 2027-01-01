@@ -84,7 +84,7 @@ class WalkInBookingModal extends Component
     public float $grand_total = 0.00;
 
     // Step 4: Advance Deposit (Staff terminal only)
-    public float $advance_paid = 50000.00;
+    public float $advance_paid = 0.00;
 
     public float $balance_due = 0.00;
 
@@ -179,6 +179,7 @@ class WalkInBookingModal extends Component
         $this->createdBooking = null;
         $this->step = 1;
         $this->determineStaffMode();
+        $this->resetCashEntry();
         $this->isOpen = true;
 
         if (! empty($payload['hall_id'])) {
@@ -524,7 +525,7 @@ class WalkInBookingModal extends Component
         }
 
         // Public vs Staff distinction:
-        // - Staff walk-in terminal: Creates CONFIRMED booking, collects token deposit, creates KOT.
+        // - Staff walk-in terminal: Creates CONFIRMED booking, records only explicitly entered cash, creates KOT.
         // - Public guest inquiry: Creates INQUIRY booking (pipeline: NEW_INQUIRY), no payment accepted, awaiting staff review.
         $bookingStatus = $this->isStaff ? 'CONFIRMED' : 'INQUIRY';
         $pipelineStage = $this->isStaff ? 'CONFIRMED' : 'NEW_INQUIRY';
@@ -587,6 +588,16 @@ class WalkInBookingModal extends Component
         $this->step = 1;
         $this->createdBooking = null;
         $this->errorMessage = null;
+        $this->resetCashEntry();
+    }
+
+    private function resetCashEntry(): void
+    {
+        // A new reservation must not inherit a previous customer's payment.
+        $this->advance_paid = 0.00;
+        $this->payment_method = 'CASH';
+        $this->transaction_reference = null;
+        $this->balance_due = $this->grand_total;
     }
 
     public function render()
