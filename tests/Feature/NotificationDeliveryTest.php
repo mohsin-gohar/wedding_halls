@@ -11,7 +11,9 @@ use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\View;
 use Mockery;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
@@ -206,15 +208,52 @@ class NotificationDeliveryTest extends TestCase
         $this->assertNull($notification->fresh()->email_sent_at);
     }
 
-    public function test_failed_smtp_followed_by_logging_does_not_mark_notification_sent(): void
+    public function test_log_mailer_keeps_in_app_notice_without_composing_email(): void
+    {
+        config(['mail.default' => 'log']);
+        Mail::swap(new MailManager($this->app));
+
+        $composed = 0;
+        View::composer('emails.notification', function () use (&$composed): void {
+            $composed++;
+        });
+        $accepted = 0;
+        Event::listen(MessageSent::class, function () use (&$accepted): void {
+            $accepted++;
+        });
+
+        $user = User::factory()->create([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notification = app(NotificationService::class)->send(
+            $user->id,
+            'TEST_NOTIFICATION',
+            'Private booking notice',
+            'Synthetic private content',
+            null,
+            ['action_url' => 'https://example.test/bookings/1']
+        );
+
+        $this->assertSame(0, $composed);
+        $this->assertSame(0, $accepted);
+        $this->assertSame('Synthetic private content', $notification->fresh()->message);
+        $this->assertNull($notification->fresh()->email_sent_at);
+    }
+
+    public function test_mixed_smtp_and_log_fallback_is_skipped_before_composing_notification(): void
     {
         config(['mail.default' => 'failover']);
         $transport = Mockery::mock(TransportInterface::class);
         $transport->shouldReceive('__toString')->andReturn('smtp://test-only');
-        $transport->shouldReceive('send')->once()->andThrow(new TransportException('Synthetic SMTP failure'));
+        $transport->shouldReceive('send')->never();
         Mail::swap(new MailManager($this->app));
         Mail::extend('smtp', fn () => $transport);
 
+        $composed = 0;
+        View::composer('emails.notification', function () use (&$composed): void {
+            $composed++;
+        });
         $acceptedByLaravel = 0;
         Event::listen(MessageSent::class, function () use (&$acceptedByLaravel): void {
             $acceptedByLaravel++;
@@ -227,11 +266,13 @@ class NotificationDeliveryTest extends TestCase
         $notification = app(NotificationService::class)->send(
             $user->id,
             'TEST_NOTIFICATION',
-            'Test title',
-            'Test message'
+            'Private booking notice',
+            'Synthetic private content'
         );
 
-        $this->assertSame(1, $acceptedByLaravel, 'The log fallback did accept the message.');
+        $this->assertSame(0, $composed);
+        $this->assertSame(0, $acceptedByLaravel);
+        $this->assertSame('Synthetic private content', $notification->fresh()->message);
         $this->assertNull($notification->fresh()->email_sent_at);
     }
 
@@ -256,6 +297,35 @@ class NotificationDeliveryTest extends TestCase
         );
 
         $this->assertNotNull($notification->fresh()->email_sent_at);
+    }
+
+    public function test_direct_transport_failure_keeps_notice_and_logs_only_sanitized_context(): void
+    {
+        config(['mail.default' => 'smtp']);
+        $transport = Mockery::mock(TransportInterface::class);
+        $transport->shouldReceive('send')->once()->andThrow(new TransportException('Synthetic confidential SMTP diagnostics'));
+        Mail::swap(new MailManager($this->app));
+        Mail::extend('smtp', fn () => $transport);
+        Log::spy();
+
+        $user = User::factory()->create([
+            'email_notifications_enabled' => true,
+            'sms_notifications_enabled' => false,
+        ]);
+        $notification = app(NotificationService::class)->send(
+            $user->id,
+            'TEST_NOTIFICATION',
+            'Test title',
+            'Test message'
+        );
+
+        $this->assertSame('Test message', $notification->fresh()->message);
+        $this->assertNull($notification->fresh()->email_sent_at);
+        Log::shouldHaveReceived('error')->once()->with('Failed to send email notification', [
+            'user_id' => $user->id,
+            'notification_id' => $notification->id,
+            'error_type' => TransportException::class,
+        ]);
     }
 
     public function test_email_notification_view_renders_with_an_action_button(): void

@@ -98,12 +98,20 @@ class NotificationService
     /**
      * Send email notification through the configured Laravel mailer.
      *
-     * Local/test mailers (log, array, null) do not deliver to a real recipient,
-     * so they must never be recorded as a sent email.
+     * Skip local/test mailers (log, array, null) and mixed transports before
+     * composing the email: the notice may contain private customer details.
      */
     protected function sendEmailNotification(Notification $notification, User $user): void
     {
         try {
+            $mailer = (string) (config('mail.driver') ?? config('mail.default'));
+
+            // A log fallback may accept and persist the entire composed message.
+            // Keep the in-app notification without creating mail for such routes.
+            if (! MailDeliveryPath::isDeliveryOnly($mailer)) {
+                return;
+            }
+
             $throttleKey = 'email_notification|'.$user->id.'|'.$notification->type;
 
             if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
@@ -120,8 +128,6 @@ class NotificationService
                     ->subject($notification->title);
             });
 
-            $mailer = (string) (config('mail.driver') ?? config('mail.default'));
-
             if ($sent === null || ! MailDeliveryPath::isDeliveryOnly($mailer)) {
                 Log::info('Email notification acceptance not confirmed by a delivery-only transport', [
                     'user_id' => $user->id,
@@ -135,7 +141,7 @@ class NotificationService
             Log::error('Failed to send email notification', [
                 'user_id' => $user->id,
                 'notification_id' => $notification->id,
-                'error' => $e->getMessage(),
+                'error_type' => $e::class,
             ]);
         }
     }

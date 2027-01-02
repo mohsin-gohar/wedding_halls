@@ -3,6 +3,8 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Support\MailDeliveryPath;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -105,29 +107,45 @@ class VerifyEmail extends Component
 
         RateLimiter::hit($throttleKey, 60);
 
-        $user = User::where('email', $email)->first();
+        $this->errorMessage = null;
+        $this->feedbackMessage = null;
 
-        // Keep the response identical for unknown, already-verified and
-        // pending accounts so this endpoint cannot be used for enumeration.
-        if ($user && ! $user->email_verified_at) {
-            $token = hash_hmac('sha256', $user->email.'|'.$user->id, config('app.key'));
-            $verificationUrl = URL::temporarySignedRoute(
-                'verify.email',
-                now()->addHour(),
-                ['token' => $token, 'email' => $user->email]
-            );
+        // Never mint a verification link for a log or mixed fallback route.
+        // This check is independent of whether the address exists.
+        $mailer = (string) (config('mail.driver') ?? config('mail.default'));
+        if (! MailDeliveryPath::isDeliveryOnly($mailer)) {
+            $this->errorMessage = 'Verification email is temporarily unavailable. Please try again later or contact support.';
 
-            Mail::send('emails.verify-email', [
-                'user' => $user,
-                'token' => $token,
-                'verificationUrl' => $verificationUrl,
-            ], function ($message) use ($user) {
-                $message->to($user->email)
-                    ->subject('Verify Your Email Address — Riwaj Grand');
-            });
+            return;
         }
 
-        $this->feedbackMessage = 'If this address is registered and still needs verification, a verification email will be sent shortly.';
+        // Keep the response identical for unknown, already-verified and
+        // pending accounts, including transport errors.
+        $user = User::where('email', $email)->first();
+
+        if ($user && ! $user->email_verified_at) {
+            try {
+                $token = hash_hmac('sha256', $user->email.'|'.$user->id, config('app.key'));
+                $verificationUrl = URL::temporarySignedRoute(
+                    'verify.email',
+                    now()->addHour(),
+                    ['token' => $token, 'email' => $user->email]
+                );
+
+                Mail::send('emails.verify-email', [
+                    'user' => $user,
+                    'token' => $token,
+                    'verificationUrl' => $verificationUrl,
+                ], function ($message) use ($user) {
+                    $message->to($user->email)
+                        ->subject('Verify Your Email Address — Riwaj Grand');
+                });
+            } catch (\Throwable) {
+                Log::warning('Verification email delivery attempt failed.');
+            }
+        }
+
+        $this->feedbackMessage = 'If this address is registered and still needs verification, and email delivery is available, a verification email will be sent.';
     }
 
     public function render()
