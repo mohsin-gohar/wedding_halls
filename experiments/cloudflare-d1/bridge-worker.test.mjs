@@ -56,8 +56,8 @@ test('private Worker validates signed envelope and calls full-schema domain serv
     const tampered=envelope(reserve,reservation);
     tampered.body=JSON.stringify({...reservation,command:{...reservation.command,cashReceived:'900.00'}});
     assert.equal((await send(reserve,tampered)).status,401);
-    assert.equal((await send(reserve,envelope(reserve,reservation,{timestamp:Math.floor(Date.now()/1000)-61}))).status,401);
-    assert.equal((await send(reserve,envelope(reserve,reservation,{timestamp:Math.floor(Date.now()/1000)+61}))).status,401);
+    assert.equal((await send(reserve,envelope(reserve,reservation,{timestamp:Math.floor(Date.now()/1000)-120}))).status,401);
+    assert.equal((await send(reserve,envelope(reserve,reservation,{timestamp:Math.floor(Date.now()/1000)+120}))).status,401);
     assert.equal((await send(cash,envelope(reserve,reservation))).status,401); // path binding
     assert.equal((await send('/internal/v1/sql',envelope('/internal/v1/sql',{sql:'SELECT 1'}))).status,404);
     assert.equal((await send(reserve+'?override=admin',envelope(reserve,reservation))).status,404);

@@ -216,3 +216,29 @@ successful signed reservation/cash idempotency with full-schema D1. No remote Wo
 created. Full Laravel authentication/permission provider and session data migration, actual pricing
 resolution, integration into every domain/portal path, complete imports, capacity/recovery and final
 rollout remain pending; not a production database switch.
+
+## Phase 7: metadata-driven full synthetic row migration
+
+`row-migration.mjs` uses the exact pinned schema metadata for every source column; no handwritten
+partial field list, no silent defaults, no row replacement. It requires explicit complete table and
+row sets and a local-synthetic-only opt-in. DECIMAL must be exported as strings and converted
+exactly, integer fields must be canonical safe integer strings within source ranges, dates/timestamps
+must be canonical and valid, JSON must parse, enum values must match, text bounds and NULL must
+be respected. Unsupported Unicode in unicode_ci columns fails closed; this is not proof of source
+collation parity even for all ASCII trailing-space/case cases. No real rows imported.
+A small synthetic all-or-nothing batch defers FK checks until commit, then verifies readback and
+foreign key integrity. Deliberate orphan fixture tests log an expected SQLite FK failure; assertions
+verify no partial insert.
+
+All 104 source tables were populated with one synthetic row each using the real 205 FK mappings
+(including cyclic edges). The readback compared **104 rows, 1,296 field values, 110 actual DECIMAL
+columns** and exact booking total; NULL handling, malformed dates/JSON, unsafe integers, excess
+decimal precision, missing columns, orphan rollback, non-empty target and one-cent reconciliation
+drift are tested. Fourteen local tests pass, zero dependency advisories. The bridge stale-time test
+uses a 120-second offset to avoid a race at the 60-second acceptance boundary; the actual signature
+window remains 60 seconds.
+
+This is a small local fixture, not a bulk production importer. Real row counts, protected data
+export and conversion, string/temporal/collation parity, larger batches with dependency ordering,
+checksums/reconciliation across all actual financial rows, auto-generated ID continuity, storage
+and daily read/write budget, and independent restore still require dedicated work before cutover.
