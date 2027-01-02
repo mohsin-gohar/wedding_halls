@@ -37,3 +37,42 @@ Uses local Miniflare, with a tiny synthetic schema. The test asserts two overlap
 5. Preserve verified encrypted MariaDB backups and restore rehearsal, export only via an approved protected channel, convert/import to isolated production D1, verify parity and protect credentials. Pause real writes during final sync, verify actual deployed code and smoke/auth/payment invariants. If D1 writes have occurred, do not naively revert to stale MariaDB; design and rehearse reconciliation/recovery. Obtain final cutover authorization with exact target, backup, downtime and rollback. Retain prior source until stable verified migration; delete old database only with separate clear confirmation after retention and recovery checks.
 
 No production payment, booking, account, database or environment changes are part of this experiment.
+
+## Phase 2: source inventory and isolated financial projection
+
+Run `node schema-inventory.mjs` to emit a per-migration JSON inventory of literal table references,
+precision/scale definitions, and potentially incompatible operations. At the pinned baseline,
+103 files include 114 decimal declarations; flags identify 67 foreign-key, 45 alteration,
+25 JSON, 9 enum, 9 raw-SQL, 4 driver-branch and 10 data-transform migration files.
+These are textual review signals, not counts of effective final schema objects; includes down
+methods and possible comments. Dynamic schema calls and implicit foreign keys require manual
+review; compare a fresh isolated MariaDB schema, not a guessed SQL dump.
+
+`financial-projection.mjs` maps a **non-PII subset** of real tenant, venue, hall,
+booking and payment columns from the original and later hardening migrations
+(2026-10-09 core, 2026-10-10 CRM reference, 2026-12-09 payment labels,
+2026-12-10 cash integrity, 2026-12-23 restrictive finance FKs,
+2026-12-24 commission rates and amounts).
+It converts exact source DECIMAL strings to bounded scaled integers and preserves enum states,
+tenant-scoped booking/payment references, global receipt uniqueness, cross-tenant foreign
+key checks, restrictive finance deletion and historical payment labels. It explicitly refuses
+floating numeric input, overflow, excess decimal scale and unknown states instead of rounding.
+It retains recorded amounts, does not calculate new prices, and does not assume all historical
+negative values were wrong. The small fixture insert is one atomic D1 batch.
+No credentials or actual customer data are included.
+
+`npm ci && npm test` on 2027-01-02 passed all four local tests:
+migration inventory, exact decimal conversion, five-table synthetic financial projection with
+readback/aggregate parity and rollback/uniqueness/association constraints, and concurrent
+booking batch proof from phase 1. Audit reported zero known vulnerabilities.
+This is a test harness, not a complete schema or a runnable Laravel replacement.
+In particular:
+- source IDs/user/package references, customer data, timestamps and many other fields,
+  real permissions/role/tenant claims, shift windows and bookings workflow still need mapping;
+- SQLite NOCASE is ASCII-only and does not replicate MariaDB utf8mb4 Unicode collation.
+  Before importing real references, detect collisions according to the source collation and
+  explicitly choose compatible equality/normalization; do not silently rewrite reference text.
+- Signed historical decimals were preserved in the projection; payment/refund policy and ledger
+  invariants need actual domain-service migration tests, not generic import constraints.
+- Full schema export, all rows and exact counts/constraints, D1 limit sizing, actual hosted D1
+  QA plus complete application integration and recovery testing remain required before cutover.
