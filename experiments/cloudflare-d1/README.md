@@ -122,3 +122,37 @@ This is **structural local QA**, not full semantic parity or cutover:
   daily headroom, size, latency, quota/API failure behavior and independent backup/restore. Do not exhaust
   the live account on purpose or purchase a plan without approval. User requested a database move,
   not moving the Hostinger web frontend.
+
+## Phase 4: real-schema reservation domain slice (local only)
+
+`booking-domain.mjs` runs against the full phase-3 compiled schema rather than the toy booking tables.
+It ports the source `BookingService`, `HallAvailabilityService`, `ShiftWindows` and tenant entitlement/quota
+rules for a **limited** path: anonymous/legacy customer inquiries and legacy active Front Desk confirmed
+walk-ins, PKR, no package/add-ons, UTC application clock with explicit venue time zone, free-launch
+commission and kitchen modules explicitly disabled. Approved per-head/tax/discount values must be
+resolved by the trusted server (not client values, not a guessed tax rate), and recorded hall rent is
+read and rechecked. Cash is explicit actual receipt only; public inquiries cannot accept cash.
+
+A guarded INSERT rechecks the hall, tenant/venue status, listing, expiry/grace/trial, tenant/role,
+monthly combined hall + service booking quota, price, exact saved shift windows/buffer and the
+existing HOLD/CONFIRMED conflict set inside the atomic D1 write. A dependent request FK forces
+rollback on a zero-row guarded insert; cash receipt and idempotency record are in the same batch.
+An additive internal request table binds opaque request key, input fingerprint and trusted actor scope.
+Identical concurrent retries return one booking/receipt; changed payload or actor scope rejects.
+
+Eight local tests now pass (previous six plus real-schema domain and shift-rule coverage). Tests
+include active guest/customer inquiry, explicit signed-in customer ID, front-desk principal denial,
+past date at Karachi midnight, malformed money and overpayment, concurrent overlapping requests,
+buffer/FULL_DAY/overnight matching, prior legacy HOLD, public inquiry not blocking another request,
+explicit cash vs no cash, duplicate receipt-voucher rollback, same request concurrency and replay
+after suspension denial, shared monthly quota including service-booking rows, withdrawn/foreign
+venue, unsupported currency, and FK check. Dependency audit remains zero known advisories.
+
+**Do not deploy this as a production booking API.** This is a server-internal QA service, not Laravel
+integration or a complete Worker auth boundary. The caller must establish actual session/role and
+permissions, rate limits, CSRF, approved pricing and config; dynamic Spatie RBAC and all other staff
+roles, KOT, booking-created notifications/audit/outbox, packages, add-ons, hold creation/expiry and
+confirmation, payment/cancel/refund/commission transitions, actual metadata/Unicode equality and
+data import remain to migrate. The legacy PHP application is unchanged. Test provider failures and
+idempotent recovery on actual hosted synthetic D1 before use. No customer data or real payments
+were accessed. D1 production cutover remains strictly pending.
