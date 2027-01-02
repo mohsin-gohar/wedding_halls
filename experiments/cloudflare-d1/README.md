@@ -273,3 +273,34 @@ credential provider (password hashes, MFA, resets/remember cookies, throttles, A
 tokens), role-family and all resource-specific policies, atomic authorization at
 write boundaries, web guards, cache and jobs require further implementation and
 equivalent acceptance tests. No live database switch or remote provider is implied.
+
+## Phase 9: encrypted session persistence QA slice
+
+Source baseline uses Laravel `SESSION_DRIVER=database`, a default 120-minute
+idle lifetime, `SESSION_ENCRYPT=false` by default, and native regenerate/invalidate
+during login, signup, MFA/account guards and logout. The QA service is **not enabled
+in Laravel** and does not replace, read or migrate existing session rows.
+
+The private `/internal/v1/session` route requires separate local QA enablement
+and an independent runtime session signing key. The PHP adapter also requires
+distinct indexing and encryption keys: HMAC-SHA256 indexes opaque 40-character
+Laravel-style identifiers without transmitting the raw ID; AES-256-GCM encrypts
+session payload on the backend, authenticating the opaque ID and version as AAD.
+Only ciphertext, revision, expiry, and revocation marker reach the QA D1 store;
+no user identity, password, MFA secret or browser token is logged or returned in
+plaintext. Limit: 8,000 plaintext bytes, 7,200-second idle expiry from create/write.
+Read is not touch; CAS write rejects stale versions. Atomic rotation consumes the
+old row and inserts a fresh unused ID using a unique operation marker; collision
+rolls back old revocation. Revoked/expired IDs cannot be reused and provider
+failure raises an unavailable/unknown-outcome error, not an empty logged-out session.
+
+Test with `npm test` and `php session-client-test.php`. The Worker tests use
+local Miniflare only; PHP crypto and adapter contract use a synthetic injected
+transport, not a live PHP/Laravel session integration. This is a dedicated QA
+table, not a production migration of Laravel's native `sessions` table.
+Native session handler/store integration still must implement request locking,
+fresh-ID generation, authentication/MFA serialization, CSRF, login/logout cookie
+handoff, account-wide revocation, concurrent logout-versus-regeneration ordering,
+key rotation and safe expiry/tombstone/nonce retention/cleanup under D1 capacity.
+The store keeps tombstones in QA; no automatic purge is enabled. Do not turn
+this on or use it as a substitute for application testing.

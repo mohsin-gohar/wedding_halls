@@ -5,9 +5,11 @@ import { createReservation } from './booking-domain.mjs';
 import { recordCashPayment } from './payment-domain.mjs';
 import { expireHolds } from './hold-expiry-domain.mjs';
 import { authorizePrincipal, validatePrincipalRequest } from './principal-domain.mjs';
+import { sessionOperation, validateSession } from './session-domain.mjs';
 
 const ROUTES = new Map([
   ['/internal/v1/authorize-principal', 'backend'],
+  ['/internal/v1/session', 'session'],
   ['/internal/v1/reservations', 'backend'],
   ['/internal/v1/cash-payments', 'backend'],
   ['/internal/v1/expire-holds', 'scheduler'],
@@ -73,7 +75,9 @@ function actorShape(actor,route){
   }else throw new Error('actor');
 }
 function payloadShape(body,path){
-  if(path==='/internal/v1/authorize-principal'){
+  if(path==='/internal/v1/session'){
+    if(!validateSession(body))throw new Error('invalid session');
+  }else if(path==='/internal/v1/authorize-principal'){
     shape(body,['userId','scope','tenantId','locationId','permission']);
     if(!validatePrincipalRequest(body))throw new Error('principal');
   }else if(path==='/internal/v1/reservations'){
@@ -100,9 +104,10 @@ export default {async fetch(request,env){
   if(!keyId||url.search||request.method!=='POST')return response(404,'not_found');
   if(request.headers.get('content-type')?.split(';',1)[0].trim().toLowerCase()!=='application/json')return response(415,'unsupported_content_type');
   // Independent scheduler and backend keys, exact audience and route key id.
-  const secret=keyId==='backend'?env.RIWAJ_BACKEND_KEY_HEX:env.RIWAJ_SCHEDULER_KEY_HEX;
+  if(keyId==='session'&&env.RIWAJ_SESSION_MODE!=='local-qa')return response(503,'bridge_disabled');
+  const secret=keyId==='backend'?env.RIWAJ_BACKEND_KEY_HEX:keyId==='session'?env.RIWAJ_SESSION_KEY_HEX:env.RIWAJ_SCHEDULER_KEY_HEX;
   if(typeof secret!=='string'||!(/^[0-9a-fA-F]{64}$/.test(secret)))return response(503,'bridge_disabled');
-  if(env.RIWAJ_BACKEND_KEY_HEX?.toLowerCase()===env.RIWAJ_SCHEDULER_KEY_HEX?.toLowerCase())return response(503,'bridge_disabled');
+  if(env.RIWAJ_BACKEND_KEY_HEX?.toLowerCase()===env.RIWAJ_SCHEDULER_KEY_HEX?.toLowerCase()||(env.RIWAJ_SESSION_KEY_HEX&&[env.RIWAJ_BACKEND_KEY_HEX,env.RIWAJ_SCHEDULER_KEY_HEX].some(k=>k?.toLowerCase()===env.RIWAJ_SESSION_KEY_HEX.toLowerCase())))return response(503,'bridge_disabled');
   const stamp=request.headers.get('x-riwaj-timestamp'),nonce=request.headers.get('x-riwaj-nonce'),sig=request.headers.get('x-riwaj-signature');
   if(request.headers.get('x-riwaj-key-id')!==keyId||typeof stamp!=='string'||!/^\d{10}$/.test(stamp)
       ||typeof nonce!=='string'||!/^[0-9a-f]{32}$/.test(nonce)||typeof sig!=='string'||!/^[0-9a-f]{64}$/.test(sig))return response(401,'unauthorized');
@@ -131,7 +136,8 @@ export default {async fetch(request,env){
   const trusted={billingEnabled:false,kitchenEnabled:false,appTimezone:'UTC',now,actor:body.actor,pricing:body.pricing};
   try{
     let result;
-    if(path==='/internal/v1/authorize-principal')result=await authorizePrincipal(env.DB,body,now);
+    if(path==='/internal/v1/session')result=await sessionOperation(env.DB,body,now);
+    else if(path==='/internal/v1/authorize-principal')result=await authorizePrincipal(env.DB,body,now);
     else if(path==='/internal/v1/reservations')result=await createReservation(env.DB,body.command,trusted);
     else if(path==='/internal/v1/cash-payments')result=await recordCashPayment(env.DB,body.command,trusted);
     else result={cancelled:await expireHolds(env.DB,{schedulerAuthorized:true,appTimezone:'UTC',now},body.limit)};
