@@ -242,3 +242,34 @@ This is a small local fixture, not a bulk production importer. Real row counts, 
 export and conversion, string/temporal/collation parity, larger batches with dependency ordering,
 checksums/reconciliation across all actual financial rows, auto-generated ID continuity, storage
 and daily read/write budget, and independent restore still require dedicated work before cutover.
+
+## Phase 8: private post-authentication permission decision
+
+The signed QA-only Worker exposes a narrowly shaped `/internal/v1/authorize-principal`
+endpoint, which returns **only** an allow/deny decision, never a user record.
+The caller must already have authenticated the user, completed applicable MFA, and
+resolved authoritative resource/tenant/branch identifiers server-side. The endpoint
+is not itself a login, token verifier, password provider, MFA handler or session store.
+
+The catalog is generated from the exact Laravel `PermissionMatrix`:
+`php generate-permission-catalog.php | cmp - permission-catalog.mjs`.
+The actual D1 schema is queried in one statement, with active/non-deleted account,
+exact tenant and branch ownership, active tenant/location, subscription and three-day
+UTC grace eligibility; known legacy roles use the matrix exclusively, while unknown
+custom roles require actual web-guard Spatie permissions via direct or role grants.
+Revocation takes effect on the next decision, and foreign model types/guards do
+not grant permissions. This deliberately conservative slice denies mixed customer/
+admin assignments, platform scope to tenant users, tenant scope to platform accounts,
+unknown subscription statuses, and customer permissions. No legacy authorization
+is relaxed, no credential or private account field is returned, and provider errors
+are unavailable rather than a permission grant.
+
+`principal-client.php` is an off-by-default PHP adapter with an injected QA transport,
+a fresh signed nonce and strict fail-closed response shape. Run
+`php principal-client-test.php` and `php bridge-signer-test.php` alongside `npm test`.
+This adapter is **not wired into Laravel middleware**. The existing booking/payment
+ports still independently enforce narrow legacy actor checks. The full session and
+credential provider (password hashes, MFA, resets/remember cookies, throttles, API
+tokens), role-family and all resource-specific policies, atomic authorization at
+write boundaries, web guards, cache and jobs require further implementation and
+equivalent acceptance tests. No live database switch or remote provider is implied.

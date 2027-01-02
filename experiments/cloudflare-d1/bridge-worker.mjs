@@ -4,8 +4,10 @@
 import { createReservation } from './booking-domain.mjs';
 import { recordCashPayment } from './payment-domain.mjs';
 import { expireHolds } from './hold-expiry-domain.mjs';
+import { authorizePrincipal, validatePrincipalRequest } from './principal-domain.mjs';
 
 const ROUTES = new Map([
+  ['/internal/v1/authorize-principal', 'backend'],
   ['/internal/v1/reservations', 'backend'],
   ['/internal/v1/cash-payments', 'backend'],
   ['/internal/v1/expire-holds', 'scheduler'],
@@ -71,7 +73,10 @@ function actorShape(actor,route){
   }else throw new Error('actor');
 }
 function payloadShape(body,path){
-  if(path==='/internal/v1/reservations'){
+  if(path==='/internal/v1/authorize-principal'){
+    shape(body,['userId','scope','tenantId','locationId','permission']);
+    if(!validatePrincipalRequest(body))throw new Error('principal');
+  }else if(path==='/internal/v1/reservations'){
     shape(body,['actor','command','pricing']);
     actorShape(body.actor,path);
     shape(body.command,['requestKey','hallId','eventDate','slot','guestCount','customerName','customerPhone','eventType','cashReceived'],['customerEmail','transactionReference']);
@@ -126,7 +131,8 @@ export default {async fetch(request,env){
   const trusted={billingEnabled:false,kitchenEnabled:false,appTimezone:'UTC',now,actor:body.actor,pricing:body.pricing};
   try{
     let result;
-    if(path==='/internal/v1/reservations')result=await createReservation(env.DB,body.command,trusted);
+    if(path==='/internal/v1/authorize-principal')result=await authorizePrincipal(env.DB,body,now);
+    else if(path==='/internal/v1/reservations')result=await createReservation(env.DB,body.command,trusted);
     else if(path==='/internal/v1/cash-payments')result=await recordCashPayment(env.DB,body.command,trusted);
     else result={cancelled:await expireHolds(env.DB,{schedulerAuthorized:true,appTimezone:'UTC',now},body.limit)};
     return response(200,'ok',result);

@@ -12,7 +12,7 @@ import { installHoldExpiryEventTable } from './hold-expiry-domain.mjs';
 test('private Worker validates signed envelope and calls full-schema domain service safely',async()=>{
   // Random synthetic keys are generated in memory, unrelated to actual accounts.
   const backend=randomBytes(32),scheduler=randomBytes(32);
-  const names=['bridge-worker.mjs','booking-domain.mjs','financial-projection.mjs','payment-domain.mjs','hold-expiry-domain.mjs'];
+  const names=['bridge-worker.mjs','booking-domain.mjs','financial-projection.mjs','payment-domain.mjs','hold-expiry-domain.mjs','principal-domain.mjs','permission-catalog.mjs'];
   const modules=Object.fromEntries(await Promise.all(names.map(async name=>[name,{type:'esm',contents:await readFile(new URL(name,import.meta.url),'utf8')}])));
   const val=value=>({type:'text',value});
   const mf=new Miniflare({workers:[{config:{
@@ -68,6 +68,67 @@ test('private Worker validates signed envelope and calls full-schema domain serv
     assert.equal(await count('d1_bridge_nonces'),0);
     assert.equal(await count('bookings'),0);
 
+    const auth='/internal/v1/authorize-principal';
+    const principal={userId:101,scope:'tenant',tenantId:'ta',locationId:null,permission:'payments.record'};
+    const check=async(payload)=>{const r=await send(auth,envelope(auth,payload));assert.equal(r.status,200);return (await r.json()).data;};
+    assert.deepEqual(await check(principal),{allowed:true});
+    assert.deepEqual(await check({...principal,tenantId:'tb'}),{allowed:false});
+    assert.deepEqual(await check({...principal,scope:'platform',tenantId:null}),{allowed:false});
+    assert.deepEqual(await check({...principal,permission:'roles.manage'}),{allowed:false});
+    assert.equal((await send(auth,envelope(auth,{...principal,role:'ROLE_SUPER_ADMIN'}))).status,400);
+    assert.equal((await send(auth,envelope(auth,principal,{keyId:'scheduler',key:scheduler}))).status,401);
+    await db.prepare("UPDATE users SET status='SUSPENDED' WHERE id=101").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("UPDATE users SET status='ACTIVE',deleted_at='2026-01-01 00:00:00' WHERE id=101").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("UPDATE users SET deleted_at=NULL,role='ROLE_CUSTOM_QA' WHERE id=101").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.batch([
+      db.prepare("INSERT INTO roles(id,name,guard_name) VALUES(201,'custom-qa','web')"),
+      db.prepare("INSERT INTO permissions(id,name,guard_name) VALUES(201,'payments.record','web'),(202,'roles.manage','web')"),
+      db.prepare("INSERT INTO model_has_roles(role_id,model_type,model_id) VALUES(201,?,101)").bind('App\\Models\\User'),
+      db.prepare("INSERT INTO role_has_permissions(permission_id,role_id) VALUES(201,201)"),
+    ]);
+    assert.deepEqual(await check(principal),{allowed:true});
+    await db.prepare("DELETE FROM role_has_permissions WHERE permission_id=201 AND role_id=201").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("INSERT INTO model_has_permissions(permission_id,model_type,model_id) VALUES(201,?,101),(202,?,101)").bind('App\\Models\\User','App\\Models\\User').run();
+    assert.deepEqual(await check(principal),{allowed:true});
+    await db.prepare("UPDATE users SET role='ROLE_FRONT_DESK' WHERE id=101").run();
+    assert.deepEqual(await check({...principal,permission:'roles.manage'}),{allowed:false});
+    await db.prepare("UPDATE tenants SET subscription_status='SUSPENDED' WHERE id='ta'").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("UPDATE tenants SET subscription_status='ACTIVE' WHERE id='ta'").run();
+
+    await db.prepare("INSERT INTO vendor_locations(id,tenant_id,name,slug) VALUES('la','ta','A','a'),('lb','tb','B','b')").run();
+    assert.deepEqual(await check({...principal,locationId:'la'}),{allowed:true});
+    assert.deepEqual(await check({...principal,locationId:'lb'}),{allowed:false});
+    await db.prepare("UPDATE users SET vendor_location_id='la' WHERE id=101").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    assert.deepEqual(await check({...principal,locationId:'la'}),{allowed:true});
+    await db.prepare("UPDATE vendor_locations SET is_active=0 WHERE id='la'").run();
+    assert.deepEqual(await check({...principal,locationId:'la'}),{allowed:false});
+    await db.prepare("UPDATE users SET vendor_location_id=NULL WHERE id=101").run();
+    await db.prepare("UPDATE tenants SET subscription_expires_at='2020-01-01 00:00:00' WHERE id='ta'").run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("UPDATE tenants SET subscription_expires_at=NULL WHERE id='ta'").run();
+
+    await db.batch([
+      db.prepare("INSERT INTO users(id,name,email,password,role,status) VALUES(102,'Synthetic Admin','admin@example.test','not-a-credential','ROLE_SUPER_ADMIN','ACTIVE')"),
+      db.prepare("INSERT INTO roles(id,name,guard_name) VALUES(202,'ROLE_SUPER_ADMIN','web'),(203,'api-only','api')"),
+      db.prepare("INSERT INTO role_has_permissions(permission_id,role_id) VALUES(201,203)"),
+    ]);
+    assert.deepEqual(await check({userId:102,scope:'platform',tenantId:null,locationId:null,permission:'roles.manage'}),{allowed:true});
+    assert.deepEqual(await check({...principal,userId:102}),{allowed:false});
+    await db.prepare("INSERT INTO model_has_roles(role_id,model_type,model_id) VALUES(202,?,101)").bind('App\\Models\\User').run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("DELETE FROM model_has_roles WHERE role_id=202 AND model_id=101").run();
+    await db.prepare("UPDATE users SET role='ROLE_CUSTOM_QA' WHERE id=101").run();
+    await db.prepare("DELETE FROM model_has_permissions WHERE model_id=101").run();
+    await db.prepare("INSERT INTO model_has_roles(role_id,model_type,model_id) VALUES(203,?,101)").bind('App\\Models\\User').run();
+    assert.deepEqual(await check(principal),{allowed:false});
+    await db.prepare("UPDATE users SET role='ROLE_FRONT_DESK' WHERE id=101").run();
+
     const cross={...reservation,command:{...reservation.command,hallId:'hb',requestKey:'foreign-hall'}};
     const denied=await send(reserve,envelope(reserve,cross));
     assert.equal(denied.status,503);
@@ -104,6 +165,10 @@ test('private Worker validates signed envelope and calls full-schema domain serv
     assert.equal(sch.status,200);
     assert.equal((await sch.json()).data.cancelled,0);
     assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
+    await db.prepare('DROP TABLE model_has_permissions').run();
+    const unavailable=await send(auth,envelope(auth,principal));
+    assert.equal(unavailable.status,503);
+    assert.deepEqual(await unavailable.json(),{code:'operation_unavailable_or_unconfirmed'});
   }finally{await mf.dispose();}
 });
 
