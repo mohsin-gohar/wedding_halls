@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Hall;
 use App\Models\ListingInquiry;
 use App\Models\User;
+use App\Services\Experimental\D1InquiryPermission;
 use App\Support\PermissionMatrix;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -28,6 +29,9 @@ class ListingInquiryInboxController
         $hallId = $request->query('hall');
         $hallId = $hallId === '' ? null : $hallId;
         abort_unless($hallId === null || (is_string($hallId) && $halls->contains('id', $hallId)), 404);
+
+        // Optional additional D1 QA decision, only after native resource scope.
+        app(D1InquiryPermission::class)->enforce($request, $user);
 
         $inquiries = ListingInquiry::query()
             ->where('tenant_id', $user->tenant_id)

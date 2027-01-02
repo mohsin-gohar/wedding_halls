@@ -304,3 +304,27 @@ handoff, account-wide revocation, concurrent logout-versus-regeneration ordering
 key rotation and safe expiry/tombstone/nonce retention/cleanup under D1 capacity.
 The store keeps tombstones in QA; no automatic purge is enabled. Do not turn
 this on or use it as a substitute for application testing.
+
+## Phase 10: real Laravel request boundary (QA only)
+
+The existing read-only listing-inquiry inbox now has one additional optional
+D1 authorization decision, after native authentication, active tenant/staff,
+permission, and requested hall ownership checks. This is a real application
+route, not another stand-alone demo. It remains disabled by default
+(`config/d1_qa.php`), and even if enabled can only run in Laravel's testing
+environment against a literal loopback origin. Enabled QA requests additionally
+require an enrolled MFA account and matching verified-session user ID, and
+send only signed server-derived user/tenant IDs, tenant scope and the fixed
+`leads.view` permission. No branch-restricted user can reach the tenant-wide
+inquiry inbox. Query-string overrides, unsigned/remote origins, redirects,
+malformed or unavailable responses and denied decisions cannot grant access.
+Native MariaDB policy is not replaced, nor are any reads or writes migrated.
+
+The isolated branch-only Laravel workflow runs real feature tests on disposable
+MariaDB with injected synthetic HTTP responses, including native default path,
+authenticated scoped decision, MFA and cross-tenant/branch denials, response
+validation and provider timeout. This does not test an actual hosted Worker;
+the prior Miniflare and PHP contract tests remain separate. The native
+session provider, revocation/locking and all other domain migration work remain
+open. No production deployment or switch is implied. Do not merge branch-only
+workflow filters or enable experimental configuration on a live site.

@@ -1,0 +1,60 @@
+name: Cloudflare D1 Laravel integration QA
+
+on:
+  push:
+    branches: [explore/cloudflare-d1-migration-20270102]
+    paths:
+      - '.github/workflows/cloudflare-d1-laravel-qa.yml'
+      - 'app/Services/Experimental/**'
+      - 'app/Http/Controllers/ListingInquiryInboxController.php'
+      - 'config/d1_qa.php'
+      - 'tests/Feature/D1InquiryPermissionQaTest.php'
+
+permissions:
+  contents: read
+
+jobs:
+  laravel-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:12.3.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-laravel-root
+          MARIADB_DATABASE: riwaj_grand_test
+          MARIADB_USER: riwaj
+          MARIADB_PASSWORD: rootpassword
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: riwaj_grand_test
+      DB_USERNAME: riwaj
+      DB_PASSWORD: rootpassword
+      CACHE_STORE: array
+      BOOKING_LOCK_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BROADCAST_CONNECTION: log
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, exif, pcntl, bcmath, gd, zip, pdo_mysql, redis
+          coverage: none
+      - run: composer install --prefer-dist --no-interaction --no-progress
+      - run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan test --filter='D1InquiryPermissionQaTest|ListingInquiryInboxTest'
