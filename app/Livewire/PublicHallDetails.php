@@ -11,6 +11,7 @@ use App\Models\Package;
 use App\Models\PageVisit;
 use App\Models\Review;
 use App\Services\AttributionService;
+use App\Services\Experimental\D1ListingInquiry;
 use App\Services\HallAvailabilityService;
 use App\Support\CalendarWindow;
 use App\Support\Media;
@@ -47,6 +48,9 @@ class PublicHallDetails extends Component
 
     public ?string $inquiryFeedback = null;
 
+    #[Locked]
+    public string $d1InquiryRequestKey = '';
+
     public function mount(?string $slug = null, ?string $id = null)
     {
         $identifier = $slug ?? $id;
@@ -66,6 +70,10 @@ class PublicHallDetails extends Component
                 }
             })
             ->firstOrFail();
+
+        if (config('d1_qa.listing_inquiry_enabled') === true && app()->environment('testing')) {
+            $this->d1InquiryRequestKey = (string) Str::uuid();
+        }
 
         $this->activePhoto = $this->displayImages()[0] ?? '';
 
@@ -140,6 +148,25 @@ class PublicHallDetails extends Component
         if (! $hall) {
             $this->inquiryFeedback = null;
             $this->addError('inquiryMessage', 'This venue is no longer available for inquiries.');
+
+            return;
+        }
+
+        if (config('d1_qa.listing_inquiry_enabled') === true) {
+            try {
+                app(D1ListingInquiry::class)->save($hall, $this->d1InquiryRequestKey, $this->inquiryName,
+                    $this->inquiryPhone, $this->inquiryEmail ?: null, $this->inquiryMessage);
+                \App\Support\PlatformMetrics::flush();
+            } catch (\Throwable) {
+                $this->inquiryFeedback = null;
+                $this->addError('inquiryMessage', 'Your inquiry could not be confirmed. Please retry the same details.');
+
+                return;
+            }
+
+            $this->d1InquiryRequestKey = (string) Str::uuid();
+            $this->reset('inquiryName', 'inquiryPhone', 'inquiryEmail', 'inquiryMessage');
+            $this->inquiryFeedback = 'Your inquiry has been saved for venue staff to review. This is not a confirmed booking.';
 
             return;
         }

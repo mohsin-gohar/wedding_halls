@@ -359,3 +359,32 @@ tests use the same core fixture for expected parity. Laravel also tests the
 actual MCP route's opt-in response using injected signed HTTP contract fixtures,
 native default path, wrong shape/data/timeout and unsupported input. No live
 provider, production data, application DB switch, or deployment is implied.
+
+## Phase 12: real guest inquiry transactional QA write
+
+The actual hall-page Livewire `submitInquiry` action has a disabled-by-default,
+testing-only guest write adapter. Native rate limiting, form validation and fresh
+direct-link eligibility remain first (marketplace opt-out does not block direct
+inquiries). The QA adapter requires literal loopback, guest context, UTC, reserved
+.test email if present, and independent runtime request-signing and session-scope
+keys. It sends a locked random request key, opaque HMAC session scope, server
+resolved hall/tenant, synthetic validated form fields and normalized first/last
+touch attribution from the native service. The request key survives uncertain
+outcomes and rotates only on success. On a malformed response or provider failure
+the form stays intact and does not claim success or fall back to native writes.
+Platform metrics cache invalidation is retained after confirmed save.
+
+The D1 actual-schema service rechecks direct-link hall/venue/tenant eligibility
+inside the write batch, creates NEW BOOKING-purpose listing inquiry (not a
+booking), VENDOR_INQUIRY attribution and LISTING_INQUIRY audit, and requires
+dependent FK-backed idempotency receipt for all three records. A concurrent
+same-scope same-fingerprint request returns the same prior ID; mismatched
+payload/scope, withdrawn/expired or foreign hall, and injected audit failure
+cannot create partial rows. Signed response contains only saved, inquiry ID
+and replay indicator. Guest-only local QA, no real contact data or payment.
+Page mount, throttles, session and non-inquiry behavior still use native
+Laravel; this is not a database switch or full write-domain parity. Real
+production requires credential/secret/key lifecycle, privacy-preserving
+idempotency, request/receipt retention and capacity, actual hosted D1 tests,
+authenticated caller support, queue/cache/session migration and full application
+verification. No deployment.

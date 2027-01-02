@@ -12,7 +12,7 @@ import { installHoldExpiryEventTable } from './hold-expiry-domain.mjs';
 test('private Worker validates signed envelope and calls full-schema domain service safely',async()=>{
   // Random synthetic keys are generated in memory, unrelated to actual accounts.
   const backend=randomBytes(32),scheduler=randomBytes(32);
-  const names=['bridge-worker.mjs','booking-domain.mjs','financial-projection.mjs','payment-domain.mjs','hold-expiry-domain.mjs','principal-domain.mjs','permission-catalog.mjs','session-domain.mjs','public-venues.mjs'];
+  const names=['bridge-worker.mjs','booking-domain.mjs','financial-projection.mjs','payment-domain.mjs','hold-expiry-domain.mjs','principal-domain.mjs','permission-catalog.mjs','session-domain.mjs','public-venues.mjs','listing-inquiry.mjs'];
   const modules=Object.fromEntries(await Promise.all(names.map(async name=>[name,{type:'esm',contents:await readFile(new URL(name,import.meta.url),'utf8')}])));
   const val=value=>({type:'text',value});
   const mf=new Miniflare({workers:[{config:{

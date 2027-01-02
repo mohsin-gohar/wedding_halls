@@ -8,6 +8,8 @@ on:
       - 'app/Services/Experimental/**'
       - 'app/Http/Controllers/ListingInquiryInboxController.php'
       - 'app/Http/Controllers/PublicAgentController.php'
+      - 'app/Livewire/PublicHallDetails.php'
+      - 'tests/Feature/D1ListingInquiryQaTest.php'
       - 'tests/Feature/D1PublicVenueSearchQaTest.php'
       - 'config/d1_qa.php'
       - 'tests/Feature/D1InquiryPermissionQaTest.php'
@@ -59,4 +61,4 @@ jobs:
       - run: |
           cp .env.example .env
           php artisan key:generate
-          php artisan test --filter='D1InquiryPermissionQaTest|ListingInquiryInboxTest|D1PublicVenueSearchQaTest'
+          php artisan test --filter='D1InquiryPermissionQaTest|ListingInquiryInboxTest|D1PublicVenueSearchQaTest|D1ListingInquiryQaTest'

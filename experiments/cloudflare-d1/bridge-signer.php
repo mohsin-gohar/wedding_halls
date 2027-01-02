@@ -18,6 +18,7 @@ final class RiwajD1BridgeSigner
         string $nonce
     ): array {
         $routes = [
+            '/internal/v1/listing-inquiry' => 'backend',
             '/internal/v1/public-venues' => 'backend',
             '/internal/v1/session' => 'session',
             '/internal/v1/authorize-principal' => 'backend',

@@ -7,10 +7,12 @@ import { expireHolds } from './hold-expiry-domain.mjs';
 import { authorizePrincipal, validatePrincipalRequest } from './principal-domain.mjs';
 import { sessionOperation, validateSession } from './session-domain.mjs';
 import { searchPublicVenues, validateVenueSearch } from './public-venues.mjs';
+import { submitListingInquiry, validateInquiry } from './listing-inquiry.mjs';
 
 const ROUTES = new Map([
   ['/internal/v1/authorize-principal', 'backend'],
   ['/internal/v1/public-venues', 'backend'],
+  ['/internal/v1/listing-inquiry', 'backend'],
   ['/internal/v1/session', 'session'],
   ['/internal/v1/reservations', 'backend'],
   ['/internal/v1/cash-payments', 'backend'],
@@ -77,7 +79,9 @@ function actorShape(actor,route){
   }else throw new Error('actor');
 }
 function payloadShape(body,path){
-  if(path==='/internal/v1/public-venues'){
+  if(path==='/internal/v1/listing-inquiry'){
+    if(!validateInquiry(body))throw new Error('invalid inquiry');
+  }else if(path==='/internal/v1/public-venues'){
     if(!validateVenueSearch(body))throw new Error('unsupported venue search');
   }else if(path==='/internal/v1/session'){
     if(!validateSession(body))throw new Error('invalid session');
@@ -140,7 +144,8 @@ export default {async fetch(request,env){
   const trusted={billingEnabled:false,kitchenEnabled:false,appTimezone:'UTC',now,actor:body.actor,pricing:body.pricing};
   try{
     let result;
-    if(path==='/internal/v1/public-venues')result=await searchPublicVenues(env.DB,body,now);
+    if(path==='/internal/v1/listing-inquiry')result=await submitListingInquiry(env.DB,body,now);
+    else if(path==='/internal/v1/public-venues')result=await searchPublicVenues(env.DB,body,now);
     else if(path==='/internal/v1/session')result=await sessionOperation(env.DB,body,now);
     else if(path==='/internal/v1/authorize-principal')result=await authorizePrincipal(env.DB,body,now);
     else if(path==='/internal/v1/reservations')result=await createReservation(env.DB,body.command,trusted);
