@@ -76,3 +76,12 @@ In particular:
   invariants need actual domain-service migration tests, not generic import constraints.
 - Full schema export, all rows and exact counts/constraints, D1 limit sizing, actual hosted D1
   QA plus complete application integration and recovery testing remain required before cutover.
+
+## Phase 3: exact synthetic engine metadata
+
+The schema-only GitHub workflow is scoped exclusively to this experiment branch and fresh MariaDB 12.3.4 service.
+It uses no production secrets, imports no customer data, and snapshots only information_schema
+(tables, columns, defaults/types, indexes, FKs, check clauses, triggers).
+The branch-local push filter excludes this branch from the normal release CI to save duplicate compute.
+**Never merge these experimental workflow changes into the release branch.** No deployment or full-application
+test is implied by this schema-only workflow. The actual output is to be verified by CI before conversion.

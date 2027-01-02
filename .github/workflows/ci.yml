@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    # Research branch has its own schema-only CI; never promote it as a release.
+    branches: ['**', '!explore/cloudflare-d1-migration-20270102']
   pull_request:
     branches: [main]
 
