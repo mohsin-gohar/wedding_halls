@@ -95,6 +95,27 @@ class EmailVerificationSignedLinkTest extends TestCase
         $this->assertNull($user->fresh()->email_verified_at);
     }
 
+    public function test_verification_email_renders_the_signed_link_without_missing_view_components(): void
+    {
+        $user = User::factory()->create(['name' => 'Synthetic Recipient', 'email_verified_at' => null]);
+        $token = hash_hmac('sha256', $user->email.'|'.$user->id, config('app.key'));
+        $url = URL::temporarySignedRoute(
+            'verify.email',
+            now()->addHour(),
+            ['token' => $token, 'email' => $user->email]
+        );
+
+        $html = view('emails.verify-email', [
+            'user' => $user,
+            'token' => $token,
+            'verificationUrl' => $url,
+        ])->render();
+
+        $this->assertStringContainsString('Hello Synthetic Recipient', $html);
+        $this->assertStringContainsString('href="'.e($url).'"', $html);
+        $this->assertStringContainsString('Verify Email Address', $html);
+    }
+
     public function test_direct_verification_resend_uses_delivery_transport(): void
     {
         config(['mail.default' => 'smtp']);
