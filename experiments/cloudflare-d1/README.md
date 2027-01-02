@@ -191,3 +191,28 @@ migration, public endpoints, user accounts, scheduler changes, or production set
 refund/reversal and commission semantics, hold creation/confirmation and other transitions, KOT/outbox,
 other finance/ERP services, exact monetary/data adapters for the Laravel UI, actual auth/RBAC and
 server-to-server boundary, full import parity, actual hosted synthetic D1 cost/performance/failure and restore.
+
+## Phase 6: private Laravel-to-D1 protocol proof
+
+`bridge-worker.mjs` is a local-QA-only Worker route adapter (no deploy configuration). It exposes
+only POST reservation, cash-payment and hold-expiry operations against the compiled D1 schema.
+Authenticated callers must supply server-owned actor/permission/pricing claims; the web browser
+never receives the signing keys. Runtime-only separate 256-bit backend and scheduler keys authenticate
+version/audience/key ID, method, exact path, timestamp, nonce and SHA-256 of the exact request body.
+Verification uses WebCrypto HMAC, a short timestamp window, strict request shape, bounded body size,
+and an atomic D1 nonce ledger. A fresh envelope with the same operation key is the supported network
+retry; the domain's idempotency prevents duplicate money/booking updates. No generic SQL route,
+no caller-selected configuration, no error traces, no browser CORS or public endpoint. Invalid
+authentication does not incur nonce writes. Unknown outcomes give an unavailable/unconfirmed response.
+Before real hosting, add authenticated nonce cleanup after expiry, key rotation, abuse/rate limits
+and realistic account-wide quota testing. Do not deploy this local mode.
+
+`bridge-signer.php` is a standalone signing helper, not an activated Laravel client or authenticator.
+PHP and JS share a public synthetic vector verified locally; run `php bridge-signer-test.php`
+from this directory. Real keys must be entered via an approved secret store and never committed.
+The local Worker tests exercise missing/wrong signatures, tampering, stale/future/replay, method/path
+and separate scheduler key scope, unexpected shape, oversized body, cross-tenant rejection and
+successful signed reservation/cash idempotency with full-schema D1. No remote Worker or real data
+created. Full Laravel authentication/permission provider and session data migration, actual pricing
+resolution, integration into every domain/portal path, complete imports, capacity/recovery and final
+rollout remain pending; not a production database switch.
