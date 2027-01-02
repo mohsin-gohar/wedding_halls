@@ -6,4 +6,7 @@ return [
     'principal_enabled' => false,
     'principal_origin' => null,
     'principal_signing_key' => null,
+    'public_venues_enabled' => false,
+    'public_venues_origin' => null,
+    'public_venues_signing_key' => null,
 ];

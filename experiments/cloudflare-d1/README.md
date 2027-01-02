@@ -328,3 +328,34 @@ the prior Miniflare and PHP contract tests remain separate. The native
 session provider, revocation/locking and all other domain migration work remain
 open. No production deployment or switch is implied. Do not merge branch-only
 workflow filters or enable experimental configuration on a live site.
+
+## Phase 11: actual public search read replacement (QA)
+
+The public MCP `search_venues` tool can now read a typed D1 public projection
+instead of the native Hall query, **only in testing**, explicitly disabled by
+default. The Laravel adapter validates an exact, bounded response, constructs
+listing URLs locally and returns the original structured result shape. It signs
+only the two normalized public filters to literal loopback and fails with the
+existing generic MCP error on provider failure, invalid shape, private extra
+fields, unsupported input or nonlocal endpoint. There is no native fallback
+when the QA path is enabled.
+
+The actual D1 compiled-schema query enforces active listed hall, active
+same-tenant venue, approved active tenant, marketplace opt-in, active/trial/grace
+status and inclusive UTC paid/grace/trial boundaries from the source scopes.
+Only public name, slug, tagline, description, city and integer capacities are
+selected; no contact, booking, financial, customer or owner fields. The
+restricted QA subset is intentionally **not** a full MariaDB collation port:
+only simple ASCII filter terms, bounded printable ASCII fields, distinct
+case-folded names and at most 100 eligible candidates are accepted. It rejects
+wildcards, Unicode, oversized or ambiguous datasets, rather than silently
+truncating/guessing matches. Search/filter before limiting to ten. Production
+conversion still needs exact source Unicode, wildcard and ordering semantics,
+larger dataset query plan/capacity, concurrency and remote D1 parity.
+
+Synthetic local D1 tests include both grace/trial boundary instants, locked,
+inactive, withdrawn, opted-out and cross-tenant records; native MariaDB feature
+tests use the same core fixture for expected parity. Laravel also tests the
+actual MCP route's opt-in response using injected signed HTTP contract fixtures,
+native default path, wrong shape/data/timeout and unsupported input. No live
+provider, production data, application DB switch, or deployment is implied.

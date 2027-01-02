@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Hall;
+use App\Services\Experimental\D1PublicVenueSearch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -486,6 +487,10 @@ TEXT;
 
         if (mb_strlen($term) > 100 || mb_strlen($city) > 80) {
             throw new \InvalidArgumentException('Search input is too long.');
+        }
+
+        if (config('d1_qa.public_venues_enabled') === true) {
+            return app(D1PublicVenueSearch::class)->search($term, $city);
         }
 
         $query = Hall::query()
