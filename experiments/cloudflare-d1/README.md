@@ -156,3 +156,38 @@ confirmation, payment/cancel/refund/commission transitions, actual metadata/Unic
 data import remain to migrate. The legacy PHP application is unchanged. Test provider failures and
 idempotent recovery on actual hosted synthetic D1 before use. No customer data or real payments
 were accessed. D1 production cutover remains strictly pending.
+
+## Phase 5: subsequent cash payments and hold expiry, actual D1 schema
+
+`payment-domain.mjs` ports a narrow piece of the real Laravel PaymentService and PaymentController.
+It records only physically received positive CASH, exact minor units at the source API's amount ceiling,
+on a confirmed PKR booking with zero commission snapshot (billing-disabled scope).
+The caller must be an authenticated active legacy front-desk principal with trusted payments.record
+permission. Existing booking net receipt history must reconcile to advance_paid and balance_due; a
+mismatch fails closed for reconciliation rather than changing historical amounts.
+Receipt, exact balance update, audit log and idempotency request are one D1 batch; dependent FKs and
+post-write reconciliation force rollback if any required operation does not occur.
+Opaque request keys cover retries even without a voucher. Source-style matching legacy cash voucher
+replays require same tenant, booking, type and exact amount; changed amount/type/booking are rejected.
+A matching existing receipt is returned without changing notes, receipt or balance. Vouchers are
+restricted to ASCII in this pilot until source Unicode collation parity is resolved.
+
+`hold-expiry-domain.mjs` ports the UTC scheduler's existing eligibility: only HOLD with non-null
+hold_expires_at at or before the trusted clock is cancelled and annotated, with exactly one
+BOOKING_HOLD_EXPIRED audit; simultaneous runs cannot duplicate it. A dependent marker rejects an
+audit if the actual status update was suppressed. No monetary amounts or receipts are changed and
+no refund is implied. Future and indefinite holds remain unchanged. The local function requires an
+authorized scheduler context; a production scheduler is not installed.
+
+Ten local Miniflare tests pass (previous eight plus subsequent cash and hold expiry).
+Additional tests prove exact cents/final settlement, two competing payments cannot exceed balance,
+duplicate voucher and conflicting replay denial, legacy receipt replay, same-key concurrency without a
+voucher, actor suspension/replay deny, cross-tenant/customer/invalid amount/type/cancelled/inquiry denial,
+fault-injected audit rollback, historical ledger drift fail-closed, expired hold once/no cash mutation,
+and hold UPDATE suppression rollback. Dependency audit returns zero known vulnerabilities.
+
+These are still internal QA functions, not the deployed application. No actual cash movement, historical
+migration, public endpoints, user accounts, scheduler changes, or production settings. Remaining:
+refund/reversal and commission semantics, hold creation/confirmation and other transitions, KOT/outbox,
+other finance/ERP services, exact monetary/data adapters for the Laravel UI, actual auth/RBAC and
+server-to-server boundary, full import parity, actual hosted synthetic D1 cost/performance/failure and restore.
