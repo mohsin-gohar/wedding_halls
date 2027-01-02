@@ -1,0 +1,39 @@
+# Riwaj Grand: Cloudflare-only database migration, phase 1 (QA experiment)
+
+**Not a release or a migration.** Source baseline is `12cdc9842f17c538985d283d0174aae73f6b7941`.
+The existing Hostinger MariaDB must remain authoritative until the entire replacement passes acceptance.
+This isolated experiment has no production connection, credentials, migration, data import, API endpoint, or deployment command.
+
+## Compatibility inventory
+
+From the baseline's `app`, `database`, `routes` and `config` PHP source:
+
+- 103 migration files; 111 schema-create call sites (not necessarily 111 distinct live tables).
+- 118 transaction API call sites in 45 files and 130 row-lock call sites in 37 files (static textual counts; some may be comments).
+- 40 raw query call sites in 19 files.
+- The database configuration exposes only the MySQL driver.
+- BookingService uses transactions and locks for tenant quota, hall availability, overlapping reservations and receipt writes; ServiceBookingService covers quote award, payments, refunds and payouts similarly.
+- The backup/restore commands rely on PDO/MySQL snapshot/DDL semantics, and must be replaced before D1 cutover.
+
+Cloudflare [D1 SQL statements](https://developers.cloudflare.com/d1/sql-api/sql-statements/) reject interactive transaction control. [D1 batch](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch) is atomic; a failed statement rolls back the batch, but a conditional write that affects zero rows is not automatically a failure. [Import/export](https://developers.cloudflare.com/d1/best-practices/import-export-data/) requires converting MySQL syntax/types before importing. [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) constrain storage and query sizes. Hyperdrive connects to an existing external database; it does not satisfy "Cloudflare-only database".
+
+## Local proof of concept
+
+From this directory:
+
+```sh
+npm ci
+npm test
+```
+
+Uses local Miniflare, with a tiny synthetic schema. The test asserts two overlapping reservations submitted concurrently yield exactly one booking plus one payment, a failed payment rolls back the reservation, a foreign tenant/hall fails, and two different tenants can reserve independently. Passed locally after a clean npm ci in Node 24.24.0 on 2027-01-02; npm audit reported zero known vulnerabilities. Miniflare 5 is pinned and its WebSocket dependency is overridden to the patched 8.23.4 release; this experiment does not affect the root dependency lockfile. This is **not** the real booking implementation, a hosted D1 test, or evidence of application compatibility. The prototype uses absolute integer intervals and integer cash values; it does not yet implement shift buffers, subscriptions, holds, cancellation, ledger, auth, or existing historical data.
+
+## Required implementation gates
+
+1. Map all tables, fields, constraints, data counts, storage bytes and engine-dependent SQL. Use a synthetic MariaDB schema/export for conversion development; preserve exact decimal financial values via integer minor units or a justified exact representation. Preserve tenant-scoped references and timestamps. No real customer data in Git.
+2. Develop a private authenticated server-side Worker/domain API with D1 binding; do not expose a general-purpose SQL endpoint or put tokens in client code. Keep Laravel role/tenant authorization and native sessions; redesign domain transaction boundaries rather than replacing PDO with an HTTP shim. D1-only storage must account for sessions, cache/jobs and any remaining persistent data too.
+3. Migrate booking and quote/availability/hold/expiry paths first. Check exact shift overlap and buffers, quotas, subscription state, authorized tenant ownership; atomically persist booking, cash ledger/receipts/outbox. Ensure status transitions, idempotent retries and refunds preserve invariants. Then migrate customers/vendors/admin/ERP, ancillary data, auth and background tasks. No silent fallbacks to MariaDB.
+4. Test D1 migrations and every translated workflow on isolated fixtures; run the current full regression suite with equivalent D1 invariants, compare counts, foreign keys, sums by tenant, balances and receipt identities; adversarial concurrency and failure injection. Repeat on a dedicated hosted D1 QA database with synthetic fixtures and least-privilege credentials after account access is established. Verify limits, billing/free-plan allowance, recovery/restore and performance.
+5. Preserve verified encrypted MariaDB backups and restore rehearsal, export only via an approved protected channel, convert/import to isolated production D1, verify parity and protect credentials. Pause real writes during final sync, verify actual deployed code and smoke/auth/payment invariants. If D1 writes have occurred, do not naively revert to stale MariaDB; design and rehearse reconciliation/recovery. Obtain final cutover authorization with exact target, backup, downtime and rollback. Retain prior source until stable verified migration; delete old database only with separate clear confirmation after retention and recovery checks.
+
+No production payment, booking, account, database or environment changes are part of this experiment.
