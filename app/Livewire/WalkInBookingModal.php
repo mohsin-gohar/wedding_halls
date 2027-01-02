@@ -174,30 +174,24 @@ class WalkInBookingModal extends Component
 
     public function openModalWithData(array $payload = [])
     {
-        $this->resetErrorBag();
-        $this->errorMessage = null;
-        $this->createdBooking = null;
-        $this->step = 1;
+        // Every launch starts a new draft. Back/Next within the wizard does not.
+        $this->resetReservationDraft();
         $this->determineStaffMode();
-        $this->resetCashEntry();
+        $this->event_date = Carbon::tomorrow()->format('Y-m-d');
         $this->isOpen = true;
 
         if (! empty($payload['hall_id'])) {
             $hall = $this->hallQueryForCurrentUser()->with('tenant')->find($payload['hall_id']);
-            if ($hall) {
-                // If staff mode, ensure hall belongs to tenant
-                $user = Auth::user();
-                if ($this->isStaff && ! $user->isSuperAdmin() && $hall->tenant_id !== $user->tenant_id) {
-                    $this->errorMessage = 'Unauthorized venue space selected.';
 
-                    return;
-                }
-                $this->hall_id = $hall->id;
-                $this->hall_rent = (float) $hall->base_rent;
+            if (! $hall) {
+                $this->errorMessage = 'Selected venue space is not available.';
+
+                return;
             }
-        } elseif (! $this->hall_id || (! $this->isStaff && ! Hall::publicVisible()
-            ->whereHas('tenant', fn ($tenant) => $tenant->marketplaceVisible())
-            ->whereKey($this->hall_id)->exists())) {
+
+            $this->hall_id = $hall->id;
+            $this->hall_rent = (float) $hall->base_rent;
+        } else {
             $this->initDefaultHall();
         }
 
@@ -585,19 +579,25 @@ class WalkInBookingModal extends Component
     public function closeModal()
     {
         $this->isOpen = false;
-        $this->step = 1;
-        $this->createdBooking = null;
-        $this->errorMessage = null;
-        $this->resetCashEntry();
+        $this->resetReservationDraft();
     }
 
-    private function resetCashEntry(): void
+    private function resetReservationDraft(): void
     {
-        // A new reservation must not inherit a previous customer's payment.
-        $this->advance_paid = 0.00;
-        $this->payment_method = 'CASH';
-        $this->transaction_reference = null;
-        $this->balance_due = $this->grand_total;
+        // Livewire properties persist while this component is mounted. Clear
+        // abandoned/completed drafts so a new booking cannot inherit a
+        // previous guest's identity, event details, selections or payment.
+        $this->reset([
+            'step', 'createdBooking', 'errorMessage',
+            'hall_id', 'event_date', 'slot_type', 'event_type', 'slotMessage',
+            'customer_phone', 'customer_name', 'customer_cnic', 'customer_email', 'clientFound',
+            'guest_count', 'package_id', 'per_head_rate', 'addonPrices', 'selected_addons',
+            'addons_total', 'discount_amount', 'tax_rate_percent', 'tax_amount', 'grand_total',
+            'advance_paid', 'balance_due', 'payment_method', 'transaction_reference', 'notes',
+        ]);
+        $this->hall_rent = 0.00;
+        $this->isSlotAvailable = false;
+        $this->resetErrorBag();
     }
 
     public function render()

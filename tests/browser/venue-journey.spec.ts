@@ -55,7 +55,7 @@ test.describe('Public venue journeys', () => {
     await expect(trigger).toBeFocused();
   });
 
-  test('a public reservation retains the selected shift and is dismissible on mobile', async ({ page }) => {
+  test('a mobile reservation retains its current draft but starts fresh after reopen', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 720 });
     await page.goto('/check-availability', { waitUntil: 'domcontentloaded' });
     const reserve = page.getByRole('button', { name: /Available.*Reserve/i })
@@ -72,6 +72,29 @@ test.describe('Public venue journeys', () => {
     await expect(wizard.getByLabel('Event Date')).toHaveValue(date!);
     await expect(wizard.getByLabel('Select Banquet Hall')).toHaveValue(hall!);
     await expect(wizard.getByRole('radio', { name: /^Afternoon/i })).toBeChecked();
+    await wizard.getByRole('button', { name: /Next: Host Details/ }).click();
+    const name = wizard.getByPlaceholder('Chaudhry Muhammad Tariq');
+    const phone = wizard.getByPlaceholder('03001234567', { exact: true });
+    const email = wizard.getByPlaceholder('client@example.com');
+    await name.fill('Synthetic Draft Guest');
+    await phone.fill('03000000000');
+    await email.fill('draft@example.test');
+
+    await wizard.getByRole('button', { name: /Next: Catering/ }).click();
+    await expect(wizard.getByText('Catering Package', { exact: true })).toBeVisible();
+    await wizard.getByRole('button', { name: /Back/ }).click();
+    await expect(email).toHaveValue('draft@example.test');
+
+    await wizard.getByRole('button', { name: 'Close reservation wizard' }).click();
+    await expect(wizard).toBeHidden();
+    await reserve.click();
+    await expect(wizard.getByLabel('Event Date')).toHaveValue(date!);
+    await expect(wizard.getByLabel('Select Banquet Hall')).toHaveValue(hall!);
+    await expect(wizard.getByRole('radio', { name: /^Afternoon/i })).toBeChecked();
+    await wizard.getByRole('button', { name: /Next: Host Details/ }).click();
+    await expect(name).toHaveValue('');
+    await expect(phone).toHaveValue('');
+    await expect(email).toHaveValue('');
     await wizard.getByRole('button', { name: 'Close reservation wizard' }).click();
     await expect(wizard).toBeHidden();
   });

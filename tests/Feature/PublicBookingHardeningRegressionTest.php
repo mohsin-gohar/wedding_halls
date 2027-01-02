@@ -10,6 +10,7 @@ use App\Models\Booking;
 use App\Models\Hall;
 use App\Models\HallChatMessage;
 use App\Models\KitchenKot;
+use App\Models\Package;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Models\Venue;
@@ -349,7 +350,7 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $this->assertSame(0, $booking->payments()->count());
     }
 
-    public function test_front_desk_records_only_explicit_cash_and_clears_it_on_reopening(): void
+    public function test_front_desk_new_draft_clears_prior_customer_and_cash(): void
     {
         [$tenant, , $hall] = $this->approvedVenue('cash');
         $staff = User::factory()->create([
@@ -358,12 +359,40 @@ class PublicBookingHardeningRegressionTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
+        $package = Package::create([
+            'tenant_id' => $tenant->id,
+            'name' => 'Synthetic Package',
+            'per_head_price' => 2200,
+            'min_guests' => 100,
+            'menu_items_json' => ['Rice'],
+            'is_active' => true,
+        ]);
+
         $component = Livewire::actingAs($staff)
             ->test(WalkInBookingModal::class)
-            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->toDateString()])
+            ->call('openModalWithData', [
+                'hall_id' => $hall->id,
+                'event_date' => Carbon::tomorrow()->toDateString(),
+                'slot_type' => 'AFTERNOON',
+                'package_id' => $package->id,
+            ])
+            ->assertSet('package_id', $package->id)
+            ->assertSet('per_head_rate', 2200.00)
+            ->assertSet('slot_type', 'AFTERNOON')
             ->set('customer_name', 'Synthetic Cash Guest')
             ->set('customer_phone', '03001234567')
+            ->set('customer_email', 'first-guest@example.test')
+            ->set('customer_cnic', '00000-0000000-0')
+            ->set('event_type', 'Mehndi')
+            ->set('notes', 'Synthetic first guest only')
             ->set('guest_count', 200)
+            ->set('discount_amount', 500.00)
+            ->call('toggleAddon', 'valet')
+            ->call('goToStep', 4)
+            ->call('goToStep', 3)
+            ->assertSet('customer_email', 'first-guest@example.test')
+            ->assertSet('selected_addons', ['valet'])
+            ->assertSet('discount_amount', 500.00)
             ->call('goToStep', 4)
             ->set('advance_paid', 12500.50)
             ->set('transaction_reference', 'SYNTH-CASH-1')
@@ -373,6 +402,12 @@ class PublicBookingHardeningRegressionTest extends TestCase
             ->assertSee('Print Receipt');
 
         $first = $component->get('createdBooking')->fresh();
+        $this->assertSame('first-guest@example.test', $first->customer_email);
+        $this->assertSame('00000-0000000-0', $first->customer_cnic);
+        $this->assertSame('Synthetic first guest only', $first->notes);
+        $this->assertSame($package->id, $first->package_id);
+        $this->assertSame(['valet'], $first->addons_json);
+        $this->assertSame(500.00, (float) $first->discount_amount);
         $this->assertSame(12500.50, (float) $first->advance_paid);
         $this->assertSame(round((float) $first->grand_total - 12500.50, 2), (float) $first->balance_due);
         $this->assertSame(1, $first->payments()->count());
@@ -384,13 +419,44 @@ class PublicBookingHardeningRegressionTest extends TestCase
         $this->assertSame($staff->id, $payment->received_by_user_id);
         $this->assertNotEmpty($payment->receipt_no);
 
+        $nextDate = Carbon::tomorrow()->addDay()->toDateString();
         $component->call('closeModal')
             ->assertSet('advance_paid', 0.00)
             ->assertSet('transaction_reference', null)
-            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->addDay()->toDateString()])
+            ->assertSet('customer_name', '')
+            ->assertSet('customer_phone', '')
+            ->assertSet('customer_email', '')
+            ->assertSet('customer_cnic', '')
+            ->assertSet('notes', null)
+            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => $nextDate, 'package_id' => $package->id])
+            // Deliberate returning-customer lookup is still supported.
+            ->set('customer_phone', '03001234567')
+            ->call('lookupClient')
+            ->assertSet('clientFound', true)
+            ->assertSet('customer_email', 'first-guest@example.test')
+            ->set('notes', 'Abandoned draft only')
+            ->set('discount_amount', 111.00)
+            ->call('toggleAddon', 'sparklers')
             ->set('advance_paid', 500.00)
             ->set('transaction_reference', 'ABANDONED')
-            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => Carbon::tomorrow()->addDay()->toDateString()])
+            // A fresh launch on the same mounted screen must not reuse
+            // this draft, even when the close action was not called.
+            ->call('openModalWithData', ['hall_id' => $hall->id, 'event_date' => $nextDate, 'slot_type' => 'NIGHT'])
+            ->assertSet('hall_id', $hall->id)
+            ->assertSet('event_date', $nextDate)
+            ->assertSet('slot_type', 'NIGHT')
+            ->assertSet('event_type', 'Barat')
+            ->assertSet('guest_count', 250)
+            ->assertSet('customer_name', '')
+            ->assertSet('customer_phone', '')
+            ->assertSet('customer_email', '')
+            ->assertSet('customer_cnic', '')
+            ->assertSet('clientFound', false)
+            ->assertSet('notes', null)
+            ->assertSet('package_id', null)
+            ->assertSet('selected_addons', [])
+            ->assertSet('addons_total', 0.00)
+            ->assertSet('discount_amount', 0.00)
             ->assertSet('advance_paid', 0.00)
             ->assertSet('transaction_reference', null)
             ->set('customer_name', 'Synthetic No Cash Guest')
@@ -403,10 +469,21 @@ class PublicBookingHardeningRegressionTest extends TestCase
 
         $second = $component->get('createdBooking')->fresh();
         $this->assertSame('CONFIRMED', $second->status);
+        $this->assertSame('Synthetic No Cash Guest', $second->customer_name);
+        $this->assertSame('03007654321', $second->customer_phone);
+        $this->assertSame('', (string) $second->customer_email);
+        $this->assertSame('', (string) $second->customer_cnic);
+        $this->assertSame('Walk-in front desk reservation.', $second->notes);
+        $this->assertNull($second->package_id);
+        $this->assertSame([], $second->addons_json);
+        $this->assertSame(0.0, (float) $second->discount_amount);
+        $this->assertSame(0.0, (float) $second->addons_total);
         $this->assertSame(0.0, (float) $second->advance_paid);
         $this->assertSame((float) $second->grand_total, (float) $second->balance_due);
         $this->assertSame(0, $second->payments()->count());
         $this->assertSame(1, $first->payments()->count());
+        $this->assertSame('first-guest@example.test', $first->fresh()->customer_email);
+        $this->assertSame('Synthetic first guest only', $first->fresh()->notes);
     }
 
     public function test_public_inquiry_success_hides_agreement_link_and_shows_reference(): void
