@@ -85,3 +85,40 @@ It uses no production secrets, imports no customer data, and snapshots only info
 The branch-local push filter excludes this branch from the normal release CI to save duplicate compute.
 **Never merge these experimental workflow changes into the release branch.** No deployment or full-application
 test is implied by this schema-only workflow. The actual output is to be verified by CI before conversion.
+
+## Verified phase 3: complete structural DDL proof from real synthetic migrations
+
+GitHub schema-only run [53314106799](https://github.com/mohsin-gohar/wedding_halls/actions/runs/53314106799)
+passed on MariaDB 12.3.4 from experiment commit `1e11c7e3bddfcb19816c72cf39acdd74da6a12b2`.
+The compressed `schema-snapshot.json.gz` is **metadata only** from the newly migrated isolated CI database.
+Decompressed SHA-256: `c1b9567de9eb4faf6602590beca6cab1596421a8e519666f4d2ef27beb09e889`.
+104 tables, 1,296 columns, 556 source index-column entries, 205 foreign-key column entries, 42 JSON checks, zero triggers.
+
+`schema-compiler.mjs` maps the pinned metadata into 407 QA DDL statements, preserving table and column names,
+primary keys, nullability, 303 named secondary indexes (unique and non-unique), foreign-key columns and
+delete/update rules, JSON checks, enum checks, varchar/char length bounds, scaled integers for all 110
+actual DECIMAL columns, and recognized defaults. It refuses unknown types, generated columns, unfamiliar
+indexes/expressions, unsupported checks and unknown referents rather than silently dropping them.
+The clean local Miniflare tests materialized all 104 D1 tables and checked their 1,296 columns/nullability,
+PKs, 205 FK column mappings/actions, and 303 secondary indexes with exact column order and uniqueness.
+All six experiment tests passed. No real rows were imported.
+
+This is **structural local QA**, not full semantic parity or cutover:
+- 641 text columns need source collation parity: the compiler intentionally uses ASCII NOCASE/BINARY as
+  local approximations. SQLite and MariaDB differ in Unicode folds, accents, trailing spaces and ordering.
+  Validate all unique identifiers with source semantics, implement correct comparison/key normalization
+  or explicit reviewed policy, and test collisions and searches before any real import.
+- The 133 unsigned-bigint columns are guarded to JS safe integer range, including auto-increment values.
+  Verify actual ranges before import; fail rather than truncate. A larger identifier requires a different
+  exact representation. Signed integer/domain behavior, temporal defaults and time zone conversions remain
+  to be verified. All 110 decimal fields use scaled integers; every read/write and aggregate must convert
+  exactly in the application layer, not simply change the driver.
+- No status-transition, row-lock, payment/refund/ledger, auth/session/cache/queue, scheduler, media, or
+  full data migration is proved by a schema creation test. Build and exercise actual D1 domain services,
+  effective persistent-store configuration, synthetic full row roundtrip plus reconciliation and recovery.
+- Free D1's account-wide daily read/write caps return errors until 00:00 UTC when exceeded; the current
+  Free per-database size cap is 500 MB and Time Travel is seven days. Use hosted synthetic query metadata
+  for realistic visit, auth, dashboard, calendar, job and reservation workloads; check effective stores,
+  daily headroom, size, latency, quota/API failure behavior and independent backup/restore. Do not exhaust
+  the live account on purpose or purchase a plan without approval. User requested a database move,
+  not moving the Hostinger web frontend.
